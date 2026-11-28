@@ -15792,33 +15792,75 @@ namespace pr7s
         // The points of a curve carried window by window: each window's points inside it moved, with a point at
         // its start and just before its end holding the values the curve had there (so a block keeps its own
         // levels wherever it lands); points in no window are dropped.
-        std::vector<AutomationPoint> carryPoints (const std::vector<AutomationPoint>& points, const std::vector<Carry>& carries)
+        // (0.271.0, the owner: moving or editing a block made a mess of the automation nodes) Windows carried end
+        // to end by the same amount are one window first, so a stretch that didn't move gets no new points; an edge
+        // point isn't added where one of the lane's own points is already there; and an edge point that changes
+        // nothing (on the straight line between its neighbours, or a step holding the same value) is left out.
+        // The lane's own points are never removed or moved apart from the carrying.
+        std::vector<AutomationPoint> carryPoints (const std::vector<AutomationPoint>& points, const std::vector<Carry>& carriesIn, bool step)
         {
             if (points.empty())
                 return points;
-            AutomationLane lane;
-            lane.points = points;
-            std::vector<AutomationPoint> out;
-            constexpr double just = 1.0 / 960.0;
-            for (const auto& c : carries)
+            std::vector<Carry> carries;
+            for (const auto& c : carriesIn)
             {
                 if (c.to <= c.from)
                     continue;
-                if (const auto v = lane.valueAt (c.from))
-                    out.push_back ({ c.from + c.delta, *v, 0.0f, false });
+                if (! carries.empty() && std::abs (carries.back().to - c.from) < edge && std::abs (carries.back().delta - c.delta) < edge)
+                {
+                    carries.back().to = c.to;
+                    continue;
+                }
+                carries.push_back (c);
+            }
+            AutomationLane lane;
+            lane.points = points;
+            if (step)
+                lane.target = AutomationLane::Target::mute;
+            struct Placed { AutomationPoint point; bool added = false; };
+            std::vector<Placed> out;
+            constexpr double just = 1.0 / 960.0;
+            const auto hasOwnNear = [&points] (double beat)
+            {
+                return std::any_of (points.begin(), points.end(), [beat] (const AutomationPoint& p) { return std::abs (p.beat - beat) < 1.0e-6; });
+            };
+            for (const auto& c : carries)
+            {
+                if (! hasOwnNear (c.from))
+                    if (const auto v = lane.valueAt (c.from))
+                        out.push_back ({ { c.from + c.delta, *v, 0.0f, false }, true });
                 for (const auto& p : points)
-                    if (p.beat > c.from + edge && p.beat < c.to - edge)
+                    if (p.beat > c.from - 1.0e-6 && p.beat < c.to - edge)
                     {
                         auto q = p;
                         q.beat += c.delta;
-                        out.push_back (q);
+                        out.push_back ({ q, false });
                     }
-                if (std::isfinite (c.to) && c.to - c.from > 2.0 * just)
+                if (std::isfinite (c.to) && c.to - c.from > 2.0 * just && ! hasOwnNear (c.to - just))
                     if (const auto v = lane.valueAt (c.to - just))
-                        out.push_back ({ c.to - just + c.delta, *v, 0.0f, false });
+                        out.push_back ({ { c.to - just + c.delta, *v, 0.0f, false }, true });
             }
-            std::stable_sort (out.begin(), out.end(), [] (const AutomationPoint& a, const AutomationPoint& b) { return a.beat < b.beat; });
-            return out;
+            std::stable_sort (out.begin(), out.end(), [] (const Placed& a, const Placed& b) { return a.point.beat < b.point.beat; });
+            // The edge points that change nothing left out (only those with a point either side: before the first
+            // point and after the last, the lane's first and last values hold, and virgin territory begins there).
+            std::vector<AutomationPoint> kept;
+            kept.reserve (out.size());
+            for (size_t i = 0; i < out.size(); ++i)
+            {
+                const auto& here = out[i];
+                if (here.added && ! kept.empty() && i + 1 < out.size())
+                {
+                    const auto& next = out[i + 1].point;
+                    const auto& before = kept.back();
+                    const auto sameBeat = std::abs (before.beat - here.point.beat) < 1.0e-6 && std::abs (before.value - here.point.value) < 1.0e-5f;
+                    const auto onTheLine = ! next.terminator && ! before.terminator && std::abs (next.curve) < 1.0e-6f
+                                        && std::abs (AutomationLane::valueOf ({ before, next }, here.point.beat, step) - here.point.value) < 1.0e-5f;
+                    if (sameBeat || onTheLine)
+                        continue;
+                }
+                kept.push_back (here.point);
+            }
+            return kept;
         }
 
         // (0.119.0: shared by the SECTIONS row and Insert Silence / Delete Time over every track)
@@ -15917,8 +15959,8 @@ namespace pr7s
             {
                 for (auto& lane : lanes)
                 {
-                    lane.points = carryPoints (lane.points, carries);
-                    lane.trim = carryPoints (lane.trim, carries);
+                    lane.points = carryPoints (lane.points, carries, lane.isStep());
+                    lane.trim = carryPoints (lane.trim, carries, false);
                 }
             };
             for (auto& track : project.tracks)
@@ -17230,5 +17272,704 @@ namespace pr7s
         if (bp.factory || ! bp.file.existsAsFile())
             return false;
         return bp.file.deleteFile();
+    }
+
+    // ---------------------------------------------------------------------------------------------
+    // (0.271.0) Import Tracks from Project (the manual's Track Import from Projects; Studio.h says what's taken).
+
+    std::optional<Studio::ImportSource> Studio::readImportSource (const juce::File& file, juce::String& error)
+    {
+        const auto xml = juce::XmlDocument::parse (file);
+        if (xml == nullptr)
+        {
+            error = file.getFileName() + " couldn't be read.";
+            return std::nullopt;
+        }
+        auto loaded = Project::fromXml (*xml);
+        if (! loaded)
+        {
+            error = file.getFileName() + " isn't a PR7-S song.";
+            return std::nullopt;
+        }
+        ImportSource source;
+        source.project = std::move (*loaded);
+        source.file = file;
+        source.audioFolder = file.getSiblingFile (file.getFileNameWithoutExtension() + " Audio");
+        if (const auto path = xml->getStringAttribute ("backupAudioFolder"); juce::File::isAbsolutePath (path) && ! source.audioFolder.isDirectory())
+            source.audioFolder = juce::File (path);
+        juce::AudioFormatManager formats;
+        formats.registerBasicFormats();
+        for (const auto& track : source.project.tracks)
+        {
+            for (const auto& part : std::as_const (track.parts))
+                if (part.isAudio())
+                    if (std::unique_ptr<juce::AudioFormatReader> reader (formats.createReaderFor (source.audioFolder.getChildFile (part.audioFile))); reader != nullptr)
+                    {
+                        source.sampleRate = reader->sampleRate;
+                        break;
+                    }
+            if (source.sampleRate > 0.0)
+                break;
+        }
+        return source;
+    }
+
+    namespace
+    {
+        bool importKindFits (const Track& from, const Track& onto)
+        {
+            if (from.isFolder() || onto.isFolder())
+                return from.isFolder() && onto.isFolder();
+            return from.kind == onto.kind;
+        }
+    }
+
+    std::vector<int> Studio::importDestinationsFor (const Project& source, int sourceId) const
+    {
+        std::vector<int> ids;
+        if (sourceId == importMarkerTrack)
+            return ids;   // (its destination is this song's marker track: the dialog says so)
+        const auto* from = source.findTrack (sourceId);
+        if (from == nullptr)
+            return ids;
+        for (const auto& t : project.tracks)
+            if (importKindFits (*from, t) && ! t.frozen)
+                ids.push_back (t.id);
+        return ids;
+    }
+
+    int Studio::matchingDestination (const Project& source, int sourceId) const
+    {
+        const auto* from = source.findTrack (sourceId);
+        if (from == nullptr)
+            return 0;
+        for (const auto& t : project.tracks)
+            if (importKindFits (*from, t) && ! t.frozen && t.name.trim().equalsIgnoreCase (from->name.trim()))
+                return t.id;
+        return 0;
+    }
+
+    bool Studio::importTracks (const ImportSource& source, const std::vector<TrackImportChoice>& chosen, const TrackImportOptions& optionsIn, juce::String& report)
+    {
+        SessionLog::note ("Importing tracks from " + source.file.getFullPathName());
+        juce::StringArray notes;
+        auto options = optionsIn;
+        const auto& src = source.project;
+        const auto wantsGlobal = [&chosen] (int id)
+        {
+            return std::any_of (chosen.begin(), chosen.end(), [id] (const TrackImportChoice& c) { return c.source == id; });
+        };
+        // (the manual: a signature track chosen, Cursor Position can't be)
+        if (wantsGlobal (importSignatureTrack) && options.position == TrackImportOptions::Position::cursor)
+        {
+            options.position = TrackImportOptions::Position::absolute;
+            notes.add ("The signature track was imported, so everything went to its own position (not the cursor's).");
+        }
+        // A song starts at beat 0: Relative Position is Absolute Position. Cursor Position: the source's beat 0 at the cursor.
+        const auto offset = options.position == TrackImportOptions::Position::cursor ? engine.getPosition() : 0.0;
+        const auto from = options.useRange ? juce::jmin (options.rangeStart, options.rangeEnd) : 0.0;
+        const auto to = options.useRange ? juce::jmax (options.rangeStart, options.rangeEnd) : std::numeric_limits<double>::infinity();
+        if (options.useRange && to - from < 1.0e-6)
+        {
+            report = "The range is empty: nothing was imported.";
+            return false;
+        }
+        const auto srcTempo = src.tempoMap();
+        const std::vector<Carry> window { { from, to, offset } };
+
+        // The tracks chosen, in the source's order (folders before what's in them).
+        std::vector<TrackImportChoice> tracks;
+        for (const auto& t : src.tracks)
+            for (const auto& c : chosen)
+                if (c.source == t.id)
+                {
+                    auto choice = c;
+                    const auto* onto = project.findTrack (c.destination);
+                    if (onto == nullptr || ! importKindFits (t, *onto) || onto->frozen)
+                        choice.destination = 0;
+                    tracks.push_back (choice);
+                    break;
+                }
+        const auto anyGlobal = wantsGlobal (importTempoTrack) || wantsGlobal (importSignatureTrack) || wantsGlobal (importChordTrack)
+                            || wantsGlobal (importMarkerTrack) || wantsGlobal (importSectionsRow);
+        if (tracks.empty() && ! anyGlobal)
+        {
+            report = "No track was chosen: nothing was imported.";
+            return false;
+        }
+
+        // Each chosen track's id here: its destination's, or a new one.
+        std::map<int, int> idOf;
+        for (const auto& c : tracks)
+            idOf[c.source] = c.destination != 0 ? c.destination : project.nextTrackId++;
+        // Folder destinations: what's in them now goes (the manual: replaced by the imported folder's tracks).
+        for (const auto& c : tracks)
+            if (const auto* onto = project.findTrack (c.destination); onto != nullptr && onto->isFolder())
+                for (const auto member : project.folderMembers (onto->id, true))
+                    if (std::none_of (tracks.begin(), tracks.end(), [member] (const TrackImportChoice& o) { return o.destination == member; }))
+                        removeTrack (member);
+
+        // Recordings: copied into this song's audio folder (Copy to Active Project Folder), at this song's rate when
+        // asked (Convert Sample Rate), else used where they are.
+        std::map<juce::String, juce::String> fileNames;
+        const auto audioName = [&] (const juce::String& name) -> juce::String
+        {
+            if (const auto found = fileNames.find (name); found != fileNames.end())
+                return found->second;
+            const auto original = source.audioFolder.getChildFile (name);
+            auto result = original.getFullPathName();
+            if (! original.existsAsFile())
+                notes.addIfNotAlreadyThere ("A recording wasn't found: " + name + " (its clips are imported and stay silent).");
+            else if (options.copyMedia)
+            {
+                const auto folder = getAudioFolder();
+                folder.createDirectory();
+                auto target = folder.getChildFile (original.getFileName());
+                auto same = target.existsAsFile() && target.hasIdenticalContentTo (original);
+                if (! same && target.exists())
+                    target = folder.getNonexistentChildFile (original.getFileNameWithoutExtension(), original.getFileExtension(), false);
+                auto written = same;
+                std::unique_ptr<juce::AudioFormatReader> reader (formats.createReaderFor (original));
+                const auto rate = engine.getSampleRate();
+                if (! same && options.convertRate && reader != nullptr && rate > 0.0 && ! juce::approximatelyEqual (reader->sampleRate, rate))
+                    if (const auto data = readAudio (original))
+                    {
+                        target = target.withFileExtension ("wav");
+                        if (target.exists())
+                            target = folder.getNonexistentChildFile (original.getFileNameWithoutExtension(), ".wav", false);
+                        juce::WavAudioFormat wav;
+                        if (auto stream = std::unique_ptr<juce::OutputStream> (target.createOutputStream()))
+                            if (auto writer = std::unique_ptr<juce::AudioFormatWriter> (wav.createWriterFor (stream.get(), rate,
+                                                                                         (unsigned int) juce::jmin ((int) reader->numChannels, 2), 32, {}, 0)))
+                            {
+                                stream.release();
+                                written = writer->writeFromAudioSampleBuffer (data->sound, 0, data->sound.getNumSamples());
+                            }
+                    }
+                if (! written)
+                    written = original.copyFileTo (target);
+                if (written)
+                    result = target.getFileName();
+                else
+                    notes.addIfNotAlreadyThere ("A recording couldn't be copied: " + name + " (it's used where it is).");
+            }
+            fileNames[name] = result;
+            return result;
+        };
+
+        // Automation lanes as imported: inside the range, moved by the offset (each lane keeps its own values at the
+        // range's edges). Plug-in and send lanes go with their settings.
+        const auto lanesOf = [&] (const Track& t, bool withSettings)
+        {
+            std::vector<AutomationLane> lanes;
+            for (auto lane : t.automation)
+            {
+                using Target = AutomationLane::Target;
+                if (! withSettings && (lane.target == Target::instrument || lane.target == Target::insert || lane.target == Target::send))
+                    continue;
+                if (options.useRange || offset != 0.0)
+                {
+                    lane.points = carryPoints (lane.points, window, lane.isStep());
+                    lane.trim = carryPoints (lane.trim, window, false);
+                }
+                lanes.push_back (std::move (lane));
+            }
+            return lanes;
+        };
+        // Parts as imported: those across the range cut to it, moved by the offset, their recordings found.
+        const auto partsOf = [&] (const Track& t)
+        {
+            std::vector<Part> parts;
+            for (const auto& whole : std::as_const (t.parts))
+            {
+                std::optional<Part> piece;
+                if (options.useRange)
+                    piece = slice (whole, from, to, srcTempo);
+                else
+                    piece = whole;
+                if (! piece)
+                    continue;
+                piece->start += offset;
+                piece->id = 0;
+                if (piece->isAudio())
+                {
+                    const auto before = piece->audioFile;
+                    piece->audioFile = audioName (before);
+                    if (const auto vari = src.variAudio.find (before); vari != src.variAudio.end() && project.variAudio.count (piece->audioFile) == 0)
+                        project.variAudio[piece->audioFile] = vari->second;
+                    if (const auto hits = src.hitpointEdits.find (before); hits != src.hitpointEdits.end() && project.hitpointEdits.count (piece->audioFile) == 0)
+                        project.hitpointEdits[piece->audioFile] = hits->second;
+                }
+                parts.push_back (std::move (*piece));
+            }
+            return parts;
+        };
+        // A channel the imported ones point at but which isn't imported: this song's of the same name and kind.
+        const auto byName = [&] (int sourceTarget, bool fx) -> int
+        {
+            const auto* target = src.findTrack (sourceTarget);
+            if (target == nullptr)
+                return 0;
+            for (const auto& t : project.tracks)
+                if ((fx ? t.isFx() : (t.isGroup() || t.isFx()) && (t.isFx() == target->isFx())) && t.name.trim().equalsIgnoreCase (target->name.trim()))
+                    return t.id;
+            return 0;
+        };
+
+        // The settings (the manual's Channel and Inspector Settings) from one track onto another.
+        const auto takeSettings = [] (Track& onto, const Track& t)
+        {
+            onto.instrument = t.instrument;
+            onto.volumeDb = t.volumeDb;
+            onto.pan = t.pan;
+            onto.input = t.input;
+            onto.stereoInput = t.stereoInput;
+            onto.midiInput = t.midiInput;
+            onto.midiChannel = t.midiChannel;
+            onto.quickControls = t.quickControls;
+            onto.controllerLanes = t.controllerLanes;
+            onto.pitchbendUp = t.pitchbendUp;
+            onto.pitchbendDown = t.pitchbendDown;
+            onto.drumMap = t.drumMap;
+            onto.drumEditor = t.drumEditor;
+            onto.autoFades = t.autoFades;
+            onto.folderGroup = t.folderGroup;
+            onto.output = t.output;
+            onto.sends = t.sends;
+            onto.sendsBypass = t.sendsBypass;
+            onto.inserts = t.inserts;
+            onto.preFaderSlots = t.preFaderSlots;
+            onto.follow = t.follow;
+            onto.followReference = t.followReference;
+            onto.liveFollow = t.liveFollow;
+            onto.followVoice = t.followVoice;
+            onto.followVoicing = t.followVoicing;
+            onto.eq = t.eq;
+            onto.boost = t.boost;
+            onto.strip = t.strip;
+            onto.performPattern = t.performPattern;
+        };
+
+        std::vector<Track> made;        // new tracks, in the source's order
+        std::vector<int> reloaded;      // existing tracks whose plug-ins come from the source
+        std::vector<int> touched;
+        for (const auto& c : tracks)
+        {
+            const auto& t = *src.findTrack (c.source);
+            const auto id = idOf[c.source];
+            auto* onto = project.findTrack (c.destination);
+            const auto channelReplaced = onto != nullptr && onto->isChannel();   // (the manual: a group, FX or folder is replaced)
+            if (onto != nullptr && (channelReplaced || options.settings))
+                unloadPlugins (*onto);   // (its plug-ins' settings into it first: kept when not replaced)
+            Track track;
+            if (onto == nullptr || channelReplaced)
+            {
+                track = t;
+                track.parts = {};
+                track.automation.clear();
+                if (onto != nullptr)
+                {
+                    track.listColourOn = onto->listColourOn;
+                    track.listColourAmount = onto->listColourAmount;
+                }
+                if (! options.settings)
+                {
+                    // A new track of its kind, its name and colour the source's; the rest as a new track has them.
+                    Track fresh;
+                    fresh.kind = t.kind;
+                    fresh.name = t.name;
+                    fresh.colour = t.colour;
+                    fresh.folder = t.folder;
+                    fresh.folderOpen = t.folderOpen;
+                    fresh.folderData = t.folderData;
+                    if (onto != nullptr)
+                        takeSettings (fresh, *onto);
+                    track = fresh;
+                }
+            }
+            else
+                track = *onto;
+            track.id = id;
+            // Never taken (the manual): R / W, record enable, monitor, mute / solo, visibility.
+            if (onto == nullptr || channelReplaced)
+            {
+                track.armed = false;
+                track.monitor = false;
+                track.mute = false;
+                track.solo = false;
+                track.hidden = false;
+                track.automationRead = track.automationWrite = false;
+                track.disabled = false;
+                track.frozen = false;
+                track.freezeFile = {};
+                track.drumLink = {};
+                track.linkGroup = 0;
+                track.showLanes = t.showLanes;
+                track.soloLane = -1;
+            }
+            if (options.settings && onto != nullptr && ! channelReplaced)
+            {
+                takeSettings (track, t);
+                reloaded.push_back (id);
+            }
+            if (options.events && ! track.isChannel())
+            {
+                auto parts = partsOf (t);
+                if (onto != nullptr && options.onExisting == TrackImportOptions::OnExisting::add && ! channelReplaced)
+                    for (auto& part : parts)
+                        track.parts.push_back (std::move (part));
+                else
+                {
+                    track.parts = {};
+                    for (auto& part : parts)
+                        track.parts.push_back (std::move (part));
+                }
+            }
+            if (options.automation)
+            {
+                auto lanes = lanesOf (t, options.settings || onto == nullptr || channelReplaced);
+                if (onto != nullptr && ! channelReplaced && options.onExisting == TrackImportOptions::OnExisting::add && options.events)
+                {
+                    // Added: each imported lane's span replaces what its control had there; other lanes stay.
+                    for (auto& lane : lanes)
+                    {
+                        auto mine = std::find_if (track.automation.begin(), track.automation.end(), [&lane] (const AutomationLane& l) { return l.sameControl (lane); });
+                        if (mine == track.automation.end() || lane.points.empty())
+                        {
+                            if (! lane.points.empty())
+                                track.automation.push_back (lane);
+                            continue;
+                        }
+                        const auto a = lane.points.front().beat, b = lane.points.back().beat;
+                        auto points = mine->points;
+                        points.erase (std::remove_if (points.begin(), points.end(), [a, b] (const AutomationPoint& p) { return p.beat >= a - 1.0e-9 && p.beat <= b + 1.0e-9; }), points.end());
+                        points.insert (points.end(), lane.points.begin(), lane.points.end());
+                        std::stable_sort (points.begin(), points.end(), [] (const AutomationPoint& x, const AutomationPoint& y) { return x.beat < y.beat; });
+                        mine->points = std::move (points);
+                    }
+                }
+                else
+                    track.automation = std::move (lanes);
+                // (the studio's own rule: a lane with points is read; the manual's R isn't imported, so it's set as writing would)
+                if (std::any_of (track.automation.begin(), track.automation.end(), [] (const AutomationLane& l) { return ! l.points.empty(); }))
+                    track.automationRead = true;
+            }
+            else if (onto != nullptr && ! channelReplaced)
+                track.automation.clear();   // (the manual: off onto an existing track, its automation is reset)
+            // A drum map the song lacks: the source's brought along.
+            if (track.drumMap.isNotEmpty() && project.findDrumMap (track.drumMap) == nullptr)
+                if (const auto* map = src.findDrumMap (track.drumMap))
+                    project.drumMaps.push_back (*map);
+            touched.push_back (id);
+            if (onto != nullptr)
+            {
+                if (channelReplaced)
+                    reloaded.push_back (id);
+                *onto = std::move (track);
+            }
+            else
+                made.push_back (std::move (track));
+        }
+
+        // Relations between them kept (their ids here); targets not imported matched by name.
+        std::set<int> sourceLinks;
+        const auto remap = [&] (Track& track, const Track& t)
+        {
+            if (options.settings)
+            {
+                track.output = 0;
+                if (t.output != 0)
+                {
+                    if (const auto it = idOf.find (t.output); it != idOf.end())
+                        track.output = it->second;
+                    else
+                        track.output = byName (t.output, false);
+                }
+                std::vector<Send> sends;
+                for (const auto& send : t.sends)
+                {
+                    auto copy = send;
+                    if (const auto it = idOf.find (send.target); it != idOf.end())
+                        copy.target = it->second;
+                    else if (const auto here = byName (send.target, true); here != 0)
+                        copy.target = here;
+                    else
+                    {
+                        notes.addIfNotAlreadyThere (t.name + ": a send to " + (src.findTrack (send.target) != nullptr ? src.findTrack (send.target)->name : juce::String ("a channel"))
+                                                    + " is left out (that FX channel isn't in this song).");
+                        copy.target = 0;
+                    }
+                    sends.push_back (copy);
+                }
+                while (! sends.empty() && sends.back().target == 0)
+                    sends.pop_back();
+                track.sends = sends;
+            }
+            if (const auto it = idOf.find (t.folder); it != idOf.end())
+                track.folder = it->second;
+            else if (project.findTrack (track.id) == nullptr || t.isChannel())
+                track.folder = 0;
+            if (t.linkGroup != 0)
+                sourceLinks.insert (t.linkGroup);
+        };
+        for (const auto& c : tracks)
+        {
+            const auto& t = *src.findTrack (c.source);
+            const auto id = idOf[c.source];
+            if (auto* here = project.findTrack (id))
+                remap (*here, t);
+            else
+                for (auto& m : made)
+                    if (m.id == id)
+                        remap (m, t);
+        }
+
+        // New tracks: below the selected track (and what's in it, when it's a folder), or at the bottom.
+        if (! made.empty())
+        {
+            auto at = project.tracks.end();
+            if (options.place == TrackImportOptions::Place::belowSelected)
+                if (const auto selected = std::find_if (project.tracks.begin(), project.tracks.end(), [this] (const Track& t) { return t.id == selectedTrack; });
+                    selected != project.tracks.end())
+                {
+                    const auto members = project.folderMembers (selected->id, true);
+                    at = selected + 1;
+                    while (at != project.tracks.end() && std::find (members.begin(), members.end(), at->id) != members.end())
+                        ++at;
+                    // In the selected track's folder, as the tracks under it are.
+                    for (auto& m : made)
+                        if (m.folder == 0 && ! selected->isFolder())
+                            m.folder = selected->folder;
+                }
+            for (auto& m : made)
+                giveTypeLook (m, (int) project.tracks.size());
+            for (const auto& c : tracks)
+                if (const auto* t = src.findTrack (c.source); t != nullptr && options.settings)
+                    for (auto& m : made)
+                        if (m.id == idOf[c.source])
+                            m.colour = t->colour;   // (the source's look kept)
+            project.tracks.insert (at, made.begin(), made.end());
+        }
+
+        // Link groups whose channels came across together (two or more).
+        for (const auto group : sourceLinks)
+        {
+            const auto* link = std::find_if (src.linkGroups.begin(), src.linkGroups.end(), [group] (const LinkGroup& g) { return g.id == group; }) != src.linkGroups.end()
+                             ? &*std::find_if (src.linkGroups.begin(), src.linkGroups.end(), [group] (const LinkGroup& g) { return g.id == group; }) : nullptr;
+            std::vector<int> members;
+            for (const auto& c : tracks)
+                if (src.findTrack (c.source)->linkGroup == group)
+                    members.push_back (idOf[c.source]);
+            if (link == nullptr || members.size() < 2)
+                continue;
+            auto copy = *link;
+            copy.id = 1;
+            for (const auto& g : project.linkGroups)
+                copy.id = juce::jmax (copy.id, g.id + 1);
+            project.linkGroups.push_back (copy);
+            for (const auto id : members)
+                if (auto* t = project.findTrack (id))
+                    t->linkGroup = copy.id;
+        }
+        project.tidyFolders();
+
+        // The engine: new tracks made, replaced ones loaded with the source's plug-ins.
+        const auto load = [&] (Track& track, bool fresh)
+        {
+            if (fresh)
+            {
+                if (track.isChannel())
+                    engine.addChannel (track.id, track.isGroup());
+                else if (track.isAudio())
+                    engine.addAudioTrack (track.id);
+            }
+            juce::String problem;
+            if (! track.isChannel() && ! track.isAudio())
+            {
+                auto instance = host->create (track.instrument, engine.getSampleRate(), engine.getBlockSize(), problem);
+                if (instance == nullptr)
+                {
+                    notes.addIfNotAlreadyThere (track.name + ": its instrument (" + track.instrument.getName() + ") couldn't be loaded"
+                                                + (problem.isNotEmpty() ? ": " + problem : juce::String()) + ". The studio's synth plays it.");
+                    track.instrument = Instrument {};
+                    instance = host->create (track.instrument, engine.getSampleRate(), engine.getBlockSize(), problem);
+                }
+                engine.setInstrument (track.id, std::move (instance));
+            }
+            for (int slot = 0; slot < (int) track.inserts.size(); ++slot)
+            {
+                const auto& insert = track.inserts[(size_t) slot];
+                std::unique_ptr<juce::AudioPluginInstance> effect;
+                if (! insert.isEmpty())
+                {
+                    effect = host->createEffect (insert, engine.getSampleRate(), engine.getBlockSize(), problem);
+                    if (effect == nullptr)
+                        notes.addIfNotAlreadyThere (track.name + ": the effect " + insert.plugin.name + " couldn't be loaded.");
+                }
+                engine.insertEffect (track.id, slot, std::move (effect));
+            }
+        };
+        for (auto& track : project.tracks)
+        {
+            const auto isNew = std::any_of (made.begin(), made.end(), [&track] (const Track& m) { return m.id == track.id; });
+            const auto isReloaded = std::find (reloaded.begin(), reloaded.end(), track.id) != reloaded.end();
+            if (isNew || isReloaded)
+                load (track, isNew);
+        }
+
+        // The global tracks (each replacing this song's, over the span imported: the manual keeps the old as a track
+        // version, which the studio hasn't got).
+        const auto inSpan = [&] (double beat) { return beat >= from - 1.0e-9 && beat < to - 1.0e-9; };
+        const auto spanFrom = from + offset, spanTo = to + offset;
+        if (wantsGlobal (importTempoTrack))
+        {
+            if (! options.useRange && offset == 0.0)
+            {
+                project.tempoTrackOn = src.tempoTrackOn;
+                project.tempoEvents = src.tempoEvents;
+                project.bpm = src.bpm;
+                project.tempoTrackShown = src.tempoTrackShown || project.tempoTrackShown;
+            }
+            else
+            {
+                const auto mine = project.tempoMap();
+                std::vector<TempoEvent> events;
+                for (const auto& e : project.tempoEvents)
+                    if (e.beat < spanFrom - 1.0e-9 || e.beat >= spanTo - 1.0e-9)
+                        events.push_back (e);
+                if (events.empty() || events.front().beat > 1.0e-9)
+                    events.insert (events.begin(), { 0.0, mine.bpmAt (0.0), false });
+                events.push_back ({ spanFrom, srcTempo.bpmAt (from), false });
+                for (const auto& e : src.tempoEvents)
+                    if (inSpan (e.beat) && e.beat > from + 1.0e-9)
+                        events.push_back ({ e.beat + offset, e.bpm, e.ramp });
+                if (std::isfinite (spanTo))
+                    events.push_back ({ spanTo, mine.bpmAt (spanTo), false });
+                std::stable_sort (events.begin(), events.end(), [] (const TempoEvent& a, const TempoEvent& b) { return a.beat < b.beat; });
+                project.tempoEvents = events;
+                project.tempoTrackOn = true;
+                project.tempoTrackShown = true;
+            }
+        }
+        if (wantsGlobal (importSignatureTrack))
+        {
+            const auto map = src.signatures();
+            if (! options.useRange)
+            {
+                project.numerator = src.numerator;
+                project.denominator = src.denominator;
+                project.signatureChanges = src.signatureChanges;
+            }
+            else
+            {
+                auto changes = project.signatureChanges;
+                for (const auto& e : src.signatureChanges)
+                    if (inSpan (map.beatOfBar (e.bar)))
+                    {
+                        changes.erase (std::remove_if (changes.begin(), changes.end(), [&e] (const SignatureEvent& c) { return c.bar == e.bar; }), changes.end());
+                        changes.push_back (e);
+                    }
+                std::sort (changes.begin(), changes.end(), [] (const SignatureEvent& a, const SignatureEvent& b) { return a.bar < b.bar; });
+                project.signatureChanges = changes;
+            }
+            project.signatureTrackShown = project.signatureTrackShown || src.signatureTrackShown || ! src.signatureChanges.empty();
+        }
+        if (wantsGlobal (importChordTrack))
+        {
+            auto& ct = project.chordTrack;
+            auto mine = withLengths (ct, project.beatsPerBar());
+            std::vector<ChordEvent> events;
+            for (const auto& e : mine)
+            {
+                if (e.beat + e.length <= spanFrom + 1.0e-9 || e.beat >= spanTo - 1.0e-9)
+                    events.push_back (e);
+                else if (e.beat < spanFrom)
+                    events.push_back ({ e.beat, e.chord, spanFrom - e.beat });
+                else if (e.beat + e.length > spanTo)
+                    events.push_back ({ spanTo, e.chord, e.beat + e.length - spanTo });
+            }
+            for (const auto& e : withLengths (src.chordTrack, src.beatsPerBar()))
+            {
+                const auto a = juce::jmax (e.beat, from), b = juce::jmin (e.beat + e.length, to);
+                if (b - a > 1.0e-6)
+                    events.push_back ({ a + offset, e.chord, b - a });
+            }
+            ct.events = events;
+            ct.autoScales = src.chordTrack.autoScales;
+            ct.voicing = src.chordTrack.voicing;
+            if (! ct.autoScales)
+            {
+                std::vector<ScaleEvent> scales;
+                for (const auto& sc : ct.scales)
+                    if (sc.beat < spanFrom - 1.0e-9 || sc.beat >= spanTo - 1.0e-9)
+                        scales.push_back (sc);
+                scales.push_back ({ spanFrom, src.chordTrack.keyAt (from, src.chordPads.key()) });
+                for (const auto& sc : src.chordTrack.scales)
+                    if (inSpan (sc.beat) && sc.beat > from + 1.0e-9)
+                        scales.push_back ({ sc.beat + offset, sc.key });
+                std::stable_sort (scales.begin(), scales.end(), [] (const ScaleEvent& a, const ScaleEvent& b) { return a.beat < b.beat; });
+                ct.scales = scales;
+            }
+            ct.shown = true;
+            ct.sort();
+            if (ct.autoScales)
+                ct.scales = ct.events.empty() ? std::vector<ScaleEvent> {} : scalesFromChords (ct.events, project.chordPads.key());
+        }
+        if (wantsGlobal (importMarkerTrack))
+        {
+            auto& mt = project.markerTrack;
+            std::vector<Marker> markers;
+            if (options.useRange || offset != 0.0)
+                for (const auto& m : mt.markers)
+                    if (m.start < spanFrom - 1.0e-9 || m.start >= spanTo - 1.0e-9)
+                        markers.push_back (m);
+            for (auto m : src.markerTrack.markers)
+                if (inSpan (m.start))
+                {
+                    m.start += offset;
+                    m.end += offset;
+                    markers.push_back (m);
+                }
+            mt.markers = markers;
+            mt.shown = true;
+            mt.sort();
+            mt.reassignIds (false);
+            mt.reassignIds (true);
+        }
+        if (wantsGlobal (importSectionsRow))
+        {
+            if (options.useRange || offset != 0.0)
+                notes.add ("The SECTIONS row is imported whole and from bar 1 only (not with a range or at the cursor): it was left as it was.");
+            else
+            {
+                project.songSections = src.songSections;
+                project.songSections.shown = true;
+                for (auto& block : project.songSections.blocks)
+                    block.riff = 0;   // (the source's riffs aren't this song's)
+                linksReset = chordsReset = true;   // (nothing copied into linked blocks or rewritten: the blocks are as they came)
+            }
+        }
+
+        if (! touched.empty())
+        {
+            selectedTracks.clear();
+            for (const auto id : touched)
+                if (project.findTrack (id) != nullptr && ! project.findTrack (id)->isChannel())
+                    selectedTracks.push_back (id);
+            if (! selectedTracks.empty())
+                selectedTrack = selectedTracks.back();
+        }
+        changed();
+        updateLiveTrack();
+        juce::StringArray lines;
+        lines.add (juce::String ((int) tracks.size()) + (tracks.size() == 1 ? " track" : " tracks") + " imported from " + source.file.getFileNameWithoutExtension()
+                   + " (" + juce::String ((int) made.size()) + " new).");
+        if (source.sampleRate > 0.0 && engine.getSampleRate() > 0.0 && ! juce::approximatelyEqual (source.sampleRate, engine.getSampleRate()))
+            lines.add ("Its recordings are at " + juce::String (source.sampleRate / 1000.0, 1) + " kHz and this song plays at "
+                       + juce::String (engine.getSampleRate() / 1000.0, 1) + " kHz: the studio plays them at the right speed and pitch either way.");
+        lines.addArray (notes);
+        report = lines.joinIntoString ("\n");
+        SessionLog::note (report);
+        return true;
     }
 }

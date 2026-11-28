@@ -1659,6 +1659,51 @@ namespace pr7s
         // see DawProject.h) as a new song, not saved yet. `report`: what didn't
         // come across, or the error if it couldn't be read.
         bool importDawProject (const juce::File&, juce::String& report);
+        // (0.271.0) Import Tracks from Project (the manual's File > Import > Tracks from Project and its Import
+        // Options dialog): tracks of another PR7-S song brought into this one, each as a new track or onto an
+        // existing one. Global tracks by the special ids below. What's taken (the manual's): Events and Parts (onto
+        // an existing track: replacing all of its events, or added to them), Channel and Inspector Settings
+        // (volume, pan, EQ, channel strip, booster, the instrument and inserts with their settings, sends, output,
+        // MIDI input and channel, drum map, quick controls), Automation (off onto an existing track: its automation
+        // reset). Never taken: R / W, record enable, monitor, mute / solo, visibility. Relations between the
+        // imported tracks (outputs, sends, folders, link groups) are kept; a target that isn't imported is matched
+        // by name to one of this song's channels, else the output goes to the master and the send is left out.
+        // Not ours to have: track versions (the studio has none: the manual's Create a New Track Version), a project
+        // start time and frame rate (a song starts at beat 0, so Relative Position is Absolute Position).
+        struct TrackImportOptions
+        {
+            enum class OnExisting { replace, add };
+            enum class Position { absolute, relative, cursor };
+            enum class Place { belowSelected, bottom };
+            bool events = true;
+            OnExisting onExisting = OnExisting::replace;
+            Position position = Position::absolute;
+            bool useRange = false;
+            double rangeStart = 0.0, rangeEnd = 0.0;   // beats, the source song's
+            bool settings = true, automation = true;
+            Place place = Place::belowSelected;
+            bool copyMedia = true, convertRate = false;
+        };
+        static constexpr int importTempoTrack = -1, importSignatureTrack = -2, importChordTrack = -3,
+                             importMarkerTrack = -4, importSectionsRow = -5;
+        struct TrackImportChoice
+        {
+            int source = 0;        // the source song's track id (or one of the ids above)
+            int destination = 0;   // this song's track id, or 0: a new track
+        };
+        // The source song read for the dialog (its file, and the folder its recordings are in).
+        struct ImportSource
+        {
+            Project project;
+            juce::File file, audioFolder;
+            double sampleRate = 0.0;   // its recordings' (the first one's; 0: none)
+        };
+        static std::optional<ImportSource> readImportSource (const juce::File&, juce::String& error);
+        // The tracks of this song a source track may go onto (its kind; a folder onto a folder; global tracks: none).
+        std::vector<int> importDestinationsFor (const Project& source, int sourceId) const;
+        // SELECT MATCHING: this song's track of the same name a source track may go onto (0: none).
+        int matchingDestination (const Project& source, int sourceId) const;
+        bool importTracks (const ImportSource&, const std::vector<TrackImportChoice>&, const TrackImportOptions&, juce::String& report);
         // A standard MIDI file: a track on the studio's synth (PR7-K) for each of its tracks
         // (a type-0 file: each channel), its notes in a part (whole bars).
         // `newSong`: a new song first, with the file's tempo and time

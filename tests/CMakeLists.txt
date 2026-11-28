@@ -60,6 +60,7 @@ add_executable(ParagonPR7STests
     AutomationPanelTests.cpp
     TakeTests.cpp
     AutoFadeTests.cpp
+    TrackImportTests.cpp
     RenderKeyTests.cpp
     WarpTests.cpp
     SizingTests.cpp

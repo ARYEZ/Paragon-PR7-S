@@ -12,6 +12,7 @@
 #include "ui/KeyCommandsPage.h"
 #include "ui/Hub.h"
 #include "ui/TempoEditor.h"
+#include "ui/TrackImportPage.h"
 
 #include <thread>
 
@@ -80,6 +81,7 @@ MainView::MainView (pr7s::Studio& studioToUse)
         menu.addItem (4, "Audio files, one after another on one track...");
         menu.addSeparator();
         menu.addItem (5, "DAWproject as a new song... (from Cubase: File > Export > DAWproject)");
+        menu.addItem (8, "Tracks from Project... (tracks of another PR7-S song into this one)");
         menu.addSeparator();
         menu.addItem (6, "MediaBay... (F5: browse, hear and drag in your samples, loops, MIDI files and presets)");
         menu.addItem (7, "Media Rack (Ctrl+Alt+R: the MediaBay at the right of the arrangement)", true, rightZoneShown);
@@ -96,6 +98,8 @@ MainView::MainView (pr7s::Studio& studioToUse)
                     safe->importMidiFile (chosen == 2);
                 else if (chosen == 5)
                     safe->importDawProjectFile();
+                else if (chosen == 8)
+                    safe->importTracksFromProject();
                 else if (chosen == 6)
                     safe->toggleMediaBay();
                 else if (chosen == 7)
@@ -1628,6 +1632,26 @@ void MainView::importMidiFile (bool newSong)
                           [this, newSong] (const juce::FileChooser& fc)
                           {
                               importMidiFiles (fc.getResults(), newSong, 0.0);
+                          });
+}
+
+void MainView::importTracksFromProject()
+{
+    // (0.271.0) The manual's File > Import > Tracks from Project: a song chosen, then its Import Options dialog.
+    chooser = std::make_unique<juce::FileChooser> ("Import tracks from a song", studio.getFile().getParentDirectory(), "*.pr7s");
+    chooser->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles,
+                          [safe = juce::Component::SafePointer<MainView> (this)] (const juce::FileChooser& fc)
+                          {
+                              if (safe == nullptr || fc.getResult() == juce::File())
+                                  return;
+                              juce::String error;
+                              auto source = pr7s::Studio::readImportSource (fc.getResult(), error);
+                              if (! source)
+                              {
+                                  juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, "Couldn't import", error);
+                                  return;
+                              }
+                              TrackImportPage::show (*safe, safe->studio, std::move (*source));
                           });
 }
 

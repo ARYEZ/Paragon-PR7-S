@@ -2,6 +2,49 @@
 
 Each version's notes appear on its GitHub Release page.
 
+## 0.271.0
+
+Two of your asks: Import Tracks from Project, and the automation that went messy when SECTIONS blocks were moved or edited.
+
+**IMPORT > Tracks from Project...** brings tracks from another PR7-S song into this one, working the way the manual's Import Tracks from Project does. Choose a song, then its Import Options dialog opens:
+
+- **TRACKS:** every track of that song, each with a tick to import it and a DESTINATION: NEW TRACK, or one of this song's tracks of the same kind (a folder onto a folder).
+  - The buttons: SELECT ALL, DESELECT ALL, EXPAND ALL and COLLAPSE ALL (folders), SELECT MATCHING (the ticked tracks onto your tracks with the same name), RESET (back to NEW TRACK), and a search.
+  - Ticking a folder ticks what's in it.
+  - The song's tempo track, signature track, chord track, marker track and SECTIONS row are listed first. Each replaces this song's.
+- **TRACK DATA TO BE IMPORTED:**
+  - EVENTS AND PARTS; on existing tracks, REPLACE ALL EVENTS AND PARTS or ADD EVENTS AND PARTS.
+  - IMPORT POSITION: ABSOLUTE, RELATIVE or CURSOR. Cursor puts the other song's start at your playhead. It can't be used when the signature track is ticked, as the manual says.
+  - RANGE (bar.beat to bar.beat, or USE LOCATORS): only what's inside it.
+  - CHANNEL AND INSPECTOR SETTINGS: volume, pan, EQ, channel strip, booster, the instrument and inserts with their settings, sends, output, MIDI input and channel, drum map, quick controls.
+  - AUTOMATION. Turning it off when importing onto an existing track resets that track's automation, as the manual says.
+- **IMPORT POSITION FOR NEW TRACKS:** below the selected track, or at the bottom of the track list.
+- **PROJECT SETTINGS:** both songs' file names, sample rates, tempos and signatures.
+- **MEDIA FILES:**
+  - COPY TO ACTIVE PROJECT FOLDER. Off, the recordings are used where they are.
+  - CONVERT SAMPLE RATE. Available when the rates differ and the files are copied; it writes the copies at this song's rate.
+
+Rules followed from the manual:
+
+- Never imported: R / W, record enable, monitor, mute, solo and visibility. R comes on again for a track whose imported automation has points, since that's how the studio plays automation.
+- Tracks that point at each other keep doing so: sends, outputs, folders and link groups.
+- A channel that isn't imported is looked for here by name. Not found: the output goes to the master and the send is left out. The report says so.
+- A group, FX channel or folder chosen as a destination is replaced by the imported one. A folder's old tracks go, and the imported folder's tracks take their place.
+
+Not like the manual, because the studio hasn't got these:
+
+- **Track versions:** "Create a New Track Version" isn't offered.
+- **A project start time and frame rate:** a song always starts at bar 1, so RELATIVE POSITION is the same as ABSOLUTE.
+- **Undo doesn't take new tracks away again,** as with any track you add. It does put back what the import changed on existing tracks.
+
+**Automation when SECTIONS blocks move or change length.** Every move or length change used to add two automation points at every block's edges, on every automated lane, even for blocks that didn't move and where the line already ran through smoothly. A few moves left lanes full of pairs of nodes at every section line. Now:
+
+- blocks that stay where they are get no new points;
+- an edge point isn't added where the lane already has one;
+- an edge point that changes nothing is left out: one sitting on the straight line between its neighbours, or a step holding the same value.
+
+Your own points are never removed. Each block still keeps its own levels wherever it lands. Moving a block back and forth no longer grows the lane: tested five times over.
+
 ## 0.270.0
 
 **Round twelve, part seven: six new solo styles** from the owner's new songs' solos (shapes only, our own names). With the lead lane on, pick them from its Solo Style menu:
