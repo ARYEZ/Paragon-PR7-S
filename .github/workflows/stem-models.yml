@@ -1,10 +1,15 @@
 # (0.277.0) The stem models: converted to ONNX by tools/stem-models/convert.py and published as the
-# `stem-models-1` release, where Separate Stems downloads them from. Run by hand (Actions > Stem models >
-# Run workflow); the studio's own builds never run it.
+# `stem-models-1` release, where Separate Stems downloads them from. Runs when the converter (or this file)
+# changes in a push, or by hand from the default branch (Actions > Stem models > Run workflow); the studio's
+# own builds never run it.
 name: Stem models
 
 on:
   workflow_dispatch:
+  push:
+    paths:
+      - tools/stem-models/convert.py
+      - .github/workflows/stem-models.yml
 
 jobs:
   convert:

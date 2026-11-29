@@ -10,6 +10,9 @@
 
 #include "engine/StemSeparator.h"
 #include "engine/Studio.h"
+#include "ui/Finish.h"
+#include "ui/ParagonLookAndFeel.h"
+#include "ui/StemsPage.h"
 
 #include <cmath>
 #include <random>
@@ -261,4 +264,35 @@ TEST_CASE ("0.277.0: the real models against the Python reference (set PARAGON_S
             writer->writeFromAudioSampleBuffer (result.stems[(size_t) s], 0, result.stems[(size_t) s].getNumSamples());
         }
     }
+}
+
+TEST_CASE ("0.277.0: the Separate Stems page (PARAGON_SNAPSHOT: a picture of it)", "[stems][ui]")
+{
+    useTestRuntime();
+    Finish::set (Finish::Type::pearlWhite, false);
+    ParagonLookAndFeel look;
+    juce::LookAndFeel::setDefaultLookAndFeel (&look);
+    Studio studio (false);
+    studio.setStemModelFolderForTests (juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("no stem models"));
+    const auto trackId = studio.addAudioTrack (true);
+    Part clip;
+    clip.name = "Song mix";
+    clip.audioFile = "song mix.wav";
+    clip.length = 16.0;
+    studio.addPart (trackId, clip);
+    StemsPage page (studio, studio.getProject().findTrack (trackId)->parts[0].id);
+    CHECK_FALSE (page.modelsReady());
+    CHECK (page.downloadKey.isVisible());
+    CHECK_FALSE (page.separateKey.isEnabled());
+    CHECK (page.getOptions().best);
+    const auto out = juce::SystemStats::getEnvironmentVariable ("PARAGON_SNAPSHOT", {});
+    if (out.isNotEmpty())
+    {
+        const auto image = page.createComponentSnapshot (page.getLocalBounds(), true, 2.0f);
+        juce::FileOutputStream stream (juce::File (out));
+        stream.setPosition (0);
+        stream.truncate();
+        juce::PNGImageFormat().writeImageToStream (image, stream);
+    }
+    juce::LookAndFeel::setDefaultLookAndFeel (nullptr);
 }
