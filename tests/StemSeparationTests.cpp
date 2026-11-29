@@ -52,12 +52,13 @@ namespace
 TEST_CASE ("0.277.0: the STFT gives back what went in, as torch.stft / torch.istft", "[stems]")
 {
     const auto sound = testSound (44100);
-    for (const auto& [nfft, hop, normalized] : { std::tuple { 2048, 441, false }, std::tuple { 4096, 1024, true } })
+    for (const auto& [nfft, hop, normalized, hann] : { std::tuple { 2048, 441, false, true }, std::tuple { 4096, 1024, true, true },
+                                                       std::tuple { 4096, 1024, true, false } })
     {
-        const auto s = stft (sound.getReadPointer (0), sound.getNumSamples(), nfft, hop, normalized);
+        const auto s = stft (sound.getReadPointer (0), sound.getNumSamples(), nfft, hop, normalized, hann);
         CHECK (s.bins == nfft / 2 + 1);
         CHECK (s.frames == 1 + sound.getNumSamples() / hop);
-        const auto back = istft (s, nfft, hop, normalized, sound.getNumSamples());
+        const auto back = istft (s, nfft, hop, normalized, sound.getNumSamples(), hann);
         CHECK (rmsDifference (back.data(), sound.getReadPointer (0), sound.getNumSamples()) < 1.0e-5);
     }
     // One bin against the DFT written out: frame 10 (centred: samples 10 x hop - nfft/2 on), bin 5.

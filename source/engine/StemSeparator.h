@@ -65,8 +65,9 @@ namespace pr7s
     bool separateStems (const juce::AudioBuffer<float>& mix, const juce::File& modelFolder, const StemOptions&,
                         const std::function<bool (double, const juce::String&)>& progress, StemResult&);
 
-    // The STFTs (exposed for the tests): torch.stft / torch.istft with a periodic Hann window, centred with
-    // reflected edges; `normalized` scales by 1/sqrt(nfft) (and back). Frames: bins x frames, interleaved re/im.
+    // The STFTs (exposed for the tests): torch.stft / torch.istft with a periodic Hann window (or, `hann` false,
+    // none: all ones, as torch with no window given: SCNet's), centred with reflected edges; `normalized` scales
+    // by 1/sqrt(nfft) (and back). Frames: bins x frames, interleaved re/im.
     struct Spectrogram
     {
         int bins = 0, frames = 0;
@@ -74,7 +75,7 @@ namespace pr7s
         float* at (int frame, int bin) noexcept { return data.data() + ((size_t) frame * (size_t) bins + (size_t) bin) * 2; }
         const float* at (int frame, int bin) const noexcept { return data.data() + ((size_t) frame * (size_t) bins + (size_t) bin) * 2; }
     };
-    Spectrogram stft (const float* x, int length, int nfft, int hop, bool normalized);
+    Spectrogram stft (const float* x, int length, int nfft, int hop, bool normalized, bool hann = true);
     // `length`: the samples wanted back (torch.istft's length, centre trimmed).
-    std::vector<float> istft (const Spectrogram&, int nfft, int hop, bool normalized, int length);
+    std::vector<float> istft (const Spectrogram&, int nfft, int hop, bool normalized, int length, bool hann = true);
 }

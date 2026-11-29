@@ -36,7 +36,7 @@ def roformer(x):
     return half_pieces(x, 352800, 1, piece)[0]
 
 def scnet(x):
-    s = session('scnet_xl.onnx'); C = 485100; hop = 1024; win = torch.hann_window(4096)
+    s = session('scnet_xl.onnx'); C = 485100; hop = 1024; win = torch.ones(4096)   # (its stft_config has no window)
     pad = hop - C % hop
     if (C + pad) // hop % 2 == 0: pad += hop
     def piece(a):

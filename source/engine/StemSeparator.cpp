@@ -166,9 +166,11 @@ namespace pr7s
             return order;
         }
 
-        std::vector<float> hann (int n)
+        std::vector<float> windowOf (int n, bool hann)
         {
-            std::vector<float> w ((size_t) n);
+            std::vector<float> w ((size_t) n, 1.0f);
+            if (! hann)
+                return w;
             for (int i = 0; i < n; ++i)
                 w[(size_t) i] = (float) (0.5 - 0.5 * std::cos (2.0 * juce::MathConstants<double>::pi * i / n));   // periodic
             return w;
@@ -183,14 +185,14 @@ namespace pr7s
         }
     }
 
-    Spectrogram stft (const float* x, int length, int nfft, int hop, bool normalized)
+    Spectrogram stft (const float* x, int length, int nfft, int hop, bool normalized, bool hann)
     {
         Spectrogram s;
         s.bins = nfft / 2 + 1;
         s.frames = 1 + length / hop;
         s.data.assign ((size_t) s.bins * (size_t) s.frames * 2, 0.0f);
         juce::dsp::FFT fft (orderOf (nfft));
-        const auto window = hann (nfft);
+        const auto window = windowOf (nfft, hann);
         std::vector<float> work ((size_t) nfft * 2);
         const auto scale = normalized ? 1.0f / std::sqrt ((float) nfft) : 1.0f;
         const auto half = nfft / 2;
@@ -214,10 +216,10 @@ namespace pr7s
         return s;
     }
 
-    std::vector<float> istft (const Spectrogram& s, int nfft, int hop, bool normalized, int length)
+    std::vector<float> istft (const Spectrogram& s, int nfft, int hop, bool normalized, int length, bool hann)
     {
         juce::dsp::FFT fft (orderOf (nfft));
-        const auto window = hann (nfft);
+        const auto window = windowOf (nfft, hann);
         const auto total = nfft + hop * (s.frames - 1);
         std::vector<double> sum ((size_t) total, 0.0), envelope ((size_t) total, 0.0);
         std::vector<float> work ((size_t) nfft * 2);
@@ -461,7 +463,7 @@ namespace pr7s
         }
 
         // SCNet XL: pieces of 485100 padded on the right to 486400 (an even number of frames), STFT 4096 / 1024
-        // normalized; [1, channel x re/im, bins, frames] in, [1, 4 sources, channel x re/im, bins, frames] out
+        // normalized with no window (all ones: its stft_config gives none); [1, channel x re/im, bins, frames] in, [1, 4 sources, channel x re/im, bins, frames] out
         // (drums, bass, other, vocals); iSTFT back to the piece's length.
         bool scnetDrumsBass (Model& model, const Stereo& mix, const Progress& progress, Stereo& drums, Stereo& bass)
         {
@@ -478,7 +480,7 @@ namespace pr7s
                 {
                     std::vector<float> x ((size_t) len, 0.0f);
                     std::copy (in[(size_t) c].begin(), in[(size_t) c].end(), x.begin());
-                    spec[(size_t) c] = stft (x.data(), len, nfft, hop, true);
+                    spec[(size_t) c] = stft (x.data(), len, nfft, hop, true, false);   // (no window: as SCNet's torch.stft)
                 }
                 const auto bins = spec[0].bins, frames = spec[0].frames;
                 const auto plane = (size_t) bins * (size_t) frames;
@@ -515,7 +517,7 @@ namespace pr7s
                                 d[0] = re[at];
                                 d[1] = im[at];
                             }
-                        got[(size_t) s][(size_t) c] = istft (z, nfft, hop, true, chunk);
+                        got[(size_t) s][(size_t) c] = istft (z, nfft, hop, true, chunk, false);
                     }
                 return true;
             }, progress, out);
