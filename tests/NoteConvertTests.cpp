@@ -143,3 +143,45 @@ TEST_CASE ("0.274.0: the MIDI editor's CONVERT: the selection converted in one u
     // Again: nothing changes, nothing written.
     CHECK_FALSE (editor.convertSelected (NoteConvert::setLength, 0.125));
 }
+
+TEST_CASE ("0.275.0: every CONVERT choice is a command in KEYS, acting only while the MIDI editor is open", "[convert][ui]")
+{
+    Finish::set (Finish::Type::pearlWhite, false);
+    Studio studio (false);
+    MainView view (studio);
+    view.setSize (1500, 1300);
+    auto& keys = view.getKeyMap();
+    // Three ways x fifteen values.
+    for (const auto* way : { "Chop", "Length", "Snap" })
+        for (const auto* value : { "1_1", "1_8", "1_32", "1_8_Dotted", "1_16_Triplet", "1_32_Triplet" })
+            CHECK (keys.find (juce::String ("MIDI.Convert.") + way + "." + value) != nullptr);
+    const auto* chop = keys.find ("MIDI.Convert.Chop.1_8");
+    REQUIRE (chop != nullptr);
+    CHECK (chop->name == "Convert: Chop Into 1/8");
+    CHECK (chop->category == "MIDI");
+    CHECK (keys.find ("MIDI.Convert.Snap.1_4_Dotted")->name == "Convert: Snap Starts and Lengths To 1/4 Dotted");
+
+    const auto track = studio.getProject().tracks[0].id;
+    studio.addPart (track, { 0.0, 4.0, "Riff", { { 0.0, 2.0, 40, 0.8f } } });
+    studio.dispatchPendingMessages();
+    // The editor closed: nothing happens.
+    keys.run ("MIDI.Convert.Chop.1_8");
+    CHECK (studio.getProject().tracks[0].parts[0].notes.size() == 1);
+
+    auto& arrange = view.getArrangeView();
+    const auto area = arrange.getPartBounds (track, 0);
+    arrange.mouseDoubleClick (juce::MouseEvent (juce::Desktop::getInstance().getMainMouseSource(), area.getCentre(),
+                                                juce::ModifierKeys::leftButtonModifier, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, &arrange, &arrange,
+                                                juce::Time::getCurrentTime(), area.getCentre(), juce::Time::getCurrentTime(), 2, false));
+    studio.dispatchPendingMessages();
+    REQUIRE (view.isKeyEditorOpen());
+    keys.run ("MIDI.Convert.Chop.1_8");
+    CHECK (view.getKeyEditor().getPart()->notes.size() == 4);
+    // A key given to it in KEYS runs it.
+    const juce::KeyPress f13 (juce::KeyPress::F13Key);
+    keys.assign ("MIDI.Convert.Length.1_16", f13);
+    bool swallowed = false;
+    CHECK (keys.handle (f13, swallowed));
+    for (const auto& n : view.getKeyEditor().getPart()->notes)
+        CHECK (n.length == 0.25);
+}

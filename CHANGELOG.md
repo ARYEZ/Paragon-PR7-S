@@ -2,6 +2,10 @@
 
 Each version's notes appear on its GitHub Release page.
 
+## 0.275.0
+
+- **CONVERT in KEYS** (the owner asked, for the Stream Deck): every CONVERT choice is now a key command under MIDI in KEYS, 45 in all (three ways x fifteen values), named like "Convert: Chop Into 1/8", "Convert: Set Lengths To 1/16 Triplet", "Convert: Snap Starts and Lengths To 1/4 Dotted". None has a key to start with: give one in KEYS (or put it in a macro), then point a Stream Deck Hotkey button at that key. Each works on the MIDI editor's selected notes (none selected: the whole part), only while the editor is open, one undo step, as the menu.
+
 ## 0.274.0
 
 - **CONVERT in the MIDI editor** (the owner asked: highlight some MIDI and turn it into eighth notes, quarter notes, sixteenths, 32nds...). A new CONVERT key under QUANTIZE opens a menu with three ways, each offering the whole note to the 32nd, dotted half to dotted sixteenth, and triplet half to triplet 32nd:

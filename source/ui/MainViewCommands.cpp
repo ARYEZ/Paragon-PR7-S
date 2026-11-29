@@ -133,6 +133,28 @@ void MainView::registerCommands()
     add ("MIDI.VelocityHigh", "MIDI", "Random Velocities: High", { key ('M', alt) });
     add ("MIDI.Humanize", "MIDI", "Humanize", { key ('H', alt) });   // (0.20.1: the editor's selected notes, else the selected parts)
     add ("MIDI.SoloEditor", "MIDI", "Solo Editor", {}, [this] { keyEditor.setSoloEditor (! keyEditor.isSoloEditorOn()); });   // (0.78.0)
+    // (0.275.0, the owner asked) CONVERT's every choice, for the Stream Deck: the MIDI editor's selected notes
+    // (none selected: the whole part), only while the editor is open. Ids "MIDI.Convert.Chop.1_8_Dotted".
+    for (const auto mode : { pr7s::NoteConvert::chop, pr7s::NoteConvert::setLength, pr7s::NoteConvert::snap })
+    {
+        const juce::String idWord = mode == pr7s::NoteConvert::chop ? "Chop" : mode == pr7s::NoteConvert::setLength ? "Length" : "Snap";
+        const juce::String nameWords = mode == pr7s::NoteConvert::chop        ? "Chop Into"
+                                       : mode == pr7s::NoteConvert::setLength ? "Set Lengths To"
+                                                                              : "Snap Starts and Lengths To";
+        for (const auto& value : pr7s::noteValues())
+        {
+            const juce::String valueName (value.name);   // "1/8 DOTTED"
+            const auto idValue = valueName.replace ("/", "_").replace (" DOTTED", "_Dotted").replace (" TRIPLET", "_Triplet");
+            const auto shown = valueName.replace (" DOTTED", " Dotted").replace (" TRIPLET", " Triplet");
+            const auto beats = value.beats;
+            keyMap.add ({ "MIDI.Convert." + idWord + "." + idValue, "MIDI", "Convert: " + nameWords + " " + shown, {},
+                          [this, mode, beats]
+                          {
+                              if (isKeyEditorOpen())
+                                  keyEditor.convertSelected (mode, beats);
+                          } });
+        }
+    }
 
     // Tools.
     for (const auto t : ArrangeView::tools)
