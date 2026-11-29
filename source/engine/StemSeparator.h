@@ -52,7 +52,7 @@ namespace pr7s
         bool best = true;          // Demucs with half-overlapping pieces and two shifted passes (else a quarter, one)
         bool graphicsCard = true;  // DirectML when there is one (else the processor)
         int threads = 0;           // the processor's threads (0: ONNX Runtime's choice)
-        bool toMidi = true;        // (0.278.0) then the vocals and bass into MIDI through ORACLE (Studio::stemsToMidi)
+        bool toMidi = true;        // (0.278.0) then the vocals and bass into MIDI through ORACLE, (0.279.0) the other through Basic Pitch (Studio::stemsToMidi)
     };
 
     struct StemResult
@@ -79,4 +79,44 @@ namespace pr7s
     Spectrogram stft (const float* x, int length, int nfft, int hop, bool normalized, bool hann = true);
     // `length`: the samples wanted back (torch.istft's length, centre trimmed).
     std::vector<float> istft (const Spectrogram&, int nfft, int hop, bool normalized, int length, bool hann = true);
+
+    // ---- (0.279.0, STEMS TO MIDI part two) Several notes at once: chords, guitars, keys -------------------
+    // Spotify's Basic Pitch (Apache 2.0; github.com/spotify/basic-pitch, its ICASSP 2022 model as ONNX,
+    // basic_pitch.onnx, shipped beside the app): a small network reading 2 s windows of mono sound at
+    // 22.05 kHz into, every 11.6 ms, how likely each of the 88 piano keys sounds and starts. The notes are
+    // made from that as its own code does (note_creation.py's output_to_notes_polyphonic, ported here: onsets
+    // above `onsetThreshold`, held while above `frameThreshold`, the "melodia trick" for notes it missed the
+    // start of, nothing shorter than `shortestSeconds`). The window times as its model_frames_to_time.
+    struct TranscribeOptions
+    {
+        float onsetThreshold = 0.5f;
+        float frameThreshold = 0.3f;
+        double shortestSeconds = 0.1277;   // (its 127.7 ms: 11 frames)
+        float lowestHz = 0.0f, highestHz = 0.0f;   // 0: every key
+        bool melodia = true;
+        int threads = 0;
+    };
+    struct TranscribedNote
+    {
+        double start = 0.0, end = 0.0;   // seconds from the sound's start
+        int pitch = 60;                  // MIDI (A0 21 .. C8 108)
+        float amplitude = 0.0f;          // 0..1 (its velocity: x 127)
+    };
+    juce::File transcriberModelFile();   // basic_pitch.onnx beside the app (or the test's)
+    void setTranscriberModelForTests (const juce::File&);
+    // `sound`: mono or stereo (mixed to mono) at `rate` (resampled to 22.05 kHz). The notes in time order
+    // (then by pitch). False: `error`.
+    bool transcribeNotes (const juce::AudioBuffer<float>& sound, double rate, const TranscribeOptions&,
+                          const std::function<bool (double)>& progress, std::vector<TranscribedNote>& notes,
+                          juce::String& error);
+    // Our own tidy (Basic Pitch's ghosts are a note's upper harmonics): a note goes when, as it starts,
+    // a note at least 1 / `ratio` as strong is sounding an octave, an octave and a fifth, two octaves, two
+    // octaves and a third, a fifth, a seventh or three octaves under it (12 19 24 28 31 34 36 semitones).
+    std::vector<TranscribedNote> leaveOutOvertones (const std::vector<TranscribedNote>&, float ratio = 0.7f);
+    // The model's own outputs for a mono sound already at 22.05 kHz (frames x 88 each): for the tests.
+    bool transcriberOutputs (const std::vector<float>& mono22k, std::vector<float>& note, std::vector<float>& onset,
+                             int& frames, juce::String& error);
+    // The note-making step alone (frames x 88 of each), for the tests.
+    std::vector<TranscribedNote> notesFromOutputs (std::vector<float> note, std::vector<float> onset, int frames,
+                                                   const TranscribeOptions&);
 }

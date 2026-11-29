@@ -392,3 +392,150 @@ TEST_CASE ("0.278.0: Notes to MIDI with ORACLE: a bass down to drop A (A0), a vo
     studio.getAudioFolder().deleteRecursively();
     plain.getAudioFolder().deleteRecursively();
 }
+
+namespace
+{
+    std::vector<TranscribedNote> readNoteList (const juce::File& f)
+    {
+        std::vector<TranscribedNote> notes;
+        juce::StringArray lines;
+        lines.addLines (f.loadFileAsString());
+        for (const auto& line : lines)
+        {
+            const auto p = juce::StringArray::fromTokens (line, " ", "");
+            if (p.size() < 4)
+                continue;
+            notes.push_back ({ p[0].getDoubleValue(), p[1].getDoubleValue(), p[2].getIntValue(), p[3].getFloatValue() });
+        }
+        return notes;
+    }
+
+    juce::AudioBuffer<float> readWav (const juce::File& f, double& rate)
+    {
+        juce::AudioFormatManager formats;
+        formats.registerBasicFormats();
+        std::unique_ptr<juce::AudioFormatReader> reader (formats.createReaderFor (f));
+        REQUIRE (reader != nullptr);
+        rate = reader->sampleRate;
+        juce::AudioBuffer<float> b ((int) reader->numChannels, (int) reader->lengthInSamples);
+        reader->read (&b, 0, b.getNumSamples(), 0, true, true);
+        return b;
+    }
+
+    void sameNotes (const std::vector<TranscribedNote>& got, const std::vector<TranscribedNote>& expected, double seconds, float amplitude)
+    {
+        REQUIRE (got.size() == expected.size());
+        for (size_t i = 0; i < got.size(); ++i)
+        {
+            INFO ("note " << i << ": " << got[i].start << " " << got[i].pitch << " against " << expected[i].start << " " << expected[i].pitch);
+            CHECK (got[i].pitch == expected[i].pitch);
+            CHECK_THAT (got[i].start, WithinAbs (expected[i].start, seconds));
+            CHECK_THAT (got[i].end, WithinAbs (expected[i].end, seconds));
+            CHECK_THAT (got[i].amplitude, WithinAbs (expected[i].amplitude, amplitude));
+        }
+    }
+}
+
+TEST_CASE ("0.279.0: several notes at once (Basic Pitch): the same notes as its own Python code", "[stems][polyphonic]")
+{
+    useTestRuntime();
+    REQUIRE (transcriberModelFile().existsAsFile());
+    double rate = 0.0;
+    const auto sound = readWav (juce::File (PR7S_TEST_DATA).getChildFile ("stems/basic_pitch_chords.wav"), rate);
+    REQUIRE (rate == 22050.0);
+    std::vector<TranscribedNote> notes;
+    juce::String error;
+    REQUIRE (transcribeNotes (sound, rate, {}, {}, notes, error));
+    INFO (error);
+    // basic_pitch.inference.predict on the same file (its sort: start, then pitch)
+    sameNotes (notes, readNoteList (juce::File (PR7S_TEST_DATA).getChildFile ("stems/basic_pitch_chords.txt")), 2e-5, 2e-3);
+}
+
+TEST_CASE ("0.279.0: several notes at once on a real stem (PARAGON_POLY_SOUND, PARAGON_POLY_REF)", "[.polyreal]")
+{
+    useTestRuntime();
+    const auto soundFile = juce::SystemStats::getEnvironmentVariable ("PARAGON_POLY_SOUND", {});
+    const auto refFile = juce::SystemStats::getEnvironmentVariable ("PARAGON_POLY_REF", {});
+    REQUIRE (soundFile.isNotEmpty());
+    double rate = 0.0;
+    const auto sound = readWav (juce::File (soundFile), rate);
+    std::vector<TranscribedNote> notes;
+    juce::String error;
+    const auto started = juce::Time::getMillisecondCounterHiRes();
+    REQUIRE (transcribeNotes (sound, rate, {}, {}, notes, error));
+    WARN ("" << notes.size() << " notes in " << (juce::Time::getMillisecondCounterHiRes() - started) / 1000.0 << " s");
+    if (refFile.isNotEmpty())
+    {
+        const auto expected = readNoteList (juce::File (refFile));
+        // (resampled our way, not librosa's soxr: count those within 2 frames and the same pitch)
+        int matched = 0;
+        for (const auto& e : expected)
+            for (const auto& n : notes)
+                if (n.pitch == e.pitch && std::abs (n.start - e.start) < 0.025)
+                {
+                    ++matched;
+                    break;
+                }
+        WARN ("" << matched << " of " << expected.size() << " of Basic Pitch's own notes found (" << notes.size() << " made)");
+        CHECK (matched > (int) expected.size() * 9 / 10);
+    }
+}
+
+TEST_CASE ("0.279.0: our overtone tidy: a weak note an octave, a twelfth... over a strong one goes, chord tones stay", "[stems][polyphonic]")
+{
+    const std::vector<TranscribedNote> notes {
+        { 0.0, 1.0, 60, 0.76f }, { 0.0, 1.0, 64, 0.79f }, { 0.0, 1.0, 67, 0.72f },   // a C chord
+        { 0.0, 0.5, 79, 0.40f },                                                     // 67's octave, weak: goes
+        { 0.0, 0.5, 86, 0.32f },                                                     // 67's twelfth: goes
+        { 0.5, 1.0, 72, 0.70f },                                                     // 60's octave, played as hard: stays
+        { 2.0, 3.0, 43, 0.68f }, { 2.0, 3.0, 50, 0.74f }, { 2.0, 3.0, 55, 0.62f },   // a power chord: a fifth and octave stay
+        { 2.0, 2.5, 74, 0.35f },                                                     // 55's twelfth: goes
+        { 4.0, 4.5, 91, 0.46f } };                                                   // nothing under it: stays
+    const auto kept = leaveOutOvertones (notes);
+    std::vector<int> pitches;
+    for (const auto& n : kept)
+        pitches.push_back (n.pitch);
+    CHECK (pitches == std::vector<int> { 60, 64, 67, 72, 43, 50, 55, 91 });
+}
+
+TEST_CASE ("0.279.0: Notes to MIDI, several at once: the chords on a MIDI track under the event", "[stems][polyphonic]")
+{
+    useTestRuntime();
+    Studio studio (false);
+    auto folder = studio.getAudioFolder();
+    folder.createDirectory();
+    juce::File (PR7S_TEST_DATA).getChildFile ("stems/basic_pitch_chords.wav").copyFileTo (folder.getChildFile ("chords.wav"));
+    const auto track = studio.addAudioTrack (true);
+    studio.renameTrack (track, "Keys");
+    Part clip;
+    clip.audioFile = "chords.wav";
+    clip.length = 12.0;   // 6 s at 120
+    studio.addPart (track, clip);
+    juce::String error;
+    const auto made = studio.polyphonicToMidi (studio.getProject().findTrack (track)->parts[0].id, false, error);
+    INFO (error);
+    REQUIRE (made != 0);
+    const auto at = studio.findPart (made);
+    const auto& midiTrack = *studio.getProject().findTrack (at->first);
+    CHECK (midiTrack.name == "Keys MIDI");
+    const auto& tracks = studio.getProject().tracks;
+    for (size_t i = 0; i + 1 < tracks.size(); ++i)
+        if (tracks[i].id == track)
+            CHECK (tracks[i + 1].id == midiTrack.id);
+    // Each chord's notes, starting where it starts (beats at 120: seconds x 2), the overtones left out.
+    const auto startingNear = [&] (double beat)
+    {
+        std::vector<int> p;
+        for (const auto& n : midiTrack.parts[(size_t) at->second].notes)
+            if (std::abs (n.start - beat) < 0.1)
+                p.push_back (n.pitch);
+        std::sort (p.begin(), p.end());
+        return p;
+    };
+    CHECK (startingNear (0.5) == std::vector<int> { 60, 64, 67 });
+    CHECK (startingNear (3.5) == std::vector<int> { 53, 57, 60 });
+    CHECK (startingNear (6.5) == std::vector<int> { 43, 50, 55 });
+    for (const auto& n : midiTrack.parts[(size_t) at->second].notes)
+        CHECK (n.velocity > 0.2f);
+    studio.getAudioFolder().deleteRecursively();
+}

@@ -11,6 +11,7 @@
 #include <map>
 #include <memory>
 #include <mutex>
+#include <queue>
 
 namespace pr7s
 {
@@ -760,5 +761,367 @@ namespace pr7s
             result.error = "the computer ran out of memory (the vocal model needs about 8 GB).";
         }
         return false;
+    }
+}
+
+// ---- (0.279.0) Several notes at once: Basic Pitch -------------------------------------------------------------
+namespace pr7s
+{
+    namespace
+    {
+        // basic_pitch/constants.py and inference.py
+        constexpr int bpRate = 22050, bpHop = 256, bpKeys = 88, bpLowestKey = 21;
+        constexpr int bpWindowSamples = bpRate * 2 - bpHop;                 // AUDIO_N_SAMPLES 43844
+        constexpr int bpWindowFrames = (bpRate / bpHop) * 2;                // ANNOT_N_FRAMES 172
+        constexpr int bpOverlapFrames = 30;                                 // DEFAULT_OVERLAPPING_FRAMES
+        constexpr int bpOverlapSamples = bpOverlapFrames * bpHop;           // 7680
+        constexpr int bpWindowHop = bpWindowSamples - bpOverlapSamples;     // 36164
+        constexpr double bpAlignment = 0.0018;                              // MAGIC_ALIGNMENT_OFFSET
+        constexpr int bpEnergyTolerance = 11;
+
+        juce::File& transcriberForTests() { static juce::File f; return f; }
+
+        // To 22.05 kHz: a low pass under the new Nyquist (a windowed sinc, 0.45 of the new rate), then read at
+        // the new rate's places (cubic between samples).
+        std::vector<float> monoAt22k (const juce::AudioBuffer<float>& sound, double rate)
+        {
+            const auto n = sound.getNumSamples();
+            std::vector<float> mono ((size_t) n, 0.0f);
+            const auto channels = juce::jmax (1, sound.getNumChannels());
+            for (int c = 0; c < sound.getNumChannels(); ++c)
+            {
+                const auto* x = sound.getReadPointer (c);
+                for (int i = 0; i < n; ++i)
+                    mono[(size_t) i] += x[i] / (float) channels;
+            }
+            if (std::abs (rate - bpRate) < 0.5)
+                return mono;
+            if (rate > bpRate)
+            {
+                // windowed sinc low pass at 0.45 x 22050 (relative to `rate`)
+                const auto cutoff = 0.45 * bpRate / rate;   // cycles per sample
+                const int half = 64;
+                std::vector<float> taps ((size_t) (2 * half + 1));
+                double sum = 0.0;
+                for (int k = -half; k <= half; ++k)
+                {
+                    const auto t = (double) k;
+                    const auto sinc = k == 0 ? 2.0 * cutoff : std::sin (2.0 * juce::MathConstants<double>::pi * cutoff * t) / (juce::MathConstants<double>::pi * t);
+                    const auto w = 0.42 - 0.5 * std::cos (2.0 * juce::MathConstants<double>::pi * (k + half) / (2.0 * half))
+                                 + 0.08 * std::cos (4.0 * juce::MathConstants<double>::pi * (k + half) / (2.0 * half));
+                    taps[(size_t) (k + half)] = (float) (sinc * w);
+                    sum += sinc * w;
+                }
+                for (auto& t : taps)
+                    t = (float) (t / sum);
+                std::vector<float> filtered ((size_t) n, 0.0f);
+                for (int i = 0; i < n; ++i)
+                {
+                    float acc = 0.0f;
+                    const auto from = juce::jmax (-half, -i), to = juce::jmin (half, n - 1 - i);
+                    for (int k = from; k <= to; ++k)
+                        acc += taps[(size_t) (k + half)] * mono[(size_t) (i + k)];
+                    filtered[(size_t) i] = acc;
+                }
+                mono.swap (filtered);
+            }
+            const auto step = rate / bpRate;
+            const auto out = (int) std::floor ((double) (n - 1) / step) + 1;
+            std::vector<float> y ((size_t) juce::jmax (0, out));
+            const auto at = [&] (int i) { return mono[(size_t) juce::jlimit (0, n - 1, i)]; };
+            for (int j = 0; j < out; ++j)
+            {
+                const auto p = j * step;
+                const auto i = (int) std::floor (p);
+                const auto f = (float) (p - i);
+                const auto a = at (i - 1), b = at (i), c = at (i + 1), d = at (i + 2);
+                // Catmull-Rom
+                y[(size_t) j] = b + 0.5f * f * (c - a + f * (2.0f * a - 5.0f * b + 4.0f * c - d + f * (3.0f * (b - c) + d - a)));
+            }
+            return y;
+        }
+
+        // model_frames_to_time
+        double frameTime (int frame)
+        {
+            const auto original = (double) frame * bpHop / bpRate;
+            const auto window = std::floor ((double) frame / bpWindowFrames);
+            const auto offset = ((double) bpHop / bpRate) * (bpWindowFrames - (double) bpWindowSamples / bpHop) + bpAlignment;
+            return original - offset * window;
+        }
+    }
+
+    juce::File transcriberModelFile()
+    {
+        if (transcriberForTests() != juce::File())
+            return transcriberForTests();
+        return juce::File::getSpecialLocation (juce::File::currentExecutableFile).getSiblingFile ("basic_pitch.onnx");
+    }
+
+    void setTranscriberModelForTests (const juce::File& f) { transcriberForTests() = f; }
+
+    bool transcriberOutputs (const std::vector<float>& audio, std::vector<float>& note, std::vector<float>& onset,
+                             int& frames, juce::String& error)
+    {
+        if (! StemRuntime::isAvailable())
+        {
+            error = StemRuntime::describe();
+            return false;
+        }
+        const auto file = transcriberModelFile();
+        if (! file.existsAsFile())
+        {
+            error = "the note model isn't beside the app (" + file.getFullPathName() + ").";
+            return false;
+        }
+        try
+        {
+            StemOptions o;
+            o.graphicsCard = false;   // (a small model: the processor reads a song in seconds)
+            Model m;
+            if (! openModel (file, o, m, error))
+                return false;
+            int noteOut = -1, onsetOut = -1;
+            for (int i = 0; i < (int) m.outputs.size(); ++i)
+            {
+                if (m.outputs[(size_t) i] == "StatefulPartitionedCall:1") noteOut = i;
+                if (m.outputs[(size_t) i] == "StatefulPartitionedCall:2") onsetOut = i;
+            }
+            if (noteOut < 0 || onsetOut < 0)
+            {
+                error = file.getFileName() + " isn't the note model expected.";
+                return false;
+            }
+            // get_audio_input: half the overlap of silence before, windows a hop apart, the last padded.
+            std::vector<float> padded ((size_t) (bpOverlapSamples / 2), 0.0f);
+            padded.insert (padded.end(), audio.begin(), audio.end());
+            const auto kept = bpWindowFrames - bpOverlapFrames;   // 142 a window (15 dropped either side)
+            note.clear();
+            onset.clear();
+            for (size_t start = 0; start < padded.size(); start += (size_t) bpWindowHop)
+            {
+                std::vector<Tensor> in (1);
+                in[0].shape = { 1, bpWindowSamples, 1 };
+                in[0].data.assign ((size_t) bpWindowSamples, 0.0f);
+                const auto count = juce::jmin ((size_t) bpWindowSamples, padded.size() - start);
+                std::copy (padded.begin() + (std::ptrdiff_t) start, padded.begin() + (std::ptrdiff_t) (start + count), in[0].data.begin());
+                auto out = run (m, in);
+                const auto* nn = out[(size_t) noteOut].GetTensorData<float>();
+                const auto* on = out[(size_t) onsetOut].GetTensorData<float>();
+                const auto skip = bpOverlapFrames / 2;
+                note.insert (note.end(), nn + skip * bpKeys, nn + (skip + kept) * bpKeys);
+                onset.insert (onset.end(), on + skip * bpKeys, on + (skip + kept) * bpKeys);
+            }
+            // unwrap_output's trim
+            const auto expected = (int) ((double) audio.size() / bpWindowHop * kept);
+            frames = juce::jmin (expected, (int) (note.size() / bpKeys));
+            note.resize ((size_t) frames * bpKeys);
+            onset.resize ((size_t) frames * bpKeys);
+            return true;
+        }
+        catch (const Ort::Exception& e)
+        {
+            error = juce::String ("the note model failed: ") + e.what();
+        }
+        return false;
+    }
+
+    std::vector<TranscribedNote> notesFromOutputs (std::vector<float> frames, std::vector<float> onsets, int n,
+                                                   const TranscribeOptions& options)
+    {
+        std::vector<TranscribedNote> notes;
+        if (n <= 2)
+            return notes;
+        const auto F = bpKeys;
+        const auto idx = [F] (int t, int f) { return (size_t) t * (size_t) F + (size_t) f; };
+        const auto onsetThresh = options.onsetThreshold, frameThresh = options.frameThreshold;
+        const auto minLength = (int) std::round (options.shortestSeconds * ((double) bpRate / bpHop));
+
+        // constrain_frequency
+        const auto toKey = [] (float hz) { return (int) std::round (69.0 + 12.0 * std::log2 (hz / 440.0) - bpLowestKey); };
+        const auto lowIdx = options.lowestHz > 0.0f ? juce::jlimit (0, F, toKey (options.lowestHz)) : 0;
+        const auto highIdx = options.highestHz > 0.0f ? juce::jlimit (0, F, toKey (options.highestHz)) : F;
+        for (int t = 0; t < n; ++t)
+            for (int f = 0; f < F; ++f)
+                if (f < lowIdx || f >= highIdx)
+                    frames[idx (t, f)] = onsets[idx (t, f)] = 0.0f;
+
+        // get_infered_onsets: the smaller rise over one and two frames, scaled to the onsets' top
+        {
+            std::vector<float> diff ((size_t) n * F, 0.0f);
+            float diffMax = 0.0f, onsetMax = 0.0f;
+            for (int t = 0; t < n; ++t)
+                for (int f = 0; f < F; ++f)
+                {
+                    onsetMax = std::max (onsetMax, onsets[idx (t, f)]);
+                    if (t < 2)
+                        continue;
+                    const auto x = frames[idx (t, f)];
+                    const auto d = std::min (x - frames[idx (t - 1, f)], x - frames[idx (t - 2, f)]);
+                    if (d > 0.0f)
+                    {
+                        diff[idx (t, f)] = d;
+                        diffMax = std::max (diffMax, d);
+                    }
+                }
+            if (diffMax > 0.0f)
+                for (size_t i = 0; i < diff.size(); ++i)
+                    onsets[i] = std::max (onsets[i], onsetMax * diff[i] / diffMax);
+        }
+
+        // peaks in time (strictly over both neighbours) at or over the threshold, latest first (then highest key)
+        std::vector<std::pair<int, int>> starts;
+        for (int t = n - 2; t >= 1; --t)
+            for (int f = F - 1; f >= 0; --f)
+            {
+                const auto x = onsets[idx (t, f)];
+                if (x > onsets[idx (t - 1, f)] && x > onsets[idx (t + 1, f)] && x >= onsetThresh)
+                    starts.push_back ({ t, f });
+            }
+
+        auto remaining = frames;
+        const auto clearAround = [&] (int t, int f)
+        {
+            remaining[idx (t, f)] = 0.0f;
+            if (f < F - 1) remaining[idx (t, f + 1)] = 0.0f;
+            if (f > 0) remaining[idx (t, f - 1)] = 0.0f;
+        };
+        const auto mean = [&] (int from, int to, int f)
+        {
+            double sum = 0.0;
+            for (int t = from; t < to; ++t)
+                sum += frames[idx (t, f)];
+            return to > from ? (float) (sum / (to - from)) : 0.0f;
+        };
+        struct Made { int start, end, key; float amplitude; };
+        std::vector<Made> made;
+        for (const auto& [start, f] : starts)
+        {
+            if (start >= n - 1)
+                continue;
+            int i = start + 1, k = 0;
+            while (i < n - 1 && k < bpEnergyTolerance)
+            {
+                k = remaining[idx (i, f)] < frameThresh ? k + 1 : 0;
+                ++i;
+            }
+            i -= k;
+            if (i - start <= minLength)
+                continue;
+            for (int t = start; t < i; ++t)
+                clearAround (t, f);
+            made.push_back ({ start, i, f, mean (start, i, f) });
+        }
+
+        if (options.melodia)
+        {
+            // argmax of what's left, again and again: values only fall to 0, so a heap (largest first, then the
+            // first in time-and-key order, as numpy's argmax) with stale entries skipped gives the same order.
+            using Entry = std::pair<float, long long>;   // value, -(row-major index)
+            std::priority_queue<Entry> heap;
+            for (int t = 0; t < n; ++t)
+                for (int f = 0; f < F; ++f)
+                    if (remaining[idx (t, f)] > frameThresh)
+                        heap.push ({ remaining[idx (t, f)], -(long long) idx (t, f) });
+            while (! heap.empty())
+            {
+                const auto [value, negative] = heap.top();
+                heap.pop();
+                const auto at = (size_t) -negative;
+                if (remaining[at] != value || value <= frameThresh)
+                    continue;   // (cleared since)
+                const auto mid = (int) (at / (size_t) F), f = (int) (at % (size_t) F);
+                remaining[at] = 0.0f;
+                int i = mid + 1, k = 0;
+                while (i < n - 1 && k < bpEnergyTolerance)
+                {
+                    k = remaining[idx (i, f)] < frameThresh ? k + 1 : 0;
+                    clearAround (i, f);
+                    ++i;
+                }
+                const auto end = i - 1 - k;
+                i = mid - 1;
+                k = 0;
+                while (i > 0 && k < bpEnergyTolerance)
+                {
+                    k = remaining[idx (i, f)] < frameThresh ? k + 1 : 0;
+                    clearAround (i, f);
+                    --i;
+                }
+                const auto start = i + 1 + k;
+                if (end - start <= minLength)
+                    continue;
+                made.push_back ({ start, end, f, mean (start, end, f) });
+            }
+        }
+
+        for (const auto& m : made)
+            notes.push_back ({ frameTime (m.start), frameTime (m.end), m.key + bpLowestKey, m.amplitude });
+        std::stable_sort (notes.begin(), notes.end(), [] (const TranscribedNote& a, const TranscribedNote& b)
+        {
+            return a.start != b.start ? a.start < b.start : a.pitch < b.pitch;
+        });
+        return notes;
+    }
+
+    bool transcribeNotes (const juce::AudioBuffer<float>& sound, double rate, const TranscribeOptions& options,
+                          const std::function<bool (double)>& progress, std::vector<TranscribedNote>& notes,
+                          juce::String& error)
+    {
+        juce::ScopedNoDenormals noDenormals;
+        if (progress && ! progress (0.0))
+        {
+            error = "Cancelled.";
+            return false;
+        }
+        const auto audio = monoAt22k (sound, rate);
+        if (progress && ! progress (0.2))
+        {
+            error = "Cancelled.";
+            return false;
+        }
+        std::vector<float> note, onset;
+        int frames = 0;
+        if (! transcriberOutputs (audio, note, onset, frames, error))
+            return false;
+        if (progress && ! progress (0.9))
+        {
+            error = "Cancelled.";
+            return false;
+        }
+        notes = notesFromOutputs (std::move (note), std::move (onset), frames, options);
+        if (progress)
+            progress (1.0);
+        return true;
+    }
+}
+
+namespace pr7s
+{
+    std::vector<TranscribedNote> leaveOutOvertones (const std::vector<TranscribedNote>& notes, float ratio)
+    {
+        static constexpr int intervals[] { 12, 19, 24, 28, 31, 34, 36 };
+        std::vector<TranscribedNote> kept;
+        for (const auto& n : notes)
+        {
+            auto ghost = false;
+            for (const auto& under : notes)
+            {
+                if (&under == &n || under.amplitude * ratio <= n.amplitude)
+                    continue;
+                // sounding as it starts (or starting within a frame after it)
+                if (under.start > n.start + 0.012 || under.end <= n.start)
+                    continue;
+                const auto gap = n.pitch - under.pitch;
+                if (std::find (std::begin (intervals), std::end (intervals), gap) != std::end (intervals))
+                {
+                    ghost = true;
+                    break;
+                }
+            }
+            if (! ghost)
+                kept.push_back (n);
+        }
+        return kept;
     }
 }

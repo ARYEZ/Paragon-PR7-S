@@ -1050,8 +1050,13 @@ namespace pr7s
         // folder). The new part's id (0: `error`).
         enum class NoteRange { voice, bass };
         int audioToMidi (int partId, NoteRange, juce::String& error);
-        // A STEMS folder's Vocals and Bass through audioToMidi (Drums and Other stay audio: chords and drums
-        // come later). The new parts' ids.
+        // (0.279.0, part two) Several notes at once (chords, guitars, keys): the event's sound as it plays,
+        // read by Basic Pitch (engine/StemSeparator.h's transcribeNotes) onto a new instrument track
+        // "<track> MIDI" right under it, a part over the event, each note its velocity. `overtones` false:
+        // our own tidy (leaveOutOvertones) left out. Run by the renderRunner. The new part's id (0: `error`).
+        int polyphonicToMidi (int partId, bool keepOvertones, juce::String& error);
+        // A STEMS folder's Vocals and Bass through audioToMidi, (0.279.0) Other through polyphonicToMidi
+        // (Drums stay audio: drums come later). The new parts' ids.
         std::vector<int> stemsToMidi (int folderId, juce::String& error);
         // The pitch range ORACLE reads a recording over (before it first reads it; again: read again).
         void setPitchRange (const juce::String& file, float lowestHz, float highestHz);

@@ -88,3 +88,18 @@ elseif(UNIX AND NOT APPLE)
 else()
     set(PR7S_ORT_RUNTIME "")
 endif()
+
+# (0.279.0) Spotify's Basic Pitch note model (Apache 2.0: github.com/spotify/basic-pitch, its ICASSP 2022
+# model as ONNX, 230 KB), for Notes to MIDI with several notes at once: copied beside the app and the tests as
+# basic_pitch.onnx with the runtime files.
+if(PR7S_ORT_RUNTIME)
+    set(PR7S_BASIC_PITCH "${CMAKE_BINARY_DIR}/basic_pitch.onnx")
+    if(NOT EXISTS "${PR7S_BASIC_PITCH}")
+        file(DOWNLOAD
+            https://raw.githubusercontent.com/spotify/basic-pitch/fa5997af0a8210982619003269994a1be25eddf3/basic_pitch/saved_models/icassp_2022/nmp.onnx
+            "${PR7S_BASIC_PITCH}"
+            EXPECTED_HASH SHA256=2c3c1d144bfa61ad236e92e169c13535c880469a12a047d4e73451f2c059a0ec
+            STATUS basic_pitch_status)
+    endif()
+    list(APPEND PR7S_ORT_RUNTIME "${PR7S_BASIC_PITCH}")
+endif()

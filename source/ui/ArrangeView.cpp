@@ -3437,6 +3437,7 @@ void ArrangeView::showPartMenu (int trackId, int index)
             menu.addItem (26, "Separate Stems (Vocals, Drums, Bass, Other)...");   // (0.277.0)
             menu.addItem (27, "Notes to MIDI with ORACLE (a voice or a lead)");   // (0.278.0)
             menu.addItem (28, "Notes to MIDI with ORACLE (a bass, down to A0)");
+            menu.addItem (29, "Notes to MIDI: Several at Once (Chords, Guitars, Keys)");   // (0.279.0)
         }
     }
     // (0.131.0) The view may be gone by the time the menu answers (a song closed with it open): nothing then.
@@ -3497,10 +3498,10 @@ void ArrangeView::showPartMenu (int trackId, int index)
                 onSeparateStems (partId);
             return;
         }
-        if (chosen == 27 || chosen == 28)
+        if (chosen == 27 || chosen == 28 || chosen == 29)
         {
             if (onAudioToMidi)
-                onAudioToMidi (partId, chosen == 28);
+                onAudioToMidi (partId, chosen - 27);
             return;
         }
         if (chosen == 23)

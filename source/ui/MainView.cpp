@@ -436,11 +436,12 @@ MainView::MainView (pr7s::Studio& studioToUse)
         });
     };
     arrange.onSeparateStems = [this] (int partId) { openSeparateStems (partId); };
-    arrange.onAudioToMidi = [this] (int partId, bool bass)
+    arrange.onAudioToMidi = [this] (int partId, int kind)
     {
-        studio.setProgressStage (0.0, 1.0, "ORACLE: finding the notes");
+        studio.setProgressStage (0.0, 1.0, kind == 2 ? "Reading the notes (several at once)" : "ORACLE: finding the notes");
         juce::String error;
-        const auto made = studio.audioToMidi (partId, bass ? pr7s::Studio::NoteRange::bass : pr7s::Studio::NoteRange::voice, error);
+        const auto made = kind == 2 ? studio.polyphonicToMidi (partId, false, error)
+                                    : studio.audioToMidi (partId, kind == 1 ? pr7s::Studio::NoteRange::bass : pr7s::Studio::NoteRange::voice, error);
         studio.endProgress();
         if (made == 0)
             juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::InfoIcon, "Notes to MIDI", "Not made: " + error);
@@ -2221,7 +2222,7 @@ std::vector<int> MainView::separateStemsNow (int partId, const pr7s::StemOptions
     // (0.278.0) Then the vocals and bass through ORACLE onto MIDI tracks under their stems.
     if (! ids.empty() && options.toMidi)
     {
-        studio.setProgressStage (0.0, 1.0, "ORACLE: the vocals and bass to MIDI");
+        studio.setProgressStage (0.0, 1.0, "The vocals, bass and other to MIDI");
         juce::String problem;
         studio.stemsToMidi (ids[0], problem);
         studio.endProgress();

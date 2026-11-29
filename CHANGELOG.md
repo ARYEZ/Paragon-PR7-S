@@ -2,6 +2,17 @@
 
 Each version's notes appear on its GitHub Release page.
 
+## 0.279.0
+
+**STEMS TO MIDI, part two: chords, guitars and keys.** ORACLE reads one note at a time, which suits a voice or a bass but not chords. This adds a reader for several notes at once.
+
+- **Notes to MIDI: Several at Once (Chords, Guitars, Keys)** in any audio clip's menu. It reads the clip as it plays and writes the notes onto a new instrument track "<track> MIDI" under it, each note with its own velocity. On that MIDI part, **Detect Chords** (part menu) then fills the chord track.
+- **Separate Stems** with THEN THE VOCALS, BASS AND OTHER TO MIDI now also turns the Other stem (the guitars, keys and the rest) into MIDI.
+- **The reader is Spotify's Basic Pitch** (Apache 2.0). Its small trained model (230 KB) ships beside the app, so nothing more is downloaded, and it runs on the processor in seconds. Its own Python note-making code was ported to C++, and on a test sound it gives exactly the notes its Python code gives.
+- **Our own tidy.** Basic Pitch hears a note's upper harmonics as faint extra notes (an octave, an octave and a fifth, two octaves up). A note is left out when a note at least 1/0.7 times as strong (about 43% stronger) is sounding at one of those intervals under it as it starts. Played octaves and power chords, which are about as loud as their roots, stay.
+- **How good it is:** on two songs of the MUSDB test set, the notes read from our separated Other stem matched 78% and 66% of those read from the song's real Other stem (the separation loses a little). Nothing can yet say how close either is to what the players played. Expect to tidy the MIDI by hand, more for distorted guitars than for clean keys.
+- Not yet: drums to MIDI (part three), pitch bends from the reader.
+
 ## 0.278.1
 
 - **DOWNLOAD THE MODELS works.** The SCNet drum-and-bass model on the models release is 221,658,331 bytes (the final conversion, with its tables built in), but the studio still expected the earlier test conversion's size, so its download would have stopped with "stopped short". The file itself is the right one (its checksum is the one the separation was tested with); only the expected size changed.

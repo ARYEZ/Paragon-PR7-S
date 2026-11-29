@@ -18188,6 +18188,7 @@ namespace pr7s
     std::vector<int> Studio::stemsToMidi (int folderId, juce::String& error)
     {
         std::vector<std::pair<int, NoteRange>> wanted;
+        std::vector<int> others;
         for (const auto& t : project.tracks)
             if (t.folder == folderId && t.isAudio() && ! t.parts.empty())
             {
@@ -18195,10 +18196,12 @@ namespace pr7s
                     wanted.push_back ({ t.parts[0].id, NoteRange::voice });
                 else if (t.name == stemName (Stem::bass))
                     wanted.push_back ({ t.parts[0].id, NoteRange::bass });
+                else if (t.name == stemName (Stem::other))
+                    others.push_back (t.parts[0].id);
             }
-        if (wanted.empty())
+        if (wanted.empty() && others.empty())
         {
-            error = "the folder has no Vocals or Bass stem.";
+            error = "the folder has no Vocals, Bass or Other stem.";
             return {};
         }
         std::vector<int> made;
@@ -18210,6 +18213,123 @@ namespace pr7s
             else if (error.isEmpty())
                 error = problem;
         }
+        for (const auto part : others)
+        {
+            juce::String problem;
+            if (const auto id = polyphonicToMidi (part, false, problem); id != 0)
+                made.push_back (id);
+            else if (error.isEmpty())
+                error = problem;
+        }
         return made;
+    }
+}
+
+namespace pr7s
+{
+    int Studio::polyphonicToMidi (int partId, bool keepOvertones, juce::String& error)
+    {
+        const auto at = findPart (partId);
+        const auto* found = at ? project.findTrack (at->first) : nullptr;
+        if (found == nullptr || ! found->isAudio() || ! found->parts[(size_t) at->second].isAudio() || found->frozen)
+        {
+            error = "only an audio event (not on a frozen track) can be turned into MIDI.";
+            return 0;
+        }
+        if (isRendering())
+        {
+            error = "a render is running.";
+            return 0;
+        }
+        const auto source = *found;
+        const auto clip = source.parts[(size_t) at->second];
+        if (getHeardAudio (clip.audioFile) == nullptr)
+        {
+            error = clip.audioFile + " couldn't be read.";
+            return 0;
+        }
+        // The event as it plays, at 44.1 kHz (as Separate Stems reads it).
+        constexpr double rate = 44100.0;
+        Track among = source;
+        among.soloLane = -1;
+        among.parts = { clip };
+        among.parts[0].muted = false;
+        const auto tempo = project.tempoMap();
+        const auto startSeconds = tempo.secondsAt (clip.start);
+        const auto total = (int) std::ceil ((tempo.secondsAt (clip.end()) - startSeconds) * rate);
+        juce::AudioBuffer<float> sound (2, juce::jmax (1, total));
+        sound.clear();
+        mixHeardClip (sound, among, 0, startSeconds, rate);
+        if (getHeardAudio (clip.audioFile)->sound.getNumChannels() == 1)
+            sound.copyFrom (1, 0, sound, 0, 0, sound.getNumSamples());
+
+        std::vector<TranscribedNote> heard;
+        rendering = true;
+        renderDone = 0.0;
+        renderCancelled = false;
+        const auto threaded = renderRunner != nullptr;
+        const auto work = [&]
+        {
+            return transcribeNotes (sound, rate, {}, [&] (double done)
+            {
+                renderDone = done;
+                if (! threaded && onProgress)
+                    onProgress (progressBase + progressSpan * done, progressWhat);
+                return ! renderCancelled.load();
+            }, heard, error);
+        };
+        const auto read = threaded ? renderRunner (work) : work();
+        rendering = false;
+        if (! read)
+        {
+            if (renderCancelled)
+                error = "Cancelled.";
+            return 0;
+        }
+        if (! keepOvertones)
+            heard = leaveOutOvertones (heard);
+        if (heard.empty())
+        {
+            error = "no notes were heard in it.";
+            return 0;
+        }
+
+        const auto trackId = addTrack ({});
+        if (trackId == 0)
+        {
+            error = "a new instrument track couldn't be made.";
+            return 0;
+        }
+        renameTrack (trackId, source.name + " MIDI");
+        Part part;
+        part.start = clip.start;
+        part.length = clip.length;
+        part.name = "Notes: " + (clip.name.isNotEmpty() ? clip.name : clip.audioFile);
+        for (const auto& n : heard)
+        {
+            const auto a = tempo.beatAt (startSeconds + n.start) - clip.start;
+            const auto b = tempo.beatAt (startSeconds + n.end) - clip.start;
+            if (b <= 0.0 || a >= clip.length)
+                continue;
+            Note note;
+            note.start = juce::jmax (0.0, a);
+            note.length = juce::jmax (1.0 / 128.0, juce::jmin (clip.length, b) - note.start);
+            note.pitch = n.pitch;
+            note.velocity = juce::jlimit (1.0f / 127.0f, 1.0f, std::round (n.amplitude * 127.0f) / 127.0f);
+            part.notes.push_back (note);
+        }
+        project.findTrack (trackId)->parts.push_back (part);
+        int below = 0;
+        for (int i = 0; i < (int) project.tracks.size(); ++i)
+            if (project.tracks[(size_t) i].id == source.id)
+                below = i + 1;
+        moveTracks ({ trackId }, below);
+        numberParts();
+        changed();
+        SessionLog::note ("Notes to MIDI (several at once): " + clip.audioFile + ", " + juce::String ((int) part.notes.size()) + " notes");
+        for (const auto& p : project.findTrack (trackId)->parts)
+            if (p.name == part.name)
+                return p.id;
+        return 0;
     }
 }
