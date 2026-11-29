@@ -82,19 +82,27 @@ check(path, (st,), (mask,), 1e-3)
 # ---- SCNet XL: its rfft / irfft (ortho) as matrix products (ONNX has no rfft the exporter takes)
 from models.scnet.scnet import SCNet
 from models.scnet import separation
+import numpy
+def dft(N, inverse):
+    # (worked out here, in numpy, so they're constants in the file: ONNX Runtime 1.24 has no double Cos)
+    if inverse:
+        K = N; N = 2 * (K - 1)
+        k = numpy.arange(K)[:, None]; n = numpy.arange(N)[None, :]; ang = 2 * math.pi * k * n / N
+        w = numpy.full((K, 1), 2.0); w[0] = 1; w[-1] = 1
+        return (torch.from_numpy((w * numpy.cos(ang) / math.sqrt(N)).astype(numpy.float32)),
+                torch.from_numpy((-w * numpy.sin(ang) / math.sqrt(N)).astype(numpy.float32)))
+    K = N // 2 + 1
+    n = numpy.arange(N)[:, None]; k = numpy.arange(K)[None, :]; ang = 2 * math.pi * n * k / N
+    return (torch.from_numpy((numpy.cos(ang) / math.sqrt(N)).astype(numpy.float32)),
+            torch.from_numpy((-numpy.sin(ang) / math.sqrt(N)).astype(numpy.float32)))
 def conversion(self, x):
     x = x.float()
     if self.inverse:
         xr, xi = x[:, :self.channels // 2], x[:, self.channels // 2:]
-        K = xr.shape[3]; N = 2 * (K - 1)
-        k = torch.arange(K, dtype=torch.float64).unsqueeze(1); n = torch.arange(N, dtype=torch.float64).unsqueeze(0)
-        ang = 2 * math.pi * k * n / N
-        w = torch.full((K, 1), 2.0, dtype=torch.float64); w[0] = 1; w[-1] = 1
-        return xr @ (w * torch.cos(ang) / math.sqrt(N)).float() + xi @ (-w * torch.sin(ang) / math.sqrt(N)).float()
-    N = x.shape[3]; K = N // 2 + 1
-    n = torch.arange(N, dtype=torch.float64).unsqueeze(1); k = torch.arange(K, dtype=torch.float64).unsqueeze(0)
-    ang = 2 * math.pi * n * k / N
-    return torch.cat([x @ (torch.cos(ang) / math.sqrt(N)).float(), x @ (-torch.sin(ang) / math.sqrt(N)).float()], dim=1)
+        c, si = dft(int(xr.shape[3]), True)
+        return xr @ c + xi @ si
+    c, si = dft(int(x.shape[3]), False)
+    return torch.cat([x @ c, x @ si], dim=1)
 cfg = yaml.load(open(ckpt / 'config_musdb18_scnet_xl_more_wide_v5.yaml'), Loader=yaml.FullLoader)
 m = SCNet(**cfg['model'])
 m.load_state_dict(torch.load(ckpt / 'model_scnet_ep_36_sdr_10.0891.ckpt', map_location='cpu', weights_only=True))
