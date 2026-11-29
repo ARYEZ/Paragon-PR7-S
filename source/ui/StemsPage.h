@@ -29,7 +29,8 @@ public:
     static void show (juce::Component& around, pr7s::Studio&, int partId, std::function<void (const pr7s::StemOptions&)> separate);
 
     juce::ToggleButton best { "BEST (A LITTLE CLEANER, SLOWER)" }, faster { "FASTER" },
-                       card { "THE GRAPHICS CARD" }, processor { "THE PROCESSOR" };
+                       card { "THE GRAPHICS CARD" }, processor { "THE PROCESSOR" },
+                       toMidi { "THEN THE VOCALS AND BASS TO MIDI (ORACLE)" };
     juce::TextButton downloadKey { "DOWNLOAD THE MODELS (1.2 GB)" }, separateKey { "SEPARATE" }, cancelKey { "CANCEL" };
 
 private:

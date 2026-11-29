@@ -1044,6 +1044,17 @@ namespace pr7s
         // own, CANCEL in the progress box). Returns the folder's id then the four tracks' (empty: `error`).
         std::vector<int> separateStems (int partId, const StemOptions&, juce::String& error);
         juce::File getStemModelFolder() const;
+        // (0.278.0, STEMS TO MIDI) ORACLE on an audio event: its notes found (as FIND THE NOTES, over `range`:
+        // a bass's from 25 Hz, under the owner's drop A, A0 at 27.5 Hz) and extracted (a note per segment, each
+        // its own velocity) onto a new instrument track "<track> MIDI" right under the event's track (in its
+        // folder). The new part's id (0: `error`).
+        enum class NoteRange { voice, bass };
+        int audioToMidi (int partId, NoteRange, juce::String& error);
+        // A STEMS folder's Vocals and Bass through audioToMidi (Drums and Other stay audio: chords and drums
+        // come later). The new parts' ids.
+        std::vector<int> stemsToMidi (int folderId, juce::String& error);
+        // The pitch range ORACLE reads a recording over (before it first reads it; again: read again).
+        void setPitchRange (const juce::String& file, float lowestHz, float highestHz);
         void setStemModelFolderForTests (const juce::File& f) { stemModelFolderForTests = f; }
         // A part as a file for another program (0.53.1, drag out): a MIDI part as "<track> - <part>.mid"
         // (DragOut.h's makePartMidiFile), an audio event as "<track> - <part> <tempo> BPM.wav": what it
@@ -2091,6 +2102,7 @@ namespace pr7s
         // when they differ (it was written for every clip of the file on every change in the song).
         mutable std::map<juce::String, std::pair<Project::VariAudio, juce::String>> variSignatures;
         std::map<juce::String, std::pair<std::shared_ptr<const AudioData>, std::shared_ptr<const PitchAnalysis>>> pitchCache;
+        std::map<juce::String, std::pair<float, float>> pitchRanges;   // (0.278.0) by file; none: 60-1100 Hz
         struct HeardSound { juce::String signature; std::shared_ptr<const AudioData> source, heard; };
         std::map<juce::String, HeardSound> heardCache;
         std::map<juce::String, juce::String> warpedVariSignatures;

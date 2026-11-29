@@ -119,7 +119,8 @@ StemsPage::StemsPage (pr7s::Studio& s, int part) : studio (s), partId (part)
     card.setToggleState (wantsCard && hasCard, juce::dontSendNotification);
     processor.setToggleState (! (wantsCard && hasCard), juce::dontSendNotification);
     card.setEnabled (hasCard);
-    for (auto* box : { &best, &faster, &card, &processor })
+    toMidi.setToggleState (settings == nullptr || settings->getBoolValue ("stemMidi", true), juce::dontSendNotification);
+    for (auto* box : { &best, &faster, &card, &processor, &toMidi })
     {
         box->setColour (juce::ToggleButton::textColourId, ParagonColours::text);
         box->setColour (juce::ToggleButton::tickColourId, ParagonColours::accent);
@@ -142,6 +143,7 @@ StemsPage::StemsPage (pr7s::Studio& s, int part) : studio (s), partId (part)
         {
             st->setValue ("stemBest", best.getToggleState());
             st->setValue ("stemGraphicsCard", card.getToggleState());
+            st->setValue ("stemMidi", toMidi.getToggleState());
         }
         const auto options = getOptions();
         auto separate = onSeparate;
@@ -153,7 +155,7 @@ StemsPage::StemsPage (pr7s::Studio& s, int part) : studio (s), partId (part)
     };
     cancelKey.onClick = [this] { if (onClose) onClose(); };
     refresh();
-    setSize (560, 420);
+    setSize (560, 450);
 }
 
 StemsPage::~StemsPage()
@@ -167,6 +169,7 @@ pr7s::StemOptions StemsPage::getOptions() const
     pr7s::StemOptions o;
     o.best = best.getToggleState();
     o.graphicsCard = card.getToggleState();
+    o.toMidi = toMidi.getToggleState();
     return o;
 }
 
@@ -240,15 +243,15 @@ void StemsPage::paint (juce::Graphics& g)
     g.setColour (ready ? ParagonColours::text : ParagonColours::textDim);
     g.drawText (modelsLine, area.withTrimmedTop (62).withHeight (18), juce::Justification::centredLeft, true);
     g.setColour (pr7s::StemRuntime::isAvailable() ? ParagonColours::textDim : ParagonColours::accent);
-    g.drawText (runtimeText.toUpperCase(), area.withTrimmedTop (290).withHeight (18), juce::Justification::centredLeft, true);
+    g.drawText (runtimeText.toUpperCase(), area.withTrimmedTop (288).withHeight (18), juce::Justification::centredLeft, true);
     if (downloadText.isNotEmpty())
     {
         g.setColour (ParagonColours::text);
-        g.drawText (downloadText.toUpperCase(), area.withTrimmedTop (312).withHeight (18), juce::Justification::centredLeft, true);
+        g.drawText (downloadText.toUpperCase(), area.withTrimmedTop (306).withHeight (18), juce::Justification::centredLeft, true);
     }
     if (downloadProgress >= 0.0)
     {
-        const auto bar = area.withTrimmedTop (334).withHeight (8).toFloat();
+        const auto bar = area.withTrimmedTop (328).withHeight (8).toFloat();
         g.setColour (juce::Colour (0xff151217));
         g.fillRoundedRectangle (bar, 3.0f);
         const auto lit = bar.withWidth (bar.getWidth() * (float) juce::jlimit (0.0, 1.0, downloadProgress));
@@ -265,6 +268,7 @@ void StemsPage::resized()
     faster.setBounds (area.withTrimmedTop (168).withHeight (28));
     card.setBounds (area.withTrimmedTop (224).withHeight (28));
     processor.setBounds (area.withTrimmedTop (252).withHeight (28));
+    toMidi.setBounds (area.withTrimmedTop (350).withHeight (28));
     auto keys = getLocalBounds().reduced (18, 0).removeFromBottom (54).withTrimmedBottom (14);
     cancelKey.setBounds (keys.removeFromRight (110));
     keys.removeFromRight (10);

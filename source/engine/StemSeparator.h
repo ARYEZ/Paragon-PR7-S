@@ -52,6 +52,7 @@ namespace pr7s
         bool best = true;          // Demucs with half-overlapping pieces and two shifted passes (else a quarter, one)
         bool graphicsCard = true;  // DirectML when there is one (else the processor)
         int threads = 0;           // the processor's threads (0: ONNX Runtime's choice)
+        bool toMidi = true;        // (0.278.0) then the vocals and bass into MIDI through ORACLE (Studio::stemsToMidi)
     };
 
     struct StemResult

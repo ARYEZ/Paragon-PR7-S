@@ -3435,6 +3435,8 @@ void ArrangeView::showPartMenu (int trackId, int index)
             menu.addItem (24, "ORACLE... (pitch: double-click the clip)");   // (0.34.0)
             menu.addItem (25, "Generate Harmony Voices...");                     // (0.35.0)
             menu.addItem (26, "Separate Stems (Vocals, Drums, Bass, Other)...");   // (0.277.0)
+            menu.addItem (27, "Notes to MIDI with ORACLE (a voice or a lead)");   // (0.278.0)
+            menu.addItem (28, "Notes to MIDI with ORACLE (a bass, down to A0)");
         }
     }
     // (0.131.0) The view may be gone by the time the menu answers (a song closed with it open): nothing then.
@@ -3493,6 +3495,12 @@ void ArrangeView::showPartMenu (int trackId, int index)
         {
             if (onSeparateStems)
                 onSeparateStems (partId);
+            return;
+        }
+        if (chosen == 27 || chosen == 28)
+        {
+            if (onAudioToMidi)
+                onAudioToMidi (partId, chosen == 28);
             return;
         }
         if (chosen == 23)

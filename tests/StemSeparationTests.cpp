@@ -296,3 +296,99 @@ TEST_CASE ("0.277.0: the Separate Stems page (PARAGON_SNAPSHOT: a picture of it)
     }
     juce::LookAndFeel::setDefaultLookAndFeel (nullptr);
 }
+
+namespace
+{
+    // A WAV of notes, each `seconds` long with a short gap, as a plucked string: the fundamental and five
+    // overtones, decaying.
+    juce::String writeNotes (Studio& studio, const juce::String& name, const std::vector<int>& pitches, double seconds)
+    {
+        auto folder = studio.getAudioFolder();
+        folder.createDirectory();
+        const auto rate = 44100.0;
+        const auto each = (int) (seconds * rate), gap = (int) (0.08 * rate);
+        juce::AudioBuffer<float> sound (2, (int) pitches.size() * (each + gap));
+        sound.clear();
+        for (size_t k = 0; k < pitches.size(); ++k)
+        {
+            const auto hz = 440.0 * std::pow (2.0, (pitches[k] - 69) / 12.0);
+            for (int i = 0; i < each; ++i)
+            {
+                const auto t = i / rate;
+                double v = 0.0;
+                for (int h = 1; h <= 6; ++h)
+                    v += std::sin (2.0 * juce::MathConstants<double>::pi * hz * h * t) / h;
+                const auto at = (int) k * (each + gap) + i;
+                const auto level = (float) (0.3 * v * std::exp (-t * 1.5) * juce::jmin (1.0, t * 200.0));
+                sound.setSample (0, at, level);
+                sound.setSample (1, at, level);
+            }
+        }
+        std::unique_ptr<juce::OutputStream> stream (folder.getChildFile (name).createOutputStream());
+        auto writer = juce::WavAudioFormat().createWriterFor (stream, juce::AudioFormatWriterOptions{}.withSampleRate (rate).withNumChannels (2)
+                                                                           .withBitsPerSample (32)
+                                                                           .withSampleFormat (juce::AudioFormatWriterOptions::SampleFormat::floatingPoint));
+        writer->writeFromAudioSampleBuffer (sound, 0, sound.getNumSamples());
+        return name;
+    }
+
+    std::vector<int> pitchesOf (const Studio& studio, int partId)
+    {
+        std::vector<int> found;
+        const auto at = studio.findPart (partId);
+        for (const auto& n : studio.getProject().findTrack (at->first)->parts[(size_t) at->second].notes)
+            found.push_back (n.pitch);
+        return found;
+    }
+}
+
+TEST_CASE ("0.278.0: Notes to MIDI with ORACLE: a bass down to drop A (A0), a voice; under their tracks", "[stems]")
+{
+    Studio studio (false);
+    // The owner's bass: A0 (27.5 Hz, under ORACLE's usual 60 Hz), E1, A1, then D2.
+    const std::vector<int> bassNotes { 21, 28, 33, 38 };
+    const auto bassTrack = studio.addAudioTrack (true);
+    studio.renameTrack (bassTrack, "Bass");
+    Part bass;
+    bass.audioFile = writeNotes (studio, "bass stem.wav", bassNotes, 0.9);
+    bass.length = 8.0;
+    studio.addPart (bassTrack, bass);
+    const auto voiceTrack = studio.addAudioTrack (true);
+    studio.renameTrack (voiceTrack, "Vocals");
+    Part voice;
+    voice.audioFile = writeNotes (studio, "vocal stem.wav", { 57, 60, 64, 62 }, 0.9);
+    voice.length = 8.0;
+    studio.addPart (voiceTrack, voice);
+
+    juce::String error;
+    const auto bassMidi = studio.audioToMidi (studio.getProject().findTrack (bassTrack)->parts[0].id, Studio::NoteRange::bass, error);
+    INFO (error);
+    REQUIRE (bassMidi != 0);
+    CHECK (pitchesOf (studio, bassMidi) == bassNotes);
+    const auto voiceMidi = studio.audioToMidi (studio.getProject().findTrack (voiceTrack)->parts[0].id, Studio::NoteRange::voice, error);
+    REQUIRE (voiceMidi != 0);
+    CHECK (pitchesOf (studio, voiceMidi) == std::vector<int> { 57, 60, 64, 62 });
+    // Each straight under its audio track, named after it.
+    const auto& tracks = studio.getProject().tracks;
+    for (size_t i = 0; i + 1 < tracks.size(); ++i)
+    {
+        if (tracks[i].id == bassTrack)
+            CHECK (tracks[i + 1].id == studio.findPart (bassMidi)->first);
+        if (tracks[i].id == voiceTrack)
+            CHECK (tracks[i + 1].id == studio.findPart (voiceMidi)->first);
+    }
+    CHECK (studio.getProject().findTrack (studio.findPart (bassMidi)->first)->name == "Bass MIDI");
+
+    // The usual range (60 Hz up) misses the A0: the bass range is what finds it.
+    Studio plain (false);
+    const auto t = plain.addAudioTrack (true);
+    Part low;
+    low.audioFile = writeNotes (plain, "low a.wav", { 21 }, 1.5);
+    low.length = 4.0;
+    plain.addPart (t, low);
+    const auto missed = plain.audioToMidi (plain.getProject().findTrack (t)->parts[0].id, Studio::NoteRange::voice, error);
+    if (missed != 0)
+        CHECK (pitchesOf (plain, missed) != std::vector<int> { 21 });
+    studio.getAudioFolder().deleteRecursively();
+    plain.getAudioFolder().deleteRecursively();
+}

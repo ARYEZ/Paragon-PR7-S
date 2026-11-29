@@ -436,6 +436,15 @@ MainView::MainView (pr7s::Studio& studioToUse)
         });
     };
     arrange.onSeparateStems = [this] (int partId) { openSeparateStems (partId); };
+    arrange.onAudioToMidi = [this] (int partId, bool bass)
+    {
+        studio.setProgressStage (0.0, 1.0, "ORACLE: finding the notes");
+        juce::String error;
+        const auto made = studio.audioToMidi (partId, bass ? pr7s::Studio::NoteRange::bass : pr7s::Studio::NoteRange::voice, error);
+        studio.endProgress();
+        if (made == 0)
+            juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::InfoIcon, "Notes to MIDI", "Not made: " + error);
+    };
     arrange.onOpenAudioAlignment = [this] { if (alignmentWindow == nullptr) toggleAudioAlignment(); else alignmentWindow->toFront (true); };
     // (0.45.0) Signatures, tap tempo, tempo detection.
     arrange.onTempoDetection = [this] (int partId) { openTempoDetection (partId); };
@@ -2209,6 +2218,14 @@ std::vector<int> MainView::separateStemsNow (int partId, const pr7s::StemOptions
     studio.setProgressStage (0.0, 1.0, "Separating the stems (the vocals take the longest)");
     const auto ids = studio.separateStems (partId, options, error);
     studio.endProgress();
+    // (0.278.0) Then the vocals and bass through ORACLE onto MIDI tracks under their stems.
+    if (! ids.empty() && options.toMidi)
+    {
+        studio.setProgressStage (0.0, 1.0, "ORACLE: the vocals and bass to MIDI");
+        juce::String problem;
+        studio.stemsToMidi (ids[0], problem);
+        studio.endProgress();
+    }
     return ids;
 }
 

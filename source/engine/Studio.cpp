@@ -14914,7 +14914,10 @@ namespace pr7s
             return nullptr;
         if (const auto found = pitchCache.find (file); found != pitchCache.end() && found->second.first == data)
             return found->second.second;
-        auto analysis = std::make_shared<const PitchAnalysis> (analysePitch (data->sound, data->sampleRate));
+        const auto range = pitchRanges.find (file);
+        auto analysis = std::make_shared<const PitchAnalysis> (range != pitchRanges.end()
+                                                                   ? analysePitch (data->sound, data->sampleRate, range->second.first, range->second.second)
+                                                                   : analysePitch (data->sound, data->sampleRate));
         pitchCache[file] = { data, analysis };
         return analysis;
     }
@@ -18130,5 +18133,83 @@ namespace pr7s
         SessionLog::note ("Separate Stems: done on " + result.device + ", tracks " + juce::String (ids[1]) + "-" + juce::String (ids.back()));
         changed();
         return ids;
+    }
+}
+
+namespace pr7s
+{
+    void Studio::setPitchRange (const juce::String& file, float lowestHz, float highestHz)
+    {
+        const auto wanted = std::pair<float, float> { lowestHz, highestHz };
+        if (const auto found = pitchRanges.find (file); found != pitchRanges.end() && found->second == wanted)
+            return;
+        pitchRanges[file] = wanted;
+        pitchCache.erase (file);
+    }
+
+    int Studio::audioToMidi (int partId, NoteRange range, juce::String& error)
+    {
+        const auto at = findPart (partId);
+        const auto* track = at ? project.findTrack (at->first) : nullptr;
+        if (track == nullptr || ! track->isAudio() || ! track->parts[(size_t) at->second].isAudio())
+        {
+            error = "only an audio event can be turned into MIDI.";
+            return 0;
+        }
+        const auto sourceId = track->id;
+        const auto file = track->parts[(size_t) at->second].audioFile;
+        if (project.variAudio.count (file) == 0)   // (notes already found, maybe put right by hand: kept)
+            setPitchRange (file, range == NoteRange::bass ? 25.0f : 60.0f, range == NoteRange::bass ? 450.0f : 1100.0f);
+        if (! editVariAudio (file))
+        {
+            error = file + " couldn't be read.";
+            return 0;
+        }
+        ExtractMidiOptions options;
+        options.pitch = ExtractMidiOptions::Pitch::notes;
+        options.volume = ExtractMidiOptions::Volume::dynamic;
+        const auto made = extractMidi (partId, options, ExtractDestination::newTrack, error);
+        if (made == 0)
+            return 0;
+        // Right under the event's track (moveTracks puts it in that track's folder).
+        if (const auto madeAt = findPart (made))
+        {
+            int below = 0;
+            for (int i = 0; i < (int) project.tracks.size(); ++i)
+                if (project.tracks[(size_t) i].id == sourceId)
+                    below = i + 1;
+            moveTracks ({ madeAt->first }, below);
+            changed();
+        }
+        SessionLog::note ("Stems to MIDI: " + file + (range == NoteRange::bass ? " (bass)" : " (voice)"));
+        return made;
+    }
+
+    std::vector<int> Studio::stemsToMidi (int folderId, juce::String& error)
+    {
+        std::vector<std::pair<int, NoteRange>> wanted;
+        for (const auto& t : project.tracks)
+            if (t.folder == folderId && t.isAudio() && ! t.parts.empty())
+            {
+                if (t.name == stemName (Stem::vocals))
+                    wanted.push_back ({ t.parts[0].id, NoteRange::voice });
+                else if (t.name == stemName (Stem::bass))
+                    wanted.push_back ({ t.parts[0].id, NoteRange::bass });
+            }
+        if (wanted.empty())
+        {
+            error = "the folder has no Vocals or Bass stem.";
+            return {};
+        }
+        std::vector<int> made;
+        for (const auto& [part, range] : wanted)
+        {
+            juce::String problem;
+            if (const auto id = audioToMidi (part, range, problem); id != 0)
+                made.push_back (id);
+            else if (error.isEmpty())
+                error = problem;
+        }
+        return made;
     }
 }

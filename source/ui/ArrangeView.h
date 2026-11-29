@@ -307,6 +307,7 @@ public:
     bool isDraggingOut() const noexcept { return draggingOut; }
     std::function<void (int partId)> onHarmonyVoices;   // its menu's Generate Harmony Voices (0.35.0)
     std::function<void (int partId)> onSeparateStems;   // its menu's Separate Stems (0.277.0)
+    std::function<void (int partId, bool bass)> onAudioToMidi;   // its menu's Notes to MIDI with ORACLE (0.278.0)
     std::function<void()> onOpenAudioAlignment;   // the part's and range's menus (0.33.0)
     std::function<void()> onOpenTempoEditor;   // the menu's Open Tempo Track Editor (0.13.0)
     std::function<void (int partId)> onTempoDetection;   // the part menu's Tempo Detection (0.45.0)
