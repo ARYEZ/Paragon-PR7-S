@@ -41,6 +41,7 @@ struct StemsPage::Download final : public juce::Thread
                 fail ("Couldn't reach " + pr7s::stemModelUrl (m.file) + " (is the computer online?)");
                 return;
             }
+            const auto told = stream->getTotalLength();
             std::unique_ptr<juce::FileOutputStream> out (part.createOutputStream());
             if (out == nullptr || ! out->openedOk())
             {
@@ -68,10 +69,13 @@ struct StemsPage::Download final : public juce::Thread
                 part.deleteFile();
                 return;
             }
-            if (got != m.bytes)
+            // (0.280.0) Whole when it's what the server said it sends (the listed size only drives the bar: a
+            // model converted again may differ by a few bytes, and 0.278.0 refused the right file for that).
+            const auto expected = told > 0 ? told : m.bytes;
+            if (got != expected)
             {
                 part.deleteFile();
-                fail ("The download of " + juce::String (m.file) + " stopped short (" + juce::String (got) + " of " + juce::String (m.bytes) + " bytes): try again.");
+                fail ("The download of " + juce::String (m.file) + " stopped short (" + juce::String (got) + " of " + juce::String (expected) + " bytes): try again.");
                 return;
             }
             part.moveFileTo (target);
@@ -239,7 +243,7 @@ void StemsPage::paint (juce::Graphics& g)
     g.setFont (font (12.5f, juce::Font::plain));
     const auto ready = modelsReady();
     const auto modelsLine = ready ? juce::String ("MODELS: READY (") + studio.getStemModelFolder().getFullPathName() + ")"
-                                  : juce::String ("MODELS: NOT DOWNLOADED YET (ABOUT 1.2 GB, ONCE)");
+                                  : juce::String ("MODELS: NOT ALL DOWNLOADED YET (ABOUT 1.2 GB, ONCE)");
     g.setColour (ready ? ParagonColours::text : ParagonColours::textDim);
     g.drawText (modelsLine, area.withTrimmedTop (62).withHeight (18), juce::Justification::centredLeft, true);
     g.setColour (pr7s::StemRuntime::isAvailable() ? ParagonColours::textDim : ParagonColours::accent);

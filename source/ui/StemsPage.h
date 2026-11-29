@@ -30,7 +30,7 @@ public:
 
     juce::ToggleButton best { "BEST (A LITTLE CLEANER, SLOWER)" }, faster { "FASTER" },
                        card { "THE GRAPHICS CARD" }, processor { "THE PROCESSOR" },
-                       toMidi { "THEN THE VOCALS, BASS AND OTHER TO MIDI" };
+                       toMidi { "THEN EVERY STEM TO MIDI (THE DRUMS ONTO PR7-D'S MAP)" };
     juce::TextButton downloadKey { "DOWNLOAD THE MODELS (1.2 GB)" }, separateKey { "SEPARATE" }, cancelKey { "CANCEL" };
 
 private:

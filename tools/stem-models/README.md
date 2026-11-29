@@ -10,6 +10,10 @@ Separate Stems (the clip menu) runs four trained models through ONNX Runtime. Th
 
 The models were trained on research datasets (MUSDB18 and others). The owner uses them for their own songs only.
 
+## The drum model (0.280.0)
+
+`adtof_drums.onnx` is **ADTOF** (M. Zehren, M. Alunno, P. Bientinesi: "ADTOF: A large dataset of non-synthetic music for automatic drum transcription", ISMIR 2021, and "High-Quality and Reproducible Automatic Drum Transcription from Crowdsourced Data", Signals 2023), through [ADTOF-pytorch](https://github.com/xavriley/ADTOF-pytorch)'s conversion of the official weights. **Its licence is CC BY-NC-SA 4.0: non-commercial use only** (the owner chose it for that reason: it's the most accurate, and their use is personal). It isn't in the app's zips; Separate Stems' DOWNLOAD THE MODELS fetches it (1.8 MB) with the others. The **Drum model** workflow (`.github/workflows/drum-model.yml`) converts it with `convert_drums.py` (the whole network, any length, checked against PyTorch: about 6e-7) and adds it to the `stem-models-1` release. The front end and the peak picking are in `StemSeparator.cpp`, as ADTOF-pytorch's `audio.py` and `post_processing.py`; the velocities are ours.
+
 ## How each is converted
 
 Each model's own code does the STFT inside the network, and ONNX can't take that. So `convert.py` exports only what lies between the STFT and its inverse, and the studio does the STFTs itself (`source/engine/StemSeparator.cpp`, the same conventions as torch.stft and torch.istft; tested against a written-out DFT). Every export is checked against PyTorch on the same input:

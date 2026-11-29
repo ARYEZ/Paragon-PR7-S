@@ -34,6 +34,7 @@ namespace pr7s
             { "htdemucs_ft_drums.onnx",  "drums (Demucs v4 fine-tuned)",   174263437 },
             { "htdemucs_ft_bass.onnx",   "bass (Demucs v4 fine-tuned)",    174263437 },
             { "scnet_xl.onnx",           "drums and bass (SCNet XL)",      221658331 },
+            { "adtof_drums.onnx",        "drums to MIDI (ADTOF, non-commercial)", 1822310 },   // (0.280.0)
         };
         return files;
     }
@@ -677,11 +678,12 @@ namespace pr7s
             result.error = StemRuntime::describe();
             return false;
         }
-        if (const auto missing = missingStemModels (folder); ! missing.empty())
-        {
-            result.error = "the stem models aren't all in " + folder.getFullPathName() + " (" + missing.front() + " missing).";
-            return false;
-        }
+        for (const auto* file : { "bs_roformer_vocals.onnx", "htdemucs_ft_drums.onnx", "htdemucs_ft_bass.onnx", "scnet_xl.onnx" })
+            if (! folder.getChildFile (file).existsAsFile())
+            {
+                result.error = "the stem models aren't all in " + folder.getFullPathName() + " (" + file + " missing).";
+                return false;
+            }
         if (mixBuffer.getNumSamples() < 4096 || mixBuffer.getNumChannels() < 1)
         {
             result.error = "the sound is too short to separate.";
@@ -1135,5 +1137,302 @@ namespace pr7s
                 kept.push_back (n);
         }
         return kept;
+    }
+}
+
+// ---- (0.280.0) Drums: ADTOF ---------------------------------------------------------------------------------
+namespace pr7s
+{
+    namespace
+    {
+        constexpr int adRate = 44100, adFft = 2048, adHop = 441, adBins = adFft / 2;
+        constexpr float adThresholds[numDrumKinds] { 0.22f, 0.24f, 0.32f, 0.22f, 0.30f };   // FRAME_RNN_THRESHOLDS
+
+        // audio.py's _setup_filterbank: the FFT bins nearest 20 Hz x 2^(k/12) up to 20 kHz, kept rising, then a
+        // triangle from each to the one after next, each normalised to sum 1.
+        struct DrumFilterbank
+        {
+            std::vector<std::vector<std::pair<int, float>>> filters;   // (bin, weight)
+            std::vector<double> centres;                               // Hz
+        };
+
+        const DrumFilterbank& drumFilterbank()
+        {
+            static const DrumFilterbank fb = []
+            {
+                std::vector<double> targets;
+                for (double f = 20.0; f <= 20000.0 * (1.0 + 1e-12); f *= std::pow (2.0, 1.0 / 12.0))
+                    targets.push_back (f);
+                std::vector<int> bins;
+                for (const auto f : targets)
+                {
+                    int best = 0;
+                    double bestGap = 1e300;
+                    for (int k = 0; k < adBins; ++k)
+                    {
+                        const auto gap = std::abs ((double) k * adRate / adFft - f);
+                        if (gap < bestGap) { bestGap = gap; best = k; }   // (argmin: the first of equals)
+                    }
+                    if (bins.empty() || best > bins.back())
+                        bins.push_back (best);
+                }
+                DrumFilterbank made;
+                for (size_t i = 0; i + 2 < bins.size(); ++i)
+                {
+                    const auto left = bins[i], centre = bins[i + 1], right = bins[i + 2];
+                    std::vector<float> w ((size_t) adBins, 0.0f);
+                    if (right - left < 2)
+                    {
+                        if (left >= 0 && left < adBins)
+                            w[(size_t) left] = 1.0f;
+                    }
+                    else
+                    {
+                        for (int b = left; b < centre; ++b)
+                            w[(size_t) b] = (float) (b - left) / (float) (centre - left);
+                        if (centre < adBins)
+                            w[(size_t) centre] = 1.0f;
+                        for (int b = centre + 1; b < juce::jmin (right, adBins); ++b)
+                            w[(size_t) b] = (float) (right - b) / (float) (right - centre);
+                    }
+                    float sum = 0.0f;
+                    for (const auto x : w)
+                        sum += x;
+                    if (sum == 0.0f)
+                        sum = 1.0f;
+                    std::vector<std::pair<int, float>> filter;
+                    for (int b = 0; b < adBins; ++b)
+                        if (w[(size_t) b] != 0.0f)
+                            filter.push_back ({ b, w[(size_t) b] / sum });
+                    made.filters.push_back (std::move (filter));
+                    made.centres.push_back ((double) centre * adRate / adFft);
+                }
+                return made;
+            }();
+            return fb;
+        }
+
+        // Each drum's own frequencies, for our velocities.
+        std::pair<double, double> drumBand (DrumKind k)
+        {
+            switch (k)
+            {
+                case DrumKind::kick:    return { 35.0, 130.0 };
+                case DrumKind::snare:   return { 150.0, 3000.0 };
+                case DrumKind::toms:    return { 70.0, 500.0 };
+                case DrumKind::hihat:   return { 6000.0, 16000.0 };
+                case DrumKind::cymbals: return { 4000.0, 16000.0 };
+            }
+            return { 20.0, 20000.0 };
+        }
+    }
+
+    int drumKindGmNote (DrumKind k)
+    {
+        static constexpr int notes[] { 35, 38, 47, 42, 49 };
+        return notes[(int) k];
+    }
+
+    juce::File drumModelFile (const juce::File& folder) { return folder.getChildFile ("adtof_drums.onnx"); }
+
+    std::vector<float> drumSpectrogram (const std::vector<float>& x, int& frames)
+    {
+        const auto& fb = drumFilterbank();
+        const auto bands = (int) fb.filters.size();
+        const auto n = (int) x.size();
+        frames = 1 + n / adHop;   // librosa, centred
+        std::vector<float> out ((size_t) frames * (size_t) bands, 0.0f);
+        std::vector<float> window ((size_t) adFft);
+        for (int i = 0; i < adFft; ++i)
+            window[(size_t) i] = (float) (0.5 - 0.5 * std::cos (2.0 * juce::MathConstants<double>::pi * i / (adFft - 1)));   // np.hanning
+        juce::dsp::FFT fft (11);
+        std::vector<float> buffer ((size_t) adFft * 2);
+        std::vector<float> magnitude ((size_t) adBins);
+        for (int t = 0; t < frames; ++t)
+        {
+            std::fill (buffer.begin(), buffer.end(), 0.0f);
+            const auto start = t * adHop - adFft / 2;   // pad_mode constant: silence outside
+            for (int i = 0; i < adFft; ++i)
+            {
+                const auto j = start + i;
+                if (j >= 0 && j < n)
+                    buffer[(size_t) i] = x[(size_t) j] * window[(size_t) i];
+            }
+            fft.performRealOnlyForwardTransform (buffer.data(), true);
+            for (int b = 0; b < adBins; ++b)
+                magnitude[(size_t) b] = std::hypot (buffer[(size_t) (2 * b)], buffer[(size_t) (2 * b + 1)]);
+            for (int f = 0; f < bands; ++f)
+            {
+                float sum = 0.0f;
+                for (const auto& [bin, w] : fb.filters[(size_t) f])
+                    sum += w * magnitude[(size_t) bin];
+                out[(size_t) t * (size_t) bands + (size_t) f] = std::log10 (1.0f + sum);
+            }
+        }
+        return out;
+    }
+
+    bool drumActivations (const std::vector<float>& spectrogram, int frames, const juce::File& file,
+                          std::vector<float>& activations, juce::String& error)
+    {
+        if (! StemRuntime::isAvailable())
+        {
+            error = StemRuntime::describe();
+            return false;
+        }
+        if (! file.existsAsFile())
+        {
+            error = "the drum model (" + file.getFileName() + ") isn't downloaded yet: SEPARATE STEMS' DOWNLOAD THE MODELS gets it.";
+            return false;
+        }
+        const auto bands = (int) drumFilterbank().filters.size();
+        try
+        {
+            StemOptions o;
+            o.graphicsCard = false;
+            Model m;
+            if (! openModel (file, o, m, error))
+                return false;
+            activations.assign ((size_t) frames * numDrumKinds, 0.0f);
+            // Pieces of a minute, two seconds of context either side (the GRUs read both ways); one piece when short.
+            constexpr int piece = 6000, context = 200;
+            for (int from = 0; from < frames; from += piece)
+            {
+                const auto to = juce::jmin (frames, from + piece);
+                const auto a = juce::jmax (0, from - context), b = juce::jmin (frames, to + context);
+                std::vector<Tensor> in (1);
+                in[0].shape = { 1, b - a, bands, 1 };
+                in[0].data.assign (spectrogram.begin() + (std::ptrdiff_t) a * bands, spectrogram.begin() + (std::ptrdiff_t) b * bands);
+                auto out = run (m, in);
+                const auto* y = out[0].GetTensorData<float>();
+                for (int t = from; t < to; ++t)
+                    for (int c = 0; c < numDrumKinds; ++c)
+                        activations[(size_t) t * numDrumKinds + (size_t) c] = y[(size_t) (t - a) * numDrumKinds + (size_t) c];
+            }
+            return true;
+        }
+        catch (const Ort::Exception& e)
+        {
+            error = juce::String ("the drum model failed: ") + e.what();
+        }
+        return false;
+    }
+
+    std::vector<int> pickDrumPeaks (const std::vector<float>& act, float threshold)
+    {
+        // madmom's NotePeakPickingProcessor at 100 fps as ADTOF-pytorch has it: less the average of the 10 frames
+        // before to the 1 after (edges repeated), at least 0; a peak is the largest of the 2 before to the 1
+        // after and at or over the threshold; peaks within 2 frames of the last joined (the largest kept).
+        const auto n = (int) act.size();
+        const auto at = [&] (int i) { return act[(size_t) juce::jlimit (0, n - 1, i)]; };
+        std::vector<float> proc ((size_t) n);
+        for (int t = 0; t < n; ++t)
+        {
+            float sum = 0.0f;
+            for (int k = -10; k <= 1; ++k)
+                sum += at (t + k);
+            proc[(size_t) t] = std::max (0.0f, act[(size_t) t] - sum / 12.0f);
+        }
+        const auto procAt = [&] (int i) { return proc[(size_t) juce::jlimit (0, n - 1, i)]; };
+        std::vector<int> peaks;
+        for (int t = 0; t < n; ++t)
+        {
+            auto most = procAt (t - 2);
+            for (int k = -1; k <= 1; ++k)
+                most = std::max (most, procAt (t + k));
+            if (proc[(size_t) t] >= most && proc[(size_t) t] >= threshold)
+                peaks.push_back (t);
+        }
+        std::vector<int> kept;
+        size_t g = 0;
+        while (g < peaks.size())
+        {
+            auto best = peaks[g];
+            auto last = peaks[g];
+            size_t h = g + 1;
+            while (h < peaks.size() && peaks[h] - last <= 2)
+            {
+                if (proc[(size_t) peaks[h]] > proc[(size_t) best])
+                    best = peaks[h];
+                last = peaks[h];
+                ++h;
+            }
+            kept.push_back (best);
+            g = h;
+        }
+        return kept;
+    }
+
+    bool transcribeDrums (const juce::AudioBuffer<float>& sound, double rate, const juce::File& folder,
+                          const std::function<bool (double)>& progress, std::vector<DrumHit>& hits, juce::String& error)
+    {
+        juce::ScopedNoDenormals noDenormals;
+        const auto stop = [&] (double done)
+        {
+            if (progress && ! progress (done))
+            {
+                error = "Cancelled.";
+                return true;
+            }
+            return false;
+        };
+        if (stop (0.0))
+            return false;
+        juce::AudioBuffer<float> mono (1, juce::jmax (1, sound.getNumSamples()));
+        mono.clear();
+        for (int c = 0; c < sound.getNumChannels(); ++c)
+            mono.addFrom (0, 0, sound, c, 0, sound.getNumSamples(), 1.0f / (float) juce::jmax (1, sound.getNumChannels()));
+        const auto at44 = resampleSound (mono, rate, adRate);
+        const std::vector<float> x (at44.getReadPointer (0), at44.getReadPointer (0) + at44.getNumSamples());
+        int frames = 0;
+        const auto spectrogram = drumSpectrogram (x, frames);
+        if (stop (0.2))
+            return false;
+        std::vector<float> act;
+        if (! drumActivations (spectrogram, frames, drumModelFile (folder), act, error))
+            return false;
+        if (stop (0.9))
+            return false;
+
+        // Our velocities: the level of the drum's own frequencies over the hit's first 30 ms.
+        const auto& fb = drumFilterbank();
+        const auto bands = (int) fb.filters.size();
+        hits.clear();
+        for (int k = 0; k < numDrumKinds; ++k)
+        {
+            std::vector<float> one ((size_t) frames);
+            for (int t = 0; t < frames; ++t)
+                one[(size_t) t] = act[(size_t) t * numDrumKinds + (size_t) k];
+            const auto [low, high] = drumBand ((DrumKind) k);
+            std::vector<std::pair<int, double>> found;   // frame, dB
+            for (const auto t : pickDrumPeaks (one, adThresholds[k]))
+            {
+                double most = 0.0;
+                for (int u = t; u < juce::jmin (frames, t + 3); ++u)
+                {
+                    double sum = 0.0;
+                    for (int f = 0; f < bands; ++f)
+                        if (fb.centres[(size_t) f] >= low && fb.centres[(size_t) f] <= high)
+                            sum += std::pow (10.0, (double) spectrogram[(size_t) u * (size_t) bands + (size_t) f]) - 1.0;
+                    most = std::max (most, sum);
+                }
+                found.push_back ({ t, 20.0 * std::log10 (most + 1e-9) });
+            }
+            double loudest = -1e9;
+            for (const auto& f : found)
+                loudest = std::max (loudest, f.second);
+            for (const auto& [t, db] : found)
+            {
+                const auto v = juce::jlimit (0.0, 1.0, 1.0 + (db - loudest) / 30.0);
+                hits.push_back ({ t / 100.0, (DrumKind) k, (float) juce::jlimit (0.08, 1.0, 0.3 + 0.7 * v) });
+            }
+        }
+        std::stable_sort (hits.begin(), hits.end(), [] (const DrumHit& a, const DrumHit& b)
+        {
+            return a.time != b.time ? a.time < b.time : (int) a.kind < (int) b.kind;
+        });
+        if (progress)
+            progress (1.0);
+        return true;
     }
 }

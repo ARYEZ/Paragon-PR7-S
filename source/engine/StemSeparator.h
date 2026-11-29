@@ -122,4 +122,33 @@ namespace pr7s
     // The note-making step alone (frames x 88 of each), for the tests.
     std::vector<TranscribedNote> notesFromOutputs (std::vector<float> note, std::vector<float> onset, int frames,
                                                    const TranscribeOptions&);
+
+    // ---- (0.280.0, STEMS TO MIDI part three) Drums ----------------------------------------------------------
+    // ADTOF (Zehren, Alunno and Bientinesi, trained on 359 hours of real songs; CC BY-NC-SA 4.0: for
+    // non-commercial use only, the owner's choice: downloaded with the stem models as adtof_drums.onnx, never in
+    // the studio's zips), through ADTOF-pytorch's weights (tools/stem-models/convert_drums.py). Its front end
+    // as ADTOF-pytorch's audio.py: mono at 44.1 kHz, a 2048 Hann (symmetric) every 441 samples (100 a second),
+    // centred with silence, magnitudes through 84 triangular log-frequency filters (12 an octave, 20 Hz-20 kHz,
+    // madmom's), log10 (1 + x). The network reads it whole (pieces of a minute, two seconds over either side)
+    // into, every frame, how likely each of five drums starts; peaks picked as madmom's NotePeakPickingProcessor
+    // with ADTOF's thresholds. Velocities are ours: each hit's level in its drum's own frequencies, against that
+    // drum's loudest (30 dB under it: 38).
+    enum class DrumKind { kick, snare, toms, hihat, cymbals };
+    constexpr int numDrumKinds = 5;
+    int drumKindGmNote (DrumKind);   // 35 kick, 38 snare, 47 toms, 42 hi-hat, 49 cymbals (ADTOF's labels)
+    struct DrumHit
+    {
+        double time = 0.0;      // seconds from the sound's start
+        DrumKind kind = DrumKind::kick;
+        float velocity = 0.8f;  // 0..1
+    };
+    juce::File drumModelFile (const juce::File& modelFolder);   // <folder>/adtof_drums.onnx
+    bool transcribeDrums (const juce::AudioBuffer<float>& sound, double rate, const juce::File& modelFolder,
+                          const std::function<bool (double)>& progress, std::vector<DrumHit>& hits, juce::String& error);
+    // The parts, for the tests: the spectrogram (frames x 84, a frame's bands together) of mono 44.1 kHz, the
+    // network's output (frames x 5), the peaks of one drum's activations (frame indices).
+    std::vector<float> drumSpectrogram (const std::vector<float>& mono44k, int& frames);
+    bool drumActivations (const std::vector<float>& spectrogram, int frames, const juce::File& modelFile,
+                          std::vector<float>& activations, juce::String& error);
+    std::vector<int> pickDrumPeaks (const std::vector<float>& activation, float threshold);
 }

@@ -3438,6 +3438,7 @@ void ArrangeView::showPartMenu (int trackId, int index)
             menu.addItem (27, "Notes to MIDI with ORACLE (a voice or a lead)");   // (0.278.0)
             menu.addItem (28, "Notes to MIDI with ORACLE (a bass, down to A0)");
             menu.addItem (29, "Notes to MIDI: Several at Once (Chords, Guitars, Keys)");   // (0.279.0)
+            menu.addItem (30, "Notes to MIDI: Drums (onto PR7-D's Map)");                   // (0.280.0)
         }
     }
     // (0.131.0) The view may be gone by the time the menu answers (a song closed with it open): nothing then.
@@ -3498,7 +3499,7 @@ void ArrangeView::showPartMenu (int trackId, int index)
                 onSeparateStems (partId);
             return;
         }
-        if (chosen == 27 || chosen == 28 || chosen == 29)
+        if (chosen >= 27 && chosen <= 30)
         {
             if (onAudioToMidi)
                 onAudioToMidi (partId, chosen - 27);

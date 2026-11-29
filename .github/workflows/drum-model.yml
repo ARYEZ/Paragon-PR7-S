@@ -1,0 +1,46 @@
+# (0.280.0) The drum model for Notes to MIDI: Drums: ADTOF (CC BY-NC-SA 4.0, non-commercial use only) through
+# ADTOF-pytorch's weights, converted to ONNX by tools/stem-models/convert_drums.py and added to the `stem-models-1`
+# release beside the stem models (Separate Stems' DOWNLOAD THE MODELS fetches it with them). Runs when the
+# converter (or this file) changes in a push, or by hand.
+name: Drum model
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - tools/stem-models/convert_drums.py
+      - .github/workflows/drum-model.yml
+
+jobs:
+  convert:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    env:
+      TAG: stem-models-1
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: ADTOF-pytorch (pinned) and the Python packages
+        run: |
+          set -e
+          git clone https://github.com/xavriley/ADTOF-pytorch work/adtof
+          git -C work/adtof checkout 85c192e78f716ea0b111cc8a5ee4a8f6a3a4f8a9
+          python -m pip install --index-url https://download.pytorch.org/whl/cpu torch
+          python -m pip install onnx==1.23.2 onnxruntime==1.24.4 numpy librosa
+
+      - name: Convert (checked against PyTorch)
+        run: python tools/stem-models/convert_drums.py models work/adtof
+
+      - name: Add it to the models release
+        run: |
+          set -e
+          ls -l models
+          (cd models && sha256sum adtof_drums.onnx | tee SHA256SUMS-drums)
+          gh release upload "$TAG" models/adtof_drums.onnx models/SHA256SUMS-drums --clobber

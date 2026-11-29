@@ -18182,7 +18182,7 @@ namespace pr7s
     std::vector<int> Studio::stemsToMidi (int folderId, juce::String& error)
     {
         std::vector<std::pair<int, NoteRange>> wanted;
-        std::vector<int> others;
+        std::vector<int> others, drums;
         for (const auto& t : project.tracks)
             if (t.folder == folderId && t.isAudio() && ! t.parts.empty())
             {
@@ -18192,10 +18192,12 @@ namespace pr7s
                     wanted.push_back ({ t.parts[0].id, NoteRange::bass });
                 else if (t.name == stemName (Stem::other))
                     others.push_back (t.parts[0].id);
+                else if (t.name == stemName (Stem::drums))
+                    drums.push_back (t.parts[0].id);
             }
-        if (wanted.empty() && others.empty())
+        if (wanted.empty() && others.empty() && drums.empty())
         {
-            error = "the folder has no Vocals, Bass or Other stem.";
+            error = "the folder has no Vocals, Bass, Other or Drums stem.";
             return {};
         }
         std::vector<int> made;
@@ -18211,6 +18213,14 @@ namespace pr7s
         {
             juce::String problem;
             if (const auto id = polyphonicToMidi (part, false, problem); id != 0)
+                made.push_back (id);
+            else if (error.isEmpty())
+                error = problem;
+        }
+        for (const auto part : drums)
+        {
+            juce::String problem;
+            if (const auto id = drumsToMidi (part, problem); id != 0)
                 made.push_back (id);
             else if (error.isEmpty())
                 error = problem;
@@ -18342,5 +18352,112 @@ namespace pr7s
         if (data != nullptr && data->sound.getNumChannels() == 1)
             sound.copyFrom (1, 0, sound, 0, 0, sound.getNumSamples());   // a mono recording: both sides alike
         return resampleSound (sound, own, rate);
+    }
+}
+
+namespace pr7s
+{
+    int Studio::drumsToMidi (int partId, juce::String& error)
+    {
+        const auto at = findPart (partId);
+        const auto* found = at ? project.findTrack (at->first) : nullptr;
+        if (found == nullptr || ! found->isAudio() || ! found->parts[(size_t) at->second].isAudio() || found->frozen)
+        {
+            error = "only an audio event (not on a frozen track) can be turned into MIDI.";
+            return 0;
+        }
+        if (isRendering())
+        {
+            error = "a render is running.";
+            return 0;
+        }
+        const auto source = *found;
+        const auto clip = source.parts[(size_t) at->second];
+        if (getHeardAudio (clip.audioFile) == nullptr)
+        {
+            error = clip.audioFile + " couldn't be read.";
+            return 0;
+        }
+        constexpr double rate = 44100.0;
+        Track among = source;
+        among.soloLane = -1;
+        among.parts = { clip };
+        among.parts[0].muted = false;
+        const auto tempo = project.tempoMap();
+        const auto startSeconds = tempo.secondsAt (clip.start);
+        const auto sound = heardClipAt (among, rate);
+        const auto folder = getStemModelFolder();
+
+        std::vector<DrumHit> hits;
+        rendering = true;
+        renderDone = 0.0;
+        renderCancelled = false;
+        const auto threaded = renderRunner != nullptr;
+        const auto work = [&]
+        {
+            return transcribeDrums (sound, rate, folder, [&] (double done)
+            {
+                renderDone = done;
+                if (! threaded && onProgress)
+                    onProgress (progressBase + progressSpan * done, progressWhat);
+                return ! renderCancelled.load();
+            }, hits, error);
+        };
+        const auto read = threaded ? renderRunner (work) : work();
+        rendering = false;
+        if (! read)
+        {
+            if (renderCancelled)
+                error = "Cancelled.";
+            return 0;
+        }
+        if (hits.empty())
+        {
+            error = "no drum hits were heard in it.";
+            return 0;
+        }
+
+        const auto trackId = addDrumsTrack (source.name + " MIDI");
+        auto* track = project.findTrack (trackId);
+        if (track == nullptr)
+        {
+            error = "a new drum track couldn't be made.";
+            return 0;
+        }
+        const auto onPr7d = track->drumMap == DrumMap::pr7d().name;
+        Part part;
+        part.start = clip.start;
+        part.length = clip.length;
+        part.name = "Drums: " + (clip.name.isNotEmpty() ? clip.name : clip.audioFile);
+        for (const auto& h : hits)
+        {
+            const auto beat = tempo.beatAt (startSeconds + h.time) - clip.start;
+            if (beat < 0.0 || beat >= clip.length)
+                continue;
+            const auto gm = drumKindGmNote (h.kind);
+            const auto pitch = onPr7d ? convertDrumNote (gm, 2, DrumNotes::pr7d) : gm;
+            if (pitch < 0)
+                continue;
+            Note note;
+            note.start = beat;
+            note.length = juce::jmin (0.125, clip.length - beat);
+            note.pitch = pitch;
+            note.velocity = h.velocity;
+            part.notes.push_back (note);
+        }
+        track->parts.push_back (part);
+        int below = 0;
+        for (int i = 0; i < (int) project.tracks.size(); ++i)
+            if (project.tracks[(size_t) i].id == source.id)
+                below = i + 1;
+        moveTracks ({ trackId }, below);
+        numberParts();
+        changed();
+        SessionLog::note ("Drums to MIDI: " + clip.audioFile + ", " + juce::String ((int) part.notes.size()) + " hits"
+                          + (onPr7d ? " on the PR7-D Map" : " in General MIDI"));
+        for (const auto& p : project.findTrack (trackId)->parts)
+            if (p.name == part.name)
+                return p.id;
+        return 0;
     }
 }

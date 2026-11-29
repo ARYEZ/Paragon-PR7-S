@@ -589,3 +589,107 @@ TEST_CASE ("0.279.0: a clip read for the models keeps its pitch and length whate
     CHECK (std::abs (crossings - 440) <= 1);
     studio.getAudioFolder().deleteRecursively();
 }
+
+TEST_CASE ("0.280.0: the drum reader's front end and peaks as ADTOF-pytorch's", "[stems][drums]")
+{
+    // The spectrogram of the test groove, frames 20-40 (its first kick at frame 25), against audio.py's.
+    double rate = 0.0;
+    const auto sound = readWav (juce::File (PR7S_TEST_DATA).getChildFile ("stems/adtof_groove.wav"), rate);
+    REQUIRE (rate == 44100.0);
+    std::vector<float> mono ((size_t) sound.getNumSamples());
+    for (int i = 0; i < sound.getNumSamples(); ++i)
+        mono[(size_t) i] = sound.getSample (0, i);
+    int frames = 0;
+    const auto spectrogram = drumSpectrogram (mono, frames);
+    CHECK (frames == 401);
+    REQUIRE (spectrogram.size() == (size_t) frames * 84);
+    juce::StringArray lines;
+    lines.addLines (juce::File (PR7S_TEST_DATA).getChildFile ("stems/adtof_groove_spec.txt").loadFileAsString());
+    lines.removeEmptyStrings();
+    REQUIRE (lines.size() == 21);
+    double worst = 0.0;
+    for (int r = 0; r < 21; ++r)
+    {
+        const auto values = juce::StringArray::fromTokens (lines[r], " ", "");
+        REQUIRE (values.size() == 84);
+        for (int b = 0; b < 84; ++b)
+            worst = std::max (worst, std::abs ((double) spectrogram[(size_t) (20 + r) * 84 + (size_t) b] - values[b].getDoubleValue()));
+    }
+    INFO ("largest difference " << worst);
+    CHECK (worst < 2e-4);
+
+    // madmom's peak picking (NotePeakPickingProcessor, as ADTOF-pytorch's post_processing.py) on a made-up curve.
+    const std::vector<float> act { 0.018450f, 0.025570f, 0.033142f, 0.013765f, 0.006898f, 0.416544f, 0.633085f, 0.025619f, 0.040837f, 0.027454f, 0.049046f, 0.010225f, 0.027687f, 0.024181f, 0.017664f, 0.029580f, 0.011765f, 0.040110f, 0.043367f, 0.006438f, 0.684253f, 0.331071f, 0.004156f, 0.433553f, 0.021497f, 0.007385f, 0.033668f, 0.010111f, 0.045072f, 0.010857f, 0.001654f, 0.010038f, 0.017287f, 0.023445f, 0.045307f, 0.034868f, 0.016966f, 0.000844f, 0.007991f, 0.049822f, 0.879912f, 0.376804f, 0.380598f, 0.001703f, 0.042295f, 0.029394f, 0.015435f, 0.015869f, 0.004462f, 0.008633f, 0.001229f, 0.041956f, 0.023315f, 0.006360f, 0.036962f, 0.009783f, 0.003096f, 0.029920f, 0.044788f, 0.001347f, 0.909254f, 0.009509f, 0.004645f, 0.000898f, 0.014649f, 0.036356f, 0.024659f, 0.042646f, 0.010861f, 0.015759f, 0.012907f, 0.048915f, 0.047050f, 0.017034f, 0.021800f, 0.688846f, 0.037325f, 0.002001f, 0.003372f, 0.020202f };
+    CHECK (pickDrumPeaks (act, 0.24f) == std::vector<int> { 6, 20, 23, 40, 60, 75 });
+}
+
+TEST_CASE ("0.280.0: Drums to MIDI: hits on a drum track under the event, on its map", "[stems][drums]")
+{
+    useTestRuntime();
+    Studio studio (false);
+    studio.setStemModelFolderForTests (stubModels());   // (the stand-in hears a kick wherever the low end comes in)
+    auto folder = studio.getAudioFolder();
+    folder.createDirectory();
+    juce::File (PR7S_TEST_DATA).getChildFile ("stems/adtof_groove.wav").copyFileTo (folder.getChildFile ("groove.wav"));
+    const auto track = studio.addAudioTrack (false);
+    studio.renameTrack (track, "Drums");
+    Part clip;
+    clip.audioFile = "groove.wav";
+    clip.length = 8.0;   // 4 s at 120
+    studio.addPart (track, clip);
+    juce::String error;
+    const auto made = studio.drumsToMidi (studio.getProject().findTrack (track)->parts[0].id, error);
+    INFO (error);
+    REQUIRE (made != 0);
+    const auto at = studio.findPart (made);
+    const auto& midiTrack = *studio.getProject().findTrack (at->first);
+    CHECK (midiTrack.name == "Drums MIDI");
+    CHECK (midiTrack.drumMap.isNotEmpty());
+    const auto& tracks = studio.getProject().tracks;
+    for (size_t i = 0; i + 1 < tracks.size(); ++i)
+        if (tracks[i].id == track)
+            CHECK (tracks[i + 1].id == midiTrack.id);
+    // A kick (in the track's map: GM 35, or the PR7-D Map's) at each kick: 0.25, 1.25, 2.25, 3.25 s = beats 0.5, 2.5...
+    const auto kick = midiTrack.drumMap == DrumMap::pr7d().name ? convertDrumNote (35, 2, DrumNotes::pr7d) : 35;
+    for (const auto beat : { 0.5, 2.5, 4.5, 6.5 })
+    {
+        auto found = false;
+        for (const auto& n : midiTrack.parts[(size_t) at->second].notes)
+            found = found || (n.pitch == kick && std::abs (n.start - beat) < 0.06);
+        CHECK (found);
+    }
+    studio.getAudioFolder().deleteRecursively();
+}
+
+TEST_CASE ("0.280.0: the real drum model on the test groove (PARAGON_STEM_MODELS: the folder with adtof_drums.onnx)", "[.drumsreal]")
+{
+    useTestRuntime();
+    const juce::File models (juce::SystemStats::getEnvironmentVariable ("PARAGON_STEM_MODELS", {}));
+    const auto soundFile = juce::SystemStats::getEnvironmentVariable ("PARAGON_DRUM_SOUND",
+                                                                     juce::File (PR7S_TEST_DATA).getChildFile ("stems/adtof_groove.wav").getFullPathName());
+    const auto refFile = juce::SystemStats::getEnvironmentVariable ("PARAGON_DRUM_REF",
+                                                                   juce::File (PR7S_TEST_DATA).getChildFile ("stems/adtof_groove.txt").getFullPathName());
+    double rate = 0.0;
+    const auto sound = readWav (juce::File (soundFile), rate);
+    std::vector<DrumHit> hits;
+    juce::String error;
+    const auto started = juce::Time::getMillisecondCounterHiRes();
+    REQUIRE (transcribeDrums (sound, rate, models, {}, hits, error));
+    WARN ("" << hits.size() << " hits in " << (juce::Time::getMillisecondCounterHiRes() - started) / 1000.0 << " s");
+    juce::StringArray lines;
+    lines.addLines (juce::File (refFile).loadFileAsString());
+    lines.removeEmptyStrings();
+    int matched = 0;
+    for (const auto& line : lines)
+    {
+        const auto p = juce::StringArray::fromTokens (line, " ", "");
+        for (const auto& h : hits)
+            if (drumKindGmNote (h.kind) == p[1].getIntValue() && std::abs (h.time - p[0].getDoubleValue()) < 0.011)
+            {
+                ++matched;
+                break;
+            }
+    }
+    WARN ("" << matched << " of " << lines.size() << " of ADTOF-pytorch's hits found (" << hits.size() << " made)");
+    CHECK (matched >= lines.size() * 95 / 100);
+}

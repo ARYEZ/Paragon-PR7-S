@@ -40,3 +40,16 @@ g = h.make_graph([
     [h.make_tensor_value_info('out', f, [1, 4, 4, 'f', 't'])],
     [h.make_tensor('quarter', f, [], [0.25]), h.make_tensor('ax1', T.INT64, [1], [1])])
 save(g, 'stub_scnet_xl.onnx')
+# (0.280.0) adtof_drums: spectrogram [1,T,84,1] -> activations [1,T,5]: every drum = sigmoid (4 x band 2 - 6), band 2
+# about 64 Hz (so the stand-in hears a kick wherever the low end comes in; the real model tells them apart)
+g = h.make_graph([
+    h.make_node('Gather', ['spectrogram', 'band'], ['b'], axis=2),
+    h.make_node('Squeeze', ['b', 'ax3'], ['s']),
+    h.make_node('Mul', ['s', 'four'], ['m']),
+    h.make_node('Sub', ['m', 'six'], ['d']),
+    h.make_node('Sigmoid', ['d'], ['activations'])], 'adtof',
+    [h.make_tensor_value_info('spectrogram', f, [1, 't', 84, 1])],
+    [h.make_tensor_value_info('activations', f, [1, 't', 5])],
+    [h.make_tensor('band', T.INT64, [5], [2, 2, 2, 2, 2]), h.make_tensor('ax3', T.INT64, [1], [3]),
+     h.make_tensor('four', f, [], [4.0]), h.make_tensor('six', f, [], [6.0])])
+save(g, 'stub_adtof_drums.onnx')

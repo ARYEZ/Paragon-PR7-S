@@ -1055,10 +1055,15 @@ namespace pr7s
         // "<track> MIDI" right under it, a part over the event, each note its velocity. `overtones` false:
         // our own tidy (leaveOutOvertones) left out. Run by the renderRunner. The new part's id (0: `error`).
         int polyphonicToMidi (int partId, bool keepOvertones, juce::String& error);
+        // (0.280.0, part three) Drums: the event's sound read by ADTOF (StemSeparator.h's transcribeDrums; its
+        // model downloaded with the stem models) onto a new drum track "<track> MIDI" under it (addDrumsTrack:
+        // PR7-D, on its map, when found), a part over the event; kick, snare, toms, hi-hat and cymbals as the
+        // track's map has them (convertDrumNote from General MIDI). The new part's id (0: `error`).
+        int drumsToMidi (int partId, juce::String& error);
         // A clip (among.parts[0]) as it plays, from its start, at `rate`, stereo (mono recordings on both sides).
         juce::AudioBuffer<float> heardClipAt (const Track& among, double rate);
-        // A STEMS folder's Vocals and Bass through audioToMidi, (0.279.0) Other through polyphonicToMidi
-        // (Drums stay audio: drums come later). The new parts' ids.
+        // A STEMS folder's Vocals and Bass through audioToMidi, (0.279.0) Other through polyphonicToMidi,
+        // (0.280.0) Drums through drumsToMidi. The new parts' ids.
         std::vector<int> stemsToMidi (int folderId, juce::String& error);
         // The pitch range ORACLE reads a recording over (before it first reads it; again: read again).
         void setPitchRange (const juce::String& file, float lowestHz, float highestHz);
