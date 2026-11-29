@@ -2,6 +2,16 @@
 
 Each version's notes appear on its GitHub Release page.
 
+## 0.278.0
+
+- **STEMS TO MIDI, part one: the vocals and the bass** (the owner's plan: stems into ORACLE, MIDI out).
+  - **Separate Stems** has a new box, ticked to start with: **THEN THE VOCALS AND BASS TO MIDI (ORACLE)**. After separating, ORACLE finds the notes of the Vocals and Bass stems and writes them onto a new MIDI track straight under each stem ("Vocals MIDI", "Bass MIDI"), each note at its own velocity.
+  - **On any audio clip,** the menu has **Notes to MIDI with ORACLE**, in two kinds: "a voice or a lead" and "a bass, down to A0".
+  - **The bass range:** ORACLE usually listens from 60 Hz up. That misses the lowest notes of the band's drop A bass (A0 is 27.5 Hz), so the bass kind listens from 25 Hz. A test plays A0, E1, A1 and D2 and checks they come back as exactly those notes.
+  - **Fixing notes:** the notes found stay in ORACLE, so you can put any right there (double-click the stem) and extract again. A note ORACLE got wrong is easier to fix there than in the MIDI.
+  - **Next:** chords and rhythm guitar from the "other" stem, then the drums onto PR7-D's map.
+- **The stem models are published** ("Stem models" release): the workflow that converts them couldn't start at first because two of its Python libraries didn't match.
+
 ## 0.277.0
 
 - **SEPARATE STEMS** (the owner asked for the cleanest stems a stereo mix can give, to take into ORACLE for MIDI). Right-click an audio event and choose **Separate Stems (Vocals, Drums, Bass, Other)...**. The event is split into four stems, which land on a new folder track "<event> STEMS" straight under its track, an audio track for each stem, lined up where the event was. The original event is muted; the stems add back up to it exactly.

@@ -46,7 +46,8 @@ jobs:
       - name: Python packages
         run: |
           set -e
-          python -m pip install --index-url https://download.pytorch.org/whl/cpu torch
+          # (torch and torchaudio from the same place: openunmix imports torchaudio, and PyPI's didn't fit the CPU torch)
+          python -m pip install --index-url https://download.pytorch.org/whl/cpu torch torchaudio
           python -m pip install onnx==1.23.2 onnxruntime==1.24.4 einops==0.8.2 rotary-embedding-torch==0.9.2 \
             beartype pyyaml librosa soundfile ml_collections omegaconf numpy \
             dora-search julius lameenc openunmix diffq treetable
