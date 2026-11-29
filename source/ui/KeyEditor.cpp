@@ -214,6 +214,13 @@ KeyEditor::KeyEditor (pr7s::Studio& studioToUse, ArrangeView& arrangeToUse)
     humanizeKey.setTooltip ("Humanize the selected notes (Alt+H; the key can be changed in KEYS or the Hub): small differences in timing, velocity and length so they sound played (Ctrl+Z takes it back)");
     humanizeKey.onClick = [this] { humanizeSelected(); };
     panelColumn.addAndMakeVisible (humanizeKey);
+    convertKey.getProperties().set (ParagonLookAndFeel::pedalButtonProperty, true);
+    convertKey.getProperties().set (ParagonLookAndFeel::menuArrowProperty, true);
+    convertKey.setWantsKeyboardFocus (false);
+    convertKey.setTooltip ("CONVERT: the selected notes (all the notes, with none selected) chopped into repeated notes of a value, "
+                           "set to that length, or snapped to its grid with whole lengths (eighths, quarters, sixteenths, 32nds, dotted, triplets)");
+    convertKey.onClick = [this] { showConvertMenu(); };
+    panelColumn.addAndMakeVisible (convertKey);
     humanizeMenuKey.getProperties().set (ParagonLookAndFeel::pedalButtonProperty, true);
     humanizeMenuKey.getProperties().set (ParagonLookAndFeel::menuArrowProperty, true);
     humanizeMenuKey.setWantsKeyboardFocus (false);
@@ -1176,6 +1183,55 @@ void KeyEditor::quantizeSelected()
     // Quantize Presets pop-up menu on the Project window toolbar"): the header's 1/1 to 1/64.
     pr7s::quantize (edited, studio.getProject().quantizeBeats, selected);
     commit (std::move (edited.notes));
+}
+
+bool KeyEditor::convertSelected (pr7s::NoteConvert mode, double beats)
+{
+    const auto* part = getPart();
+    if (part == nullptr || part->notes.empty() || beats <= 0.0)
+        return false;
+    auto result = pr7s::convertNotes (part->notes, selected, part->start, beats, mode);
+    if (result.notes == part->notes)
+        return false;
+    commit (std::move (result.notes));
+    selectNotes (result.selected);
+    return true;
+}
+
+void KeyEditor::showConvertMenu()
+{
+    const auto& values = pr7s::noteValues();
+    juce::PopupMenu menu;
+    menu.addSectionHeader (selected.empty() ? "ALL THE PART'S NOTES (NONE SELECTED)"
+                                            : juce::String (selected.size()) + (selected.size() == 1 ? " SELECTED NOTE" : " SELECTED NOTES"));
+    const char* kinds[] = { "", "DOTTED", "TRIPLETS" };
+    for (const auto mode : { pr7s::NoteConvert::chop, pr7s::NoteConvert::setLength, pr7s::NoteConvert::snap })
+    {
+        juce::PopupMenu sub;
+        int lastKind = 0;
+        for (size_t v = 0; v < values.size(); ++v)
+        {
+            if (values[v].kind != lastKind)
+            {
+                sub.addSectionHeader (kinds[values[v].kind]);
+                lastKind = values[v].kind;
+            }
+            sub.addItem (convertItems * ((int) mode + 1) + (int) v, values[v].name);
+        }
+        const juce::String names[] = { "Chop Into Repeated Notes", "Set Every Length To", "Snap Starts and Lengths To" };
+        menu.addSubMenu (names[(int) mode], sub, getPart() != nullptr);
+    }
+    menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (convertKey),
+                        [safe = juce::Component::SafePointer<KeyEditor> (this)] (int chosen)
+                        {
+                            if (safe == nullptr || chosen < convertItems)
+                                return;
+                            const auto mode = chosen / convertItems - 1, v = chosen % convertItems;
+                            const auto& all = pr7s::noteValues();
+                            if (mode < 0 || mode > 2 || v >= (int) all.size())
+                                return;
+                            safe->convertSelected ((pr7s::NoteConvert) mode, all[(size_t) v].beats);
+                        });
 }
 
 void KeyEditor::copySelected()
@@ -2219,6 +2275,7 @@ void KeyEditor::layoutColumn()
     place (snapKey);
     place (chordGuidesKey);
     place (quantizeButton);
+    place (convertKey);
     place (lanesKey);
     gap();
     place (drumKey);

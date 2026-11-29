@@ -1,5 +1,7 @@
 #pragma once
 
+#include "engine/NoteValues.h"
+
 #include <array>
 
 #include "ui/InfoEntry.h"
@@ -106,6 +108,13 @@ public:
     bool humanizeSelected (float amount = -1.0f);
     void showHumanizeMenu();
     juce::TextButton& getHumanizeKey() { return humanizeKey; }
+    // (0.274.0, the owner asked) CONVERT: the selected notes (the whole part with none selected) chopped into,
+    // set to, or snapped to a note value (pr7s::convertNotes: engine/NoteValues.h). One edit; the converted
+    // notes selected after. False when there's no part, no note, or nothing changed.
+    bool convertSelected (pr7s::NoteConvert mode, double beats);
+    void showConvertMenu();
+    juce::TextButton& getConvertKey() noexcept { return convertKey; }
+    static constexpr int convertItems = 1000;   // menu ids: convertItems x (mode + 1) + value index
 
     // The editor's clipboard: notes kept with their timing relative to one
     // another, so they paste into this part or any other.
@@ -560,7 +569,7 @@ private:
     void showVelocityRanges();
     // (0.77.3, the owner: the editor's tools with the main window's icons) The arrangement's ToolKey, set up in the constructor.
     ToolKey selectTool, drawTool, eraseTool, muteTool, splitTool;
-    juce::TextButton quantizeButton { "QUANTIZE" },
+    juce::TextButton quantizeButton { "QUANTIZE" }, convertKey { "CONVERT" },
                      windowButton { "WINDOW" }, closeButton { "CLOSE" }, autoScrollButton { "AUTO-SCROLL" }, autoScrollMenu,
                      instrumentKey { "INSTRUMENT" },   // (0.31.0) the track's instrument window
                      soloKey { "SOLO EDITOR" };      // (0.78.0) only this part's track heard (Studio::setEditorSolo)

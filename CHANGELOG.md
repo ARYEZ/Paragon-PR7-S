@@ -2,6 +2,14 @@
 
 Each version's notes appear on its GitHub Release page.
 
+## 0.274.0
+
+- **CONVERT in the MIDI editor** (the owner asked: highlight some MIDI and turn it into eighth notes, quarter notes, sixteenths, 32nds...). A new CONVERT key under QUANTIZE opens a menu with three ways, each offering the whole note to the 32nd, dotted half to dotted sixteenth, and triplet half to triplet 32nd:
+  - **Chop Into Repeated Notes:** each selected note becomes repeated notes of that value across its own length, at the same pitch and velocity. A held two-beat chord becomes four eighth-note hits; notes no longer than the value stay as they are.
+  - **Set Every Length To:** each note keeps its start and pitch, and its length becomes the value.
+  - **Snap Starts and Lengths To:** starts move onto that grid (as QUANTIZE) and lengths round to a whole number of the value, at least one.
+  It works on the selected notes, or on the whole part when nothing is selected, as QUANTIZE does; it's one undo step, and the converted notes stay selected for the next try. A changed note never runs into the next note of the same pitch, and two of one pitch snapped onto the same spot become one (the louder kept).
+
 ## 0.273.0
 
 - **Every question box in the progress box's design** (the owner asked: all dialogue and confirmation boxes as the main box of 0.272.0). The PR7-S mark now runs large and centred across the top of every question box (saving, deleting, renaming, the warnings and notices), with the title and message centred under it in a larger font (the title 26, the message 20, as the progress box's), and the keys a little taller (34 px). Before, a small mark sat at the top left with the text beside it. Boxes that ask for a name or a choice keep their field under the message.
