@@ -289,7 +289,7 @@ TEST_CASE ("0.277.0: the Separate Stems page (PARAGON_SNAPSHOT: a picture of it)
     if (out.isNotEmpty())
     {
         const auto image = page.createComponentSnapshot (page.getLocalBounds(), true, 2.0f);
-        juce::FileOutputStream stream (juce::File (out));
+        juce::FileOutputStream stream { juce::File (out) };
         stream.setPosition (0);
         stream.truncate();
         juce::PNGImageFormat().writeImageToStream (image, stream);
