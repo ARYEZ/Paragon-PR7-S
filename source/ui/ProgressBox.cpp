@@ -31,7 +31,7 @@ namespace
 
 ProgressBox::ProgressBox()
 {
-    setSize (460, 150);
+    setSize (520, 176);   // (0.272.0: wider, the mark large across the top, no line under the bar)
     setOpaque (false);
     cancelKey.setWantsKeyboardFocus (false);
     cancelKey.onClick = [this]
@@ -48,13 +48,36 @@ void ProgressBox::setOnCancel (std::function<void()> cancel)
 {
     onCancel = std::move (cancel);
     cancelKey.setVisible (onCancel != nullptr);
+    resized();
     cancelKey.setEnabled (true);
     cancelKey.setButtonText ("CANCEL");
 }
 
+ProgressBox::Areas ProgressBox::areas() const
+{
+    Areas a;
+    auto area = getLocalBounds().toFloat().reduced (1.0f).reduced (22.0f, 18.0f);
+    // The bar's row at the foot: the bar, its percentage, then CANCEL (a render) at the right.
+    auto barRow = area.removeFromBottom (28.0f);
+    if (cancelKey.isVisible())
+    {
+        a.cancel = barRow.removeFromRight (110.0f).withSizeKeepingCentre (110.0f, 26.0f).toNearestInt();
+        barRow.removeFromRight (12.0f);
+    }
+    a.percent = barRow.removeFromRight (56.0f);
+    barRow.removeFromRight (8.0f);
+    a.bar = barRow.withSizeKeepingCentre (barRow.getWidth(), 24.0f);
+    area.removeFromBottom (12.0f);
+    // (0.272.0, the owner chose it) The PR7-S mark large across the top, what's being done under it.
+    a.mark = area.removeFromTop (44.0f);
+    area.removeFromTop (8.0f);
+    a.text = area;
+    return a;
+}
+
 void ProgressBox::resized()
 {
-    cancelKey.setBounds (getWidth() - 22 - 110, getHeight() - 18 - 26, 110, 26);
+    cancelKey.setBounds (areas().cancel);
 }
 
 bool ProgressBox::keyPressed (const juce::KeyPress& key)
@@ -109,26 +132,16 @@ void ProgressBox::paint (juce::Graphics& g)
     g.setColour (ParagonColours::glow);
     g.drawRoundedRectangle (bounds, 8.0f, 1.2f);
 
-    auto area = bounds.reduced (22.0f, 18.0f);
-    auto top = area.removeFromTop (34.0f);
-    Logo::drawMark (g, top.removeFromLeft (34.0f).reduced (2.0f), juce::Justification::centredLeft, { juce::Colours::white, ParagonColours::glow, {}, {}, 1.0f, true });
-    top.removeFromLeft (12.0f);
+    const auto a = areas();
+    const Logo::Style mark { juce::Colours::white, ParagonColours::glow, {}, {}, 1.0f, true };
+    Logo::drawMark (g, a.mark, juce::Justification::centred, mark);
     g.setColour (ParagonColours::text);
     g.setFont (ParagonLookAndFeel::titleFont (20.0f));
-    g.drawText (what, top, juce::Justification::centredLeft, true);
+    // What's being done, on two lines when it's long (it was cut off on one).
+    g.drawFittedText (what.toUpperCase(), a.text.toNearestInt(), juce::Justification::centred, 2, 0.9f);
 
-    area.removeFromTop (14.0f);
-    auto barRow = area.removeFromTop (26.0f);
-    auto percent = barRow.removeFromRight (64.0f);
-    barRow.removeFromRight (10.0f);
-    paintBar (g, barRow, progress);
+    paintBar (g, a.bar, progress);
     g.setColour (ParagonColours::text);
     g.setFont (ParagonLookAndFeel::titleFont (20.0f));
-    g.drawText (juce::String (juce::roundToInt (progress * 100.0)) + "%", percent, juce::Justification::centredRight, false);
-    area.removeFromTop (10.0f);
-    g.setColour (ParagonColours::textDim);
-    g.setFont (ParagonLookAndFeel::textFont (12.0f));
-    if (cancelKey.isVisible())
-        area.removeFromRight (130.0f);
-    g.drawText ("The studio carries on when it's done.", area, juce::Justification::centredLeft, true);
+    g.drawText (juce::String (juce::roundToInt (progress * 100.0)) + "%", a.percent, juce::Justification::centredRight, false);
 }

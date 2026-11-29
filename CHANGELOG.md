@@ -2,6 +2,12 @@
 
 Each version's notes appear on its GitHub Release page.
 
+## 0.272.0
+
+- **The mixer's faders lit like PR7-G's graphic EQ** (the owner asked). The cap's light was a thin coloured line; it is now the unit's lit key stripe, the same neon tube the PR7-G's EQ faders and lit keys have: a red glow round it and a white-hot core. The slot and the lit bar from the foot to the cap are as before, in the family gradient. This applies to every channel's volume fader in the mixer, in its window, and in the Inspector's FADER section.
+- **The track list without the volume knob** (the owner asked). Each track's level meter now sits at the row's right end where the knob was, and the track's name runs up to it, 32 px further than before, so longer names fit. A track's volume is still set in the Inspector, the mixer and its automation lane. Short (zoomed-out) rows show the meter now too.
+- **The progress box: the PR7-S mark readable** (the owner chose it from three mock-ups). The mark was squeezed into a small square at the top left, a few pixels tall; it now runs large and centred across the top, with what's being done centred under it (on two lines when it's long: it was cut off on one) and the bar under that, with CANCEL beside it. The line "The studio carries on when it's done" is gone. The box is 520 px wide (was 460).
+
 ## 0.271.0
 
 Two of your asks: Import Tracks from Project, and the automation that went messy when SECTIONS blocks were moved or edited.

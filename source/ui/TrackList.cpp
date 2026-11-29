@@ -354,14 +354,9 @@ public:
             // (0.50.0) A folder: its arrow, its name, M and S (and with its group channel, the volume).
             folderArrow.setBounds (area.removeFromLeft (18).withSizeKeepingCentre (18, 18).translated (0, compact ? 0 : -8));
             area.removeFromLeft (2);
-            auto right = area.removeFromRight (t->folderGroup ? 92 : 58).withSizeKeepingCentre (t->folderGroup ? 92 : 58, 24);
+            auto right = area.removeFromRight (58).withSizeKeepingCentre (58, 24);
             area.removeFromRight (6);
-            volume.setVisible (t->folderGroup);
-            if (t->folderGroup)
-            {
-                volume.setBounds (right.removeFromRight (28));
-                right.removeFromRight (6);
-            }
+            volume.setVisible (false);   // (0.272.0, the owner: no knob in the track list)
             solo.setBounds (right.removeFromRight (26));
             right.removeFromRight (4);
             mute.setBounds (right.removeFromRight (26));
@@ -375,16 +370,14 @@ public:
         // On the right, level with the name: MON (an audio track's), the level, the volume.
         // (0.36.1, the owner asked: the name runs up to the meter. The strip is only as wide as what's
         // in it: the level 44 + 4 + the volume 28; it was 180, kept from when MON and LANES sat there.)
-        const auto rightWidth = compact ? 32 : 76;
+        // (0.272.0, the owner asked) No volume knob: the level meter at the row's right end in its place,
+        // and the name runs up to it (32 px more). The volume is the Inspector's, the mixer's and its lane.
+        const auto rightWidth = 44;
         auto right = area.removeFromRight (rightWidth).withSizeKeepingCentre (rightWidth, 24);
         area.removeFromRight (6);
-        volume.setVisible (true);
-        volume.setBounds (right.removeFromRight (28));
-        right.removeFromRight (4);
-        if (! compact)
-        {
-            levelArea = right.removeFromRight (44).toFloat().withSizeKeepingCentre (44.0f, 8.0f);
-        }
+        volume.setVisible (false);
+        volume.setBounds ({});
+        levelArea = right.toFloat().withSizeKeepingCentre (44.0f, 8.0f);
         // (0.35.0, the owner asked) LANES and MON are in the Inspector, under RENDER and PRESET.
         monitor.setBounds ({}), lanes.setBounds ({});
         monitor.setVisible (false);

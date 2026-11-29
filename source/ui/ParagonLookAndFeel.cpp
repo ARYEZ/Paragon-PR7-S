@@ -720,11 +720,12 @@ void ParagonLookAndFeel::drawLinearSlider (juce::Graphics& g, int x, int y, int 
         g.fillRoundedRectangle (lit, 1.5f);
         juce::ignoreUnused (colour);
 
-        // The cap: a small piano-black key with a lit line across it.
+        // The cap: a small piano-black key. (0.272.0, the owner: lit as PR7-G's graphic EQ) its light is the
+        // unit's lit key stripe, the neon tube with its glow and white-hot core, not a thin line.
+        const auto pressed = slider.isMouseButtonDown();
         const auto cap = juce::Rectangle<float> (juce::jmin (26.0f, (float) width - 4.0f), 14.0f).withCentre ({ centreX, sliderPos });
-        drawPianoKey (g, cap, 3.0f, 2.0f, slider.isMouseButtonDown(), slider.isMouseOver());
-        g.setColour (travel.getColourAtPosition (juce::jlimit (0.0, 1.0, (double) ((sliderPos - top) / juce::jmax (1.0f, bottom - top)))));
-        g.fillRect (cap.reduced (5.0f, 0.0f).withSizeKeepingCentre (cap.getWidth() - 10.0f, 1.6f).translated (0.0f, -0.5f));
+        drawPianoKey (g, cap, 3.0f, 2.0f, pressed, slider.isMouseOver());
+        drawNeonBar (g, cap.withSizeKeepingCentre (cap.getWidth() * 0.6f, 4.0f).translated (0.0f, pressed ? 0.5f : -0.5f), true);
         return;
     }
 

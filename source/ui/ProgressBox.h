@@ -32,6 +32,8 @@ public:
     static void paintBar (juce::Graphics&, juce::Rectangle<float>, double progress);
 
 private:
+    struct Areas { juce::Rectangle<float> mark, text, bar, percent; juce::Rectangle<int> cancel; };
+    Areas areas() const;
     double progress = 0.0;
     juce::String what;
     juce::uint32 lastDrawn = 0;

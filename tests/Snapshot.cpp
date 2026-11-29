@@ -1452,7 +1452,7 @@ TEST_CASE ("Snapshot: the progress box, and SAVE lit", "[.][snapshot-progress]")
     juce::LookAndFeel::setDefaultLookAndFeel (&lookAndFeel);
     {
         ProgressBox box;
-        box.set (0.62, "Rendering KEYS (2 of 3)", nullptr);
+        box.set (0.62, juce::SystemStats::getEnvironmentVariable ("PARAGON_SNAPSHOT_WHAT", "Rendering KEYS (2 of 3)"), nullptr);
         box.setOnCancel ([] {});   // (a render: its CANCEL key, 0.13.1)
         const auto image = box.createComponentSnapshot (box.getLocalBounds(), true, 2.0f);
         juce::File (path).deleteFile();
