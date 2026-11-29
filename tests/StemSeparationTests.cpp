@@ -228,12 +228,14 @@ TEST_CASE ("0.277.0: the real models against the Python reference (set PARAGON_S
     options.best = juce::SystemStats::getEnvironmentVariable ("PARAGON_STEM_BEST", "0") == "1";
     StemResult result;
     const auto start = juce::Time::getMillisecondCounterHiRes();
-    REQUIRE (separateStems (mix, juce::File (models), options, [] (double d, const juce::String& what)
+    const auto separated = separateStems (mix, juce::File (models), options, [] (double d, const juce::String& what)
     {
         std::printf ("  %3d%% %s\r", (int) (d * 100), what.toRawUTF8());
         std::fflush (stdout);
         return true;
-    }, result));
+    }, result);
+    INFO (result.error);
+    REQUIRE (separated);
     std::printf ("\nseparated in %.1f s on %s\n", (juce::Time::getMillisecondCounterHiRes() - start) / 1000.0, result.device.toRawUTF8());
     const char* files[] { "vocals.wav", "drums.wav", "bass.wav", "other.wav" };
     for (int s = 0; s < 4; ++s)
