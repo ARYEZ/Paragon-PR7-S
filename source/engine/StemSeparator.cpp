@@ -767,6 +767,63 @@ namespace pr7s
 // ---- (0.279.0) Several notes at once: Basic Pitch -------------------------------------------------------------
 namespace pr7s
 {
+    juce::AudioBuffer<float> resampleSound (const juce::AudioBuffer<float>& sound, double from, double to)
+    {
+        const auto n = sound.getNumSamples();
+        if (std::abs (from - to) < 0.5 || n == 0)
+            return sound;
+        const auto step = from / to;
+        const auto out = (int) std::floor ((double) (n - 1) / step) + 1;
+        juce::AudioBuffer<float> result (sound.getNumChannels(), juce::jmax (1, out));
+        result.clear();
+        // Down: a windowed sinc low pass (Blackman, 129 taps) at 0.45 of the new rate first.
+        std::vector<float> taps;
+        const int half = 64;
+        if (to < from)
+        {
+            const auto cutoff = 0.45 * to / from;
+            taps.resize ((size_t) (2 * half + 1));
+            double sum = 0.0;
+            for (int k = -half; k <= half; ++k)
+            {
+                const auto pi = juce::MathConstants<double>::pi;
+                const auto sinc = k == 0 ? 2.0 * cutoff : std::sin (2.0 * pi * cutoff * k) / (pi * k);
+                const auto w = 0.42 - 0.5 * std::cos (2.0 * pi * (k + half) / (2.0 * half)) + 0.08 * std::cos (4.0 * pi * (k + half) / (2.0 * half));
+                taps[(size_t) (k + half)] = (float) (sinc * w);
+                sum += sinc * w;
+            }
+            for (auto& t : taps)
+                t = (float) (t / sum);
+        }
+        std::vector<float> x ((size_t) n);
+        for (int c = 0; c < sound.getNumChannels(); ++c)
+        {
+            const auto* in = sound.getReadPointer (c);
+            if (taps.empty())
+                std::copy (in, in + n, x.begin());
+            else
+                for (int i = 0; i < n; ++i)
+                {
+                    float acc = 0.0f;
+                    const auto lo = juce::jmax (-half, -i), hi = juce::jmin (half, n - 1 - i);
+                    for (int k = lo; k <= hi; ++k)
+                        acc += taps[(size_t) (k + half)] * in[i + k];
+                    x[(size_t) i] = acc;
+                }
+            const auto sample = [&] (int i) { return x[(size_t) juce::jlimit (0, n - 1, i)]; };
+            auto* y = result.getWritePointer (c);
+            for (int j = 0; j < out; ++j)
+            {
+                const auto p = j * step;
+                const auto i = (int) std::floor (p);
+                const auto f = (float) (p - i);
+                const auto a = sample (i - 1), b = sample (i), cc = sample (i + 1), d = sample (i + 2);
+                y[j] = b + 0.5f * f * (cc - a + f * (2.0f * a - 5.0f * b + 4.0f * cc - d + f * (3.0f * (b - cc) + d - a)));   // Catmull-Rom
+            }
+        }
+        return result;
+    }
+
     namespace
     {
         // basic_pitch/constants.py and inference.py
@@ -781,64 +838,16 @@ namespace pr7s
 
         juce::File& transcriberForTests() { static juce::File f; return f; }
 
-        // To 22.05 kHz: a low pass under the new Nyquist (a windowed sinc, 0.45 of the new rate), then read at
-        // the new rate's places (cubic between samples).
         std::vector<float> monoAt22k (const juce::AudioBuffer<float>& sound, double rate)
         {
             const auto n = sound.getNumSamples();
-            std::vector<float> mono ((size_t) n, 0.0f);
+            juce::AudioBuffer<float> mono (1, juce::jmax (1, n));
+            mono.clear();
             const auto channels = juce::jmax (1, sound.getNumChannels());
             for (int c = 0; c < sound.getNumChannels(); ++c)
-            {
-                const auto* x = sound.getReadPointer (c);
-                for (int i = 0; i < n; ++i)
-                    mono[(size_t) i] += x[i] / (float) channels;
-            }
-            if (std::abs (rate - bpRate) < 0.5)
-                return mono;
-            if (rate > bpRate)
-            {
-                // windowed sinc low pass at 0.45 x 22050 (relative to `rate`)
-                const auto cutoff = 0.45 * bpRate / rate;   // cycles per sample
-                const int half = 64;
-                std::vector<float> taps ((size_t) (2 * half + 1));
-                double sum = 0.0;
-                for (int k = -half; k <= half; ++k)
-                {
-                    const auto t = (double) k;
-                    const auto sinc = k == 0 ? 2.0 * cutoff : std::sin (2.0 * juce::MathConstants<double>::pi * cutoff * t) / (juce::MathConstants<double>::pi * t);
-                    const auto w = 0.42 - 0.5 * std::cos (2.0 * juce::MathConstants<double>::pi * (k + half) / (2.0 * half))
-                                 + 0.08 * std::cos (4.0 * juce::MathConstants<double>::pi * (k + half) / (2.0 * half));
-                    taps[(size_t) (k + half)] = (float) (sinc * w);
-                    sum += sinc * w;
-                }
-                for (auto& t : taps)
-                    t = (float) (t / sum);
-                std::vector<float> filtered ((size_t) n, 0.0f);
-                for (int i = 0; i < n; ++i)
-                {
-                    float acc = 0.0f;
-                    const auto from = juce::jmax (-half, -i), to = juce::jmin (half, n - 1 - i);
-                    for (int k = from; k <= to; ++k)
-                        acc += taps[(size_t) (k + half)] * mono[(size_t) (i + k)];
-                    filtered[(size_t) i] = acc;
-                }
-                mono.swap (filtered);
-            }
-            const auto step = rate / bpRate;
-            const auto out = (int) std::floor ((double) (n - 1) / step) + 1;
-            std::vector<float> y ((size_t) juce::jmax (0, out));
-            const auto at = [&] (int i) { return mono[(size_t) juce::jlimit (0, n - 1, i)]; };
-            for (int j = 0; j < out; ++j)
-            {
-                const auto p = j * step;
-                const auto i = (int) std::floor (p);
-                const auto f = (float) (p - i);
-                const auto a = at (i - 1), b = at (i), c = at (i + 1), d = at (i + 2);
-                // Catmull-Rom
-                y[(size_t) j] = b + 0.5f * f * (c - a + f * (2.0f * a - 5.0f * b + 4.0f * c - d + f * (3.0f * (b - c) + d - a)));
-            }
-            return y;
+                mono.addFrom (0, 0, sound, c, 0, n, 1.0f / (float) channels);
+            const auto at = resampleSound (mono, rate, bpRate);
+            return std::vector<float> (at.getReadPointer (0), at.getReadPointer (0) + at.getNumSamples());
         }
 
         // model_frames_to_time
@@ -946,27 +955,30 @@ namespace pr7s
                 if (f < lowIdx || f >= highIdx)
                     frames[idx (t, f)] = onsets[idx (t, f)] = 0.0f;
 
-        // get_infered_onsets: the smaller rise over one and two frames, scaled to the onsets' top
+        // get_infered_onsets: the smaller rise over one and two frames, scaled to the onsets' top. In doubles,
+        // as numpy does it there (its zeros are float64): the largest rise scales to exactly the top onset, and
+        // a tie with a real onset next to it (no peak) has to come out a tie here too.
+        std::vector<double> inferred (onsets.begin(), onsets.end());
         {
-            std::vector<float> diff ((size_t) n * F, 0.0f);
-            float diffMax = 0.0f, onsetMax = 0.0f;
+            std::vector<double> diff ((size_t) n * F, 0.0);
+            double diffMax = 0.0, onsetMax = 0.0;
             for (int t = 0; t < n; ++t)
                 for (int f = 0; f < F; ++f)
                 {
-                    onsetMax = std::max (onsetMax, onsets[idx (t, f)]);
+                    onsetMax = std::max (onsetMax, (double) onsets[idx (t, f)]);
                     if (t < 2)
                         continue;
-                    const auto x = frames[idx (t, f)];
+                    const auto x = (double) frames[idx (t, f)];
                     const auto d = std::min (x - frames[idx (t - 1, f)], x - frames[idx (t - 2, f)]);
-                    if (d > 0.0f)
+                    if (d > 0.0)
                     {
                         diff[idx (t, f)] = d;
                         diffMax = std::max (diffMax, d);
                     }
                 }
-            if (diffMax > 0.0f)
+            if (diffMax > 0.0)
                 for (size_t i = 0; i < diff.size(); ++i)
-                    onsets[i] = std::max (onsets[i], onsetMax * diff[i] / diffMax);
+                    inferred[i] = std::max (inferred[i], onsetMax * diff[i] / diffMax);
         }
 
         // peaks in time (strictly over both neighbours) at or over the threshold, latest first (then highest key)
@@ -974,8 +986,8 @@ namespace pr7s
         for (int t = n - 2; t >= 1; --t)
             for (int f = F - 1; f >= 0; --f)
             {
-                const auto x = onsets[idx (t, f)];
-                if (x > onsets[idx (t - 1, f)] && x > onsets[idx (t + 1, f)] && x >= onsetThresh)
+                const auto x = inferred[idx (t, f)];
+                if (x > inferred[idx (t - 1, f)] && x > inferred[idx (t + 1, f)] && x >= onsetThresh)
                     starts.push_back ({ t, f });
             }
 

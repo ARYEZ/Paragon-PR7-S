@@ -18020,14 +18020,8 @@ namespace pr7s
             error = part.audioFile + " couldn't be read.";
             return {};
         }
-        const auto tempo = project.tempoMap();
-        const auto startSeconds = tempo.secondsAt (part.start);
-        const auto total = (int) std::ceil ((tempo.secondsAt (part.end()) - startSeconds) * rate);
-        juce::AudioBuffer<float> sound (2, juce::jmax (1, total));
-        sound.clear();
-        mixHeardClip (sound, among, 0, startSeconds, rate);
-        if (sound.getNumChannels() > 1 && getHeardAudio (part.audioFile)->sound.getNumChannels() == 1)
-            sound.copyFrom (1, 0, sound, 0, 0, sound.getNumSamples());   // a mono recording: both sides alike
+        const auto sound = heardClipAt (among, rate);
+        const auto total = sound.getNumSamples();
 
         SessionLog::note ("Separate Stems: " + part.name + " (" + juce::String (total / rate, 1) + " s) with " + StemRuntime::describe());
         const auto folder = getStemModelFolder();
@@ -18256,12 +18250,7 @@ namespace pr7s
         among.parts[0].muted = false;
         const auto tempo = project.tempoMap();
         const auto startSeconds = tempo.secondsAt (clip.start);
-        const auto total = (int) std::ceil ((tempo.secondsAt (clip.end()) - startSeconds) * rate);
-        juce::AudioBuffer<float> sound (2, juce::jmax (1, total));
-        sound.clear();
-        mixHeardClip (sound, among, 0, startSeconds, rate);
-        if (getHeardAudio (clip.audioFile)->sound.getNumChannels() == 1)
-            sound.copyFrom (1, 0, sound, 0, 0, sound.getNumSamples());
+        const auto sound = heardClipAt (among, rate);
 
         std::vector<TranscribedNote> heard;
         rendering = true;
@@ -18331,5 +18320,27 @@ namespace pr7s
             if (p.name == part.name)
                 return p.id;
         return 0;
+    }
+}
+
+namespace pr7s
+{
+    juce::AudioBuffer<float> Studio::heardClipAt (const Track& among, double rate)
+    {
+        // mixHeardClip reads the recording at the studio's own rate (the device's: what getHeardAudio holds),
+        // so it's mixed there and resampled after (0.279.0: 0.277.0 mixed at 44.1 kHz straight from a 48 kHz
+        // recording, so on a 48 kHz interface the stems came out slower and lower).
+        const auto& clip = among.parts[0];
+        const auto data = getHeardAudio (clip.audioFile);
+        const auto own = data != nullptr ? data->sampleRate : rate;
+        const auto tempo = project.tempoMap();
+        const auto startSeconds = tempo.secondsAt (clip.start);
+        const auto total = (int) std::ceil ((tempo.secondsAt (clip.end()) - startSeconds) * own);
+        juce::AudioBuffer<float> sound (2, juce::jmax (1, total));
+        sound.clear();
+        mixHeardClip (sound, among, 0, startSeconds, own);
+        if (data != nullptr && data->sound.getNumChannels() == 1)
+            sound.copyFrom (1, 0, sound, 0, 0, sound.getNumSamples());   // a mono recording: both sides alike
+        return resampleSound (sound, own, rate);
     }
 }

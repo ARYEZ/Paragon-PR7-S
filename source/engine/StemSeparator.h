@@ -102,6 +102,9 @@ namespace pr7s
         int pitch = 60;                  // MIDI (A0 21 .. C8 108)
         float amplitude = 0.0f;          // 0..1 (its velocity: x 127)
     };
+    // A sound from one rate to another (down: a windowed-sinc low pass at 0.45 of the new rate first; then
+    // Catmull-Rom between samples). The same sound back when the rates are equal.
+    juce::AudioBuffer<float> resampleSound (const juce::AudioBuffer<float>&, double from, double to);
     juce::File transcriberModelFile();   // basic_pitch.onnx beside the app (or the test's)
     void setTranscriberModelForTests (const juce::File&);
     // `sound`: mono or stereo (mixed to mono) at `rate` (resampled to 22.05 kHz). The notes in time order

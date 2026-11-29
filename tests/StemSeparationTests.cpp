@@ -532,10 +532,60 @@ TEST_CASE ("0.279.0: Notes to MIDI, several at once: the chords on a MIDI track 
         std::sort (p.begin(), p.end());
         return p;
     };
+    for (const auto& n : midiTrack.parts[(size_t) at->second].notes)
+        UNSCOPED_INFO (n.start << " " << n.pitch << " " << n.velocity);
     CHECK (startingNear (0.5) == std::vector<int> { 60, 64, 67 });
     CHECK (startingNear (3.5) == std::vector<int> { 53, 57, 60 });
     CHECK (startingNear (6.5) == std::vector<int> { 43, 50, 55 });
     for (const auto& n : midiTrack.parts[(size_t) at->second].notes)
         CHECK (n.velocity > 0.2f);
+    studio.getAudioFolder().deleteRecursively();
+}
+
+TEST_CASE ("0.279.0: the note model's outputs into PARAGON_POLY_DUMP (a folder), for comparing with Python", "[.polydump]")
+{
+    useTestRuntime();
+    double rate = 0.0;
+    const auto sound = readWav (juce::File (PR7S_TEST_DATA).getChildFile ("stems/basic_pitch_chords.wav"), rate);
+    std::vector<float> mono ((size_t) sound.getNumSamples());
+    for (int i = 0; i < sound.getNumSamples(); ++i)
+        mono[(size_t) i] = sound.getSample (0, i);
+    std::vector<float> note, onset;
+    int frames = 0;
+    juce::String error;
+    REQUIRE (transcriberOutputs (mono, note, onset, frames, error));
+    const juce::File folder (juce::SystemStats::getEnvironmentVariable ("PARAGON_POLY_DUMP", "/tmp"));
+    folder.getChildFile ("note.f32").replaceWithData (note.data(), note.size() * sizeof (float));
+    folder.getChildFile ("onset.f32").replaceWithData (onset.data(), onset.size() * sizeof (float));
+    WARN ("frames " << frames);
+}
+
+TEST_CASE ("0.279.0: a clip read for the models keeps its pitch and length whatever the studio's rate", "[stems][polyphonic]")
+{
+    Studio studio (false);   // (48 kHz: the recording is held at it)
+    auto folder = studio.getAudioFolder();
+    folder.createDirectory();
+    {
+        juce::AudioBuffer<float> tone (1, 44100 * 2);
+        for (int i = 0; i < tone.getNumSamples(); ++i)
+            tone.setSample (0, i, 0.5f * (float) std::sin (2.0 * juce::MathConstants<double>::pi * 440.0 * i / 44100.0));
+        std::unique_ptr<juce::OutputStream> stream (folder.getChildFile ("a440.wav").createOutputStream());
+        auto writer = juce::WavAudioFormat().createWriterFor (stream, juce::AudioFormatWriterOptions{}.withSampleRate (44100).withNumChannels (1).withBitsPerSample (24));
+        REQUIRE (writer != nullptr);
+        writer->writeFromAudioSampleBuffer (tone, 0, tone.getNumSamples());
+    }
+    const auto track = studio.addAudioTrack (false);
+    Part clip;
+    clip.audioFile = "a440.wav";
+    clip.length = 4.0;   // 2 s at 120
+    studio.addPart (track, clip);
+    Track among = *studio.getProject().findTrack (track);
+    const auto sound = studio.heardClipAt (among, 44100.0);
+    CHECK (std::abs (sound.getNumSamples() - 88200) <= 2);
+    int crossings = 0;
+    for (int i = 4410; i < 44100 + 4410; ++i)
+        if (sound.getSample (1, i - 1) < 0.0f && sound.getSample (1, i) >= 0.0f)
+            ++crossings;
+    CHECK (std::abs (crossings - 440) <= 1);
     studio.getAudioFolder().deleteRecursively();
 }

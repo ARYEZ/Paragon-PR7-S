@@ -1055,6 +1055,8 @@ namespace pr7s
         // "<track> MIDI" right under it, a part over the event, each note its velocity. `overtones` false:
         // our own tidy (leaveOutOvertones) left out. Run by the renderRunner. The new part's id (0: `error`).
         int polyphonicToMidi (int partId, bool keepOvertones, juce::String& error);
+        // A clip (among.parts[0]) as it plays, from its start, at `rate`, stereo (mono recordings on both sides).
+        juce::AudioBuffer<float> heardClipAt (const Track& among, double rate);
         // A STEMS folder's Vocals and Bass through audioToMidi, (0.279.0) Other through polyphonicToMidi
         // (Drums stay audio: drums come later). The new parts' ids.
         std::vector<int> stemsToMidi (int folderId, juce::String& error);
