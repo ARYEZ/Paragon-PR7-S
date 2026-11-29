@@ -1214,8 +1214,7 @@ void ParagonLookAndFeel::drawAlertBox (juce::Graphics& g, juce::AlertWindow& ale
 {
     // The progress box's look (0.13.1, the owner asked: the question boxes as
     // the render and freeze box): the deep black body, the family's red glow
-    // along the edge, the PR7-S mark and the title large on the left, the
-    // message under them.
+    // along the edge.
     const auto bounds = alert.getLocalBounds().toFloat().reduced (1.0f);
     g.setColour (juce::Colour (0xff0c0a0d));
     g.fillRoundedRectangle (bounds, 8.0f);
@@ -1224,19 +1223,18 @@ void ParagonLookAndFeel::drawAlertBox (juce::Graphics& g, juce::AlertWindow& ale
     g.setColour (ParagonColours::glow);
     g.drawRoundedRectangle (bounds, 8.0f, 1.2f);
 
-    // The mark at the top left (as the progress box's), the title and message
-    // beside it: the box's own text (its title large in Bebas, the message under).
-    const juce::Rectangle<float> mark (22.0f, 18.0f, 34.0f, 34.0f);
-    Logo::drawMark (g, mark.reduced (2.0f), juce::Justification::centredLeft,
-                    { juce::Colours::white, ParagonColours::glow, {}, {}, 1.0f, true });
-    const auto left = mark.getRight() + 12.0f;
+    // (0.273.0) As the progress box: the mark big and centred across the top, the text centred under it
+    // (JUCE's layout, patched in cmake/PatchJuce.cmake, leaves 48 px for it and centres the text).
+    const juce::Rectangle<float> mark (22.0f, 18.0f, bounds.getWidth() - 44.0f, 44.0f);
+    Logo::drawMark (g, mark, juce::Justification::centred, { juce::Colours::white, ParagonColours::glow, {}, {}, 1.0f, true });
     auto lowest = (float) alert.getHeight() - 18.0f;
     for (auto* child : alert.getChildren())
         if (child->isVisible())
             lowest = juce::jmin (lowest, (float) child->getY() - 6.0f);
-    const auto textTop = mark.getCentreY() - 13.0f;   // (the title's line level with the mark)
-    textLayout.draw (g, juce::Rectangle<float> (left, textTop, juce::jmax (40.0f, bounds.getRight() - 22.0f - left),
-                                                juce::jmax (textLayout.getHeight(), lowest - textTop)));
+    const auto textTop = mark.getBottom() + 8.0f;
+    const auto width = (float) textArea.getWidth();
+    textLayout.draw (g, juce::Rectangle<float> ((float) textArea.getX() + (width - textLayout.getWidth()) * 0.5f, textTop,
+                                                textLayout.getWidth(), juce::jmax (textLayout.getHeight(), lowest - textTop)));
     juce::ignoreUnused (textArea);
 }
 
@@ -1251,8 +1249,8 @@ juce::AlertWindow* ParagonLookAndFeel::createAlertWindow (const juce::String& ti
     return box;
 }
 
-juce::Font ParagonLookAndFeel::getAlertWindowTitleFont()   { return juce::Font (titleFont (20.0f)); }
-juce::Font ParagonLookAndFeel::getAlertWindowMessageFont() { return juce::Font (textFont (15.0f, juce::Font::plain)); }
+juce::Font ParagonLookAndFeel::getAlertWindowTitleFont()   { return juce::Font (titleFont (24.0f)); }
+juce::Font ParagonLookAndFeel::getAlertWindowMessageFont() { return juce::Font (textFont (18.0f, juce::Font::plain)); }
 juce::Font ParagonLookAndFeel::getAlertWindowFont()        { return juce::Font (textFont (14.0f, juce::Font::plain)); }
 
 void ParagonLookAndFeel::drawProgressBar (juce::Graphics& g, juce::ProgressBar&, int width, int height, double progress, const juce::String& textToShow)

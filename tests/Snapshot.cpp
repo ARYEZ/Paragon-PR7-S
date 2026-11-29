@@ -965,8 +965,14 @@ TEST_CASE ("Snapshot: a question box", "[.][snapshot-alert]")
     ParagonLookAndFeel lookAndFeel;
     juce::LookAndFeel::setDefaultLookAndFeel (&lookAndFeel);
     {
-        juce::AlertWindow box ("Delete track", "Delete \"lead guitars\" and its parts? This can't be undone.", juce::MessageBoxIconType::QuestionIcon);
-        box.addButton ("Delete", 1);
+        // PARAGON_SNAPSHOT_FIELD=1 (0.273.0): a box with a field to type in, as the rename boxes.
+        const auto field = juce::SystemStats::getEnvironmentVariable ("PARAGON_SNAPSHOT_FIELD", {}).isNotEmpty();
+        juce::AlertWindow box (field ? "Rename track" : "Delete track",
+                               field ? "The track's new name:" : "Delete \"lead guitars\" and its parts? This can't be undone.",
+                               juce::MessageBoxIconType::QuestionIcon);
+        if (field)
+            box.addTextEditor ("name", "Lead guitars");
+        box.addButton (field ? "Rename" : "Delete", 1);
         box.addButton ("Cancel", 0);
         const auto image = box.createComponentSnapshot (box.getLocalBounds(), true, 2.0f);
         juce::File (path).deleteFile();

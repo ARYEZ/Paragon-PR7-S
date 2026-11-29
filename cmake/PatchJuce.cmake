@@ -92,3 +92,33 @@ void paragonRefreshDirectX()
 
 DxgiAdapters::DxgiAdapters (ComSmartPtr<ID2D1Factory2> d2dFactoryIn)"
 "void paragonRefreshDirectX()")
+
+# (0.273.0) Every question box laid out as the progress box (the owner: "the larger font with the centered
+# approach"): the text centred under room for the PR7-S mark, which ParagonLookAndFeel::drawAlertBox draws
+# big and centred across the top, and every box at least 520 wide. JUCE's AlertWindow lays itself out (and
+# again on every button or field added), so the room has to be made here, not afterwards.
+set (alertFile "modules/juce_gui_basics/windows/juce_AlertWindow.cpp")
+
+paragon_patch ("${alertFile}"
+"    if (alertIconType == NoIcon)
+    {
+        attributedText.setJustification (Justification::centredTop);
+    }
+    else
+    {
+        attributedText.setJustification (Justification::topLeft);
+        iconSpace = iconWidth;
+    }"
+"    attributedText.setJustification (Justification::centredTop);   // (Paragon PR7-S: always centred)
+    ignoreUnused (iconWidth);"
+"(Paragon PR7-S: always centred)")
+
+paragon_patch ("${alertFile}"
+"    w = jmax (350, (int) textLayout.getWidth() + iconSpace + edgeGap * 4);"
+"    w = jmax (520, (int) textLayout.getWidth() + iconSpace + edgeGap * 4);   // (Paragon PR7-S: 520 wide at least)"
+"(Paragon PR7-S: 520 wide at least)")
+
+paragon_patch ("${alertFile}"
+"    auto textBottom = 16 + titleH + textLayoutH;"
+"    auto textBottom = 16 + titleH + textLayoutH + 48;   // (Paragon PR7-S: room for the mark on top)"
+"(Paragon PR7-S: room for the mark on top)")
