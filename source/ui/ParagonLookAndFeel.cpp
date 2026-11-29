@@ -8,6 +8,8 @@
 #include <mutex>
 #include <unordered_map>
 
+namespace juce { extern int paragonAlertTopSpace; }   // (PatchJuce.cmake: juce_AlertWindow.cpp)
+
 //==============================================================================
 namespace ParagonColours
 {
@@ -96,6 +98,7 @@ ParagonLookAndFeel::ParagonLookAndFeel()
                                                            ParagonFonts::InterDisplayBlackItalic_ttfSize)),
       bebas (juce::Typeface::createSystemTypefaceFor (ParagonFonts::BebasNeueRegular_ttf, ParagonFonts::BebasNeueRegular_ttfSize))
 {
+    juce::paragonAlertTopSpace = alertTopSpace;   // (0.273.0: every question box with the mark centred on top)
     setColour (juce::ResizableWindow::backgroundColourId, ParagonColours::background);
     setColour (juce::Label::textColourId, ParagonColours::text);
     setColour (juce::Slider::textBoxTextColourId, ParagonColours::accent);
@@ -1212,10 +1215,10 @@ void ParagonLookAndFeel::drawScrollbar (juce::Graphics& g, juce::ScrollBar&, int
 //==============================================================================
 void ParagonLookAndFeel::drawAlertBox (juce::Graphics& g, juce::AlertWindow& alert, const juce::Rectangle<int>& textArea, juce::TextLayout& textLayout)
 {
-    // The progress box's look (0.13.1, the owner asked: the question boxes as
-    // the render and freeze box): the deep black body, the family's red glow
-    // along the edge, the PR7-S mark and the title large on the left, the
-    // message under them.
+    // (0.273.0, the owner asked) Every question box as the progress box of 0.272.0: the deep
+    // black body, the family's red glow along the edge, the PR7-S mark large and centred across
+    // the top (`alertMarkHeight`: JUCE's layout leaves `alertTopSpace` for it, PatchJuce.cmake),
+    // the title and message centred under it in the larger font, the fields and keys below.
     const auto bounds = alert.getLocalBounds().toFloat().reduced (1.0f);
     g.setColour (juce::Colour (0xff0c0a0d));
     g.fillRoundedRectangle (bounds, 8.0f);
@@ -1224,20 +1227,25 @@ void ParagonLookAndFeel::drawAlertBox (juce::Graphics& g, juce::AlertWindow& ale
     g.setColour (ParagonColours::glow);
     g.drawRoundedRectangle (bounds, 8.0f, 1.2f);
 
-    // The mark at the top left (as the progress box's), the title and message
-    // beside it: the box's own text (its title large in Bebas, the message under).
-    const juce::Rectangle<float> mark (22.0f, 18.0f, 34.0f, 34.0f);
-    Logo::drawMark (g, mark.reduced (2.0f), juce::Justification::centredLeft,
+    const auto mark = alertMarkArea (bounds);
+    Logo::drawMark (g, mark, juce::Justification::centred,
                     { juce::Colours::white, ParagonColours::glow, {}, {}, 1.0f, true });
-    const auto left = mark.getRight() + 12.0f;
+
+    // The text under the mark, down to the first field or key (centred: the layout is made centred).
+    const auto textTop = mark.getBottom() + (float) alertMarkGap;
     auto lowest = (float) alert.getHeight() - 18.0f;
     for (auto* child : alert.getChildren())
-        if (child->isVisible())
+        if (child->isVisible() && (float) child->getY() > textTop)
             lowest = juce::jmin (lowest, (float) child->getY() - 6.0f);
-    const auto textTop = mark.getCentreY() - 13.0f;   // (the title's line level with the mark)
-    textLayout.draw (g, juce::Rectangle<float> (left, textTop, juce::jmax (40.0f, bounds.getRight() - 22.0f - left),
+    textLayout.draw (g, juce::Rectangle<float> (bounds.getX() + 22.0f, textTop, juce::jmax (40.0f, bounds.getWidth() - 44.0f),
                                                 juce::jmax (textLayout.getHeight(), lowest - textTop)));
     juce::ignoreUnused (textArea);
+}
+
+juce::Rectangle<float> ParagonLookAndFeel::alertMarkArea (juce::Rectangle<float> bounds)
+{
+    // As the progress box's: 22 px in from the sides, 18 down, 44 tall.
+    return bounds.reduced (22.0f, 0.0f).withTop (bounds.getY() + 18.0f).withHeight ((float) alertMarkHeight);
 }
 
 juce::AlertWindow* ParagonLookAndFeel::createAlertWindow (const juce::String& title, const juce::String& message, const juce::String& button1,
@@ -1251,9 +1259,11 @@ juce::AlertWindow* ParagonLookAndFeel::createAlertWindow (const juce::String& ti
     return box;
 }
 
-juce::Font ParagonLookAndFeel::getAlertWindowTitleFont()   { return juce::Font (titleFont (20.0f)); }
-juce::Font ParagonLookAndFeel::getAlertWindowMessageFont() { return juce::Font (textFont (15.0f, juce::Font::plain)); }
-juce::Font ParagonLookAndFeel::getAlertWindowFont()        { return juce::Font (textFont (14.0f, juce::Font::plain)); }
+// (0.273.0) Larger, as the progress box's (its message is titleFont (20)): the title 26, the message 20.
+juce::Font ParagonLookAndFeel::getAlertWindowTitleFont()   { return juce::Font (titleFont (26.0f)); }
+juce::Font ParagonLookAndFeel::getAlertWindowMessageFont() { return juce::Font (textFont (20.0f, juce::Font::plain)); }
+juce::Font ParagonLookAndFeel::getAlertWindowFont()        { return juce::Font (textFont (17.0f, juce::Font::plain)); }
+int ParagonLookAndFeel::getAlertWindowButtonHeight()       { return 34; }
 
 void ParagonLookAndFeel::drawProgressBar (juce::Graphics& g, juce::ProgressBar&, int width, int height, double progress, const juce::String& textToShow)
 {

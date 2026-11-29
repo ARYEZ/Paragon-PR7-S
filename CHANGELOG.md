@@ -2,6 +2,10 @@
 
 Each version's notes appear on its GitHub Release page.
 
+## 0.273.0
+
+- **Every question box in the progress box's design** (the owner asked: all dialogue and confirmation boxes as the main box of 0.272.0). The PR7-S mark now runs large and centred across the top of every question box (saving, deleting, renaming, the warnings and notices), with the title and message centred under it in a larger font (the title 26, the message 20, as the progress box's), and the keys a little taller (34 px). Before, a small mark sat at the top left with the text beside it. Boxes that ask for a name or a choice keep their field under the message.
+
 ## 0.272.0
 
 - **The mixer's faders lit like PR7-G's graphic EQ** (the owner asked). The cap's light was a thin coloured line; it is now the unit's lit key stripe, the same neon tube the PR7-G's EQ faders and lit keys have: a red glow round it and a white-hot core. The slot and the lit bar from the foot to the cap are as before, in the family gradient. This applies to every channel's volume fader in the mixer, in its window, and in the Inspector's FADER section.

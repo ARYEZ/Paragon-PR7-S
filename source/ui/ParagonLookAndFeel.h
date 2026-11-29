@@ -203,6 +203,11 @@ public:
     juce::Font getAlertWindowTitleFont() override;
     juce::Font getAlertWindowMessageFont() override;
     juce::Font getAlertWindowFont() override;
+    int getAlertWindowButtonHeight() override;
+    // (0.273.0) The question boxes' mark, large and centred across the top as the progress box's; JUCE's
+    // layout leaves `alertTopSpace` over the text for it (PatchJuce.cmake's `paragonAlertTopSpace`).
+    static constexpr int alertMarkHeight = 44, alertMarkGap = 10, alertTopSpace = 50;
+    static juce::Rectangle<float> alertMarkArea (juce::Rectangle<float> bounds);
     // Scroll bars: a dark track and an orange thumb (JUCE's own is blue: not the family's).
     // (0.52.2) Table headers in the family's look (JUCE's are light grey): the Hub's dark panel,
     // Bebas titles dimmed, the sorted column's arrow in the accent.

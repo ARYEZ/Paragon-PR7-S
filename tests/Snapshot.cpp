@@ -965,8 +965,18 @@ TEST_CASE ("Snapshot: a question box", "[.][snapshot-alert]")
     ParagonLookAndFeel lookAndFeel;
     juce::LookAndFeel::setDefaultLookAndFeel (&lookAndFeel);
     {
-        juce::AlertWindow box ("Delete track", "Delete \"lead guitars\" and its parts? This can't be undone.", juce::MessageBoxIconType::QuestionIcon);
-        box.addButton ("Delete", 1);
+        // (0.273.0) PARAGON_SNAPSHOT_ALERT=field: a box with a text field (a rename), =long: a long message.
+        const auto kind = juce::SystemStats::getEnvironmentVariable ("PARAGON_SNAPSHOT_ALERT", {});
+        FamilyAlertWindow box (kind == "field" ? "Rename the marker" : kind == "long" ? "Unsaved changes" : "Delete track",
+                               kind == "field" ? "Type the marker's new name." :
+                               kind == "long" ? "The song has unsaved changes. Save them before opening another song? If you don't save, everything since the last save is lost."
+                                              : "Delete \"lead guitars\" and its parts? This can't be undone.",
+                               juce::MessageBoxIconType::QuestionIcon);
+        if (kind == "field")
+            box.addTextEditor ("name", "Chorus 2");
+        box.addButton (kind == "field" ? "Rename" : kind == "long" ? "Save" : "Delete", 1);
+        if (kind == "long")
+            box.addButton ("Don't save", 2);
         box.addButton ("Cancel", 0);
         const auto image = box.createComponentSnapshot (box.getLocalBounds(), true, 2.0f);
         juce::File (path).deleteFile();

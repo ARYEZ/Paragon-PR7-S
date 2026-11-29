@@ -92,3 +92,28 @@ void paragonRefreshDirectX()
 
 DxgiAdapters::DxgiAdapters (ComSmartPtr<ID2D1Factory2> d2dFactoryIn)"
 "void paragonRefreshDirectX()")
+
+# (0.273.0, the owner asked: every question box as the progress box of 0.272.0) The box's layout is JUCE's own
+# (AlertWindow::updateLayout isn't virtual), so the room for the PR7-S mark large and centred across the top is
+# made here: `paragonAlertTopSpace` (set by ParagonLookAndFeel) pushes the text, fields and buttons down by that
+# much, and with it set every box is laid out centred with no icon column, whatever icon it was asked for (the
+# look and feel draws the mark, never an icon).
+paragon_patch ("modules/juce_gui_basics/windows/juce_AlertWindow.cpp"
+"void AlertWindow::updateLayout (const bool onlyIncreaseSize)
+{
+    const int titleH = 24;"
+"int paragonAlertTopSpace = 0;   // (Paragon PR7-S: the room over the text for the mark; 0 = JUCE's own layout)
+
+void AlertWindow::updateLayout (const bool onlyIncreaseSize)
+{
+    const int titleH = 24 + paragonAlertTopSpace;"
+"int paragonAlertTopSpace = 0;")
+
+paragon_patch ("modules/juce_gui_basics/windows/juce_AlertWindow.cpp"
+"    if (alertIconType == NoIcon)
+    {
+        attributedText.setJustification (Justification::centredTop);"
+"    if (alertIconType == NoIcon || paragonAlertTopSpace > 0)   // (Paragon PR7-S: always centred)
+    {
+        attributedText.setJustification (Justification::centredTop);"
+"(Paragon PR7-S: always centred)")
