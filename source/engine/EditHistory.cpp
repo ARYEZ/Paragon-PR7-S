@@ -157,7 +157,7 @@ namespace pr7s
         if (before.masterAutomation != after.masterAutomation)
             found.add ("Automation", "Master");
         if (before.variAudio != after.variAudio)
-            found.add ("VariAudio", {});
+            found.add ("ORACLE", {});
         if (! (before.linkGroups == after.linkGroups))
             found.add ("Link Groups", {});
 

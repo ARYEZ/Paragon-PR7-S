@@ -65,7 +65,7 @@ public:
 private:
     juce::ComboBox voices;
     juce::Slider vibrato;
-    juce::ToggleButton openAfter { "Open the VariAudio editor on them after" };
+    juce::ToggleButton openAfter { "Open ORACLE on them after" };
     juce::Label voicesLabel, vibratoLabel, note;
     juce::TextButton ok { "GENERATE" }, cancel { "CANCEL" };
 };

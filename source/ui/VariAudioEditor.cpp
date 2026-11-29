@@ -53,13 +53,13 @@ VariAudioEditor::VariAudioEditor (pr7s::Studio& s, int part) : studio (s), partI
         scaleGuides = settings->getBoolValue ("variAudioGuides", false);
     }
 
-    analyseKey = &makeKey ("EDIT VARIAUDIO", [this] { analyse(); },
+    analyseKey = &makeKey ("FIND THE NOTES", [this] { analyse(); },
                            "Find the notes in the recording (monophonic: a voice, a solo instrument) and split it into segments");
     bypassKey = &makeKey ("BYPASS", [this]
     {
         if (const auto* vari = studio.getVariAudio (file()))
             studio.setVariAudioBypass (file(), ! vari->bypass);
-    }, "Hear the recording as it was, to compare (VariAudio Changes Bypass)");
+    }, "Hear the recording as it was, to compare (ORACLE's changes bypassed)");
     resetKey = &makeKey ("RESET", [this]
     {
         selection.clear();
@@ -425,7 +425,7 @@ juce::String VariAudioEditor::getInfoText() const
 {
     const auto& segs = segments();
     if (segs.empty())
-        return studio.getVariAudio (file()) != nullptr ? "NO NOTES FOUND" : "CLICK EDIT VARIAUDIO TO FIND THE NOTES";
+        return studio.getVariAudio (file()) != nullptr ? "NO NOTES FOUND" : "CLICK FIND THE NOTES";
     if (selection.empty())
         return juce::String ((int) segs.size()) + " SEGMENTS";
     if (selection.size() > 1)
@@ -1586,7 +1586,7 @@ bool VariAudioEditor::keyPressed (const juce::KeyPress& key)
 
 //==============================================================================
 VariAudioWindow::VariAudioWindow (pr7s::Studio& s, int partId)
-    : DocumentWindow ("Paragon PR7-S: VariAudio", pageColour, DocumentWindow::allButtons)
+    : DocumentWindow ("Paragon PR7-S: ORACLE", pageColour, DocumentWindow::allButtons)
 {
     setUsingNativeTitleBar (true);
     editor = new VariAudioEditor (s, partId);

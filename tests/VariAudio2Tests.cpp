@@ -302,7 +302,7 @@ TEST_CASE ("VariAudio 2: Extract MIDI (notes, bends, velocities, a controller) o
     const auto partId = makeVocal (studio);
     juce::String error;
     CHECK (studio.extractMidi (partId, {}, Studio::ExtractDestination::newTrack, error) == 0);   // (not analysed yet)
-    CHECK (error.contains ("EDIT VARIAUDIO"));
+    CHECK (error.contains ("FIND THE NOTES"));
     REQUIRE (studio.editVariAudio ("vocal.wav"));
     const auto segs = studio.getVariAudio ("vocal.wav")->segments;
 
@@ -593,7 +593,7 @@ TEST_CASE ("The VariAudio editor, part two: MIDI Input and Step, the colours, th
     CHECK (editor.createComponentSnapshot (editor.getLocalBounds()).isValid());
 
     // The panel: its keys there, scrolling in a short window.
-    for (const auto* name : { "FUNCTIONS", "DEFAULT", "ALL", "MIDI INPUT", "STEP", "EDIT VARIAUDIO", "QUANTIZE PITCHES", "AUDITION" })
+    for (const auto* name : { "FUNCTIONS", "DEFAULT", "ALL", "MIDI INPUT", "STEP", "FIND THE NOTES", "QUANTIZE PITCHES", "AUDITION" })
         CHECK (editor.keyNamed (name) != nullptr);
     editor.setSize (1100, 520);
     CHECK (editor.keyNamed ("AUDITION")->getParentComponent()->getHeight() > 520);

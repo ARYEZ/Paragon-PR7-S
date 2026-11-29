@@ -3432,7 +3432,7 @@ void ArrangeView::showPartMenu (int trackId, int index)
             stretch.addSubMenu ("For Clips Stretched From Now On", newOnes);
             menu.addSubMenu ("Time Stretch Algorithm", stretch);
             menu.addItem (23, "Audio Alignment...");   // (0.33.0)
-            menu.addItem (24, "VariAudio... (pitch: double-click the clip)");   // (0.34.0)
+            menu.addItem (24, "ORACLE... (pitch: double-click the clip)");   // (0.34.0)
             menu.addItem (25, "Generate Harmony Voices...");                     // (0.35.0)
         }
     }

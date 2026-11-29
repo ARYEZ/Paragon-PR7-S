@@ -15220,7 +15220,7 @@ namespace pr7s
         const auto analysis = getPitchAnalysis (clip.audioFile);
         if (vari == nullptr || analysis == nullptr || vari->segments.empty())
         {
-            error = "The clip has no VariAudio segments yet: click EDIT VARIAUDIO first.";
+            error = "The clip has no ORACLE notes yet: click FIND THE NOTES first.";
             return 0;
         }
         const auto extracted = pr7s::extractMidi (vari->segments, *analysis, options);

@@ -2,6 +2,10 @@
 
 Each version's notes appear on its GitHub Release page.
 
+## 0.276.0
+
+- **VariAudio is now ORACLE** (the owner's name). The window is "Paragon PR7-S: ORACLE", the clip menu's item and the key command read ORACLE, the Edit History names its steps ORACLE, and the key that reads a recording's notes is FIND THE NOTES (was EDIT VARIAUDIO). Songs and settings are unchanged: everything ORACLE did before is kept in songs as before.
+
 ## 0.275.0
 
 - **CONVERT in KEYS** (the owner asked, for the Stream Deck): every CONVERT choice is now a key command under MIDI in KEYS, 45 in all (three ways x fifteen values), named like "Convert: Chop Into 1/8", "Convert: Set Lengths To 1/16 Triplet", "Convert: Snap Starts and Lengths To 1/4 Dotted". None has a key to start with: give one in KEYS (or put it in a macro), then point a Stream Deck Hotkey button at that key. Each works on the MIDI editor's selected notes (none selected: the whole part), only while the editor is open, one undo step, as the menu.

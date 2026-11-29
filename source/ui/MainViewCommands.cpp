@@ -202,7 +202,7 @@ void MainView::registerCommands()
     add ("Window.KeyCommands", "Window", "Key Commands...", {}, [this] { openKeyCommands(); });
     add ("Window.TempoEditor", "Window", "Open/Close Tempo Track Editor", { key ('T', ctrl) });
     add ("Window.AutomationPanel", "Window", "Open/Close Automation Panel", { KP (KP::F6Key) });   // (0.28.0)
-    add ("Audio.VariAudio", "Audio", "VariAudio (the selected audio clip)", {}, [this]   // (0.34.0)
+    add ("Audio.VariAudio", "Audio", "ORACLE (the selected audio clip)", {}, [this]   // (0.34.0)
     {
         for (const auto id : arrange.getSelectedParts())
             if (const auto found = studio.findPart (id))
