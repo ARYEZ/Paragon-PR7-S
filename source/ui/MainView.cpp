@@ -7,6 +7,7 @@
 #include "ui/ExportPages.h"
 #include "ui/ScaledHolder.h"
 #include "ui/VariAudioEditor.h"
+#include "ui/StemsPage.h"
 #include "ui/TrackActions.h"
 #include "engine/MidiImport.h"
 #include "ui/KeyCommandsPage.h"
@@ -434,6 +435,7 @@ MainView::MainView (pr7s::Studio& studioToUse)
                 safe->openVariAudio (firstPart);
         });
     };
+    arrange.onSeparateStems = [this] (int partId) { openSeparateStems (partId); };
     arrange.onOpenAudioAlignment = [this] { if (alignmentWindow == nullptr) toggleAudioAlignment(); else alignmentWindow->toFront (true); };
     // (0.45.0) Signatures, tap tempo, tempo detection.
     arrange.onTempoDetection = [this] (int partId) { openTempoDetection (partId); };
@@ -2183,6 +2185,31 @@ void MainView::render (const std::vector<pr7s::Studio::RenderSource>& sources, c
     if (error.isNotEmpty())
         juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon,
                                                 made.empty() ? "Nothing rendered" : "Not everything was rendered", error);
+}
+
+void MainView::openSeparateStems (int partId)
+{
+    StemsPage::show (*this, studio, partId, [safe = juce::Component::SafePointer<MainView> (this), partId] (const pr7s::StemOptions& options)
+    {
+        // (After the page's window has gone: the separation holds the screen's thread in the progress box.)
+        juce::MessageManager::callAsync ([safe, partId, options]
+        {
+            if (safe == nullptr)
+                return;
+            juce::String error;
+            const auto ids = safe->separateStemsNow (partId, options, error);
+            if (ids.empty() && error != "Cancelled.")
+                juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::InfoIcon, "Separate Stems", "Not separated: " + error);
+        });
+    });
+}
+
+std::vector<int> MainView::separateStemsNow (int partId, const pr7s::StemOptions& options, juce::String& error)
+{
+    studio.setProgressStage (0.0, 1.0, "Separating the stems (the vocals take the longest)");
+    const auto ids = studio.separateStems (partId, options, error);
+    studio.endProgress();
+    return ids;
 }
 
 void MainView::writeExport (const juce::File& file, const pr7s::Studio::ExportOptions& options)

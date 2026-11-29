@@ -2,6 +2,19 @@
 
 Each version's notes appear on its GitHub Release page.
 
+## 0.277.0
+
+- **SEPARATE STEMS** (the owner asked for the cleanest stems a stereo mix can give, to take into ORACLE for MIDI). Right-click an audio event and choose **Separate Stems (Vocals, Drums, Bass, Other)...**. The event is split into four stems, which land on a new folder track "<event> STEMS" straight under its track, an audio track for each stem, lined up where the event was. The original event is muted; the stems add back up to it exactly.
+  - **How:** four trained models, chosen by measuring them on songs whose true stems are known:
+    - the vocals come from BS-RoFormer, the cleanest vocal model there is;
+    - the rest goes to Demucs v4 fine-tuned (Meta's) and SCNet XL, and the two are mixed: SCNet for most of the drums, half each for the bass;
+    - "other" is what's left.
+  - **How clean:** on two songs from the standard test set (24 s each), SDR (higher is cleaner) was vocals 14.7 and 15.6 dB, drums 10.4 and 12.8, bass 11.0 and 16.7, other 11.3 and 10.8. On the first song, Demucs alone gave drums 8.3.
+  - **Runs on your graphics card** through DirectML (any DirectX 12 card, your NVIDIA included), or on the processor. The progress box shows how far it has got, and CANCEL stops it. **BEST** (the default) is a little cleaner and slower than **FASTER**.
+  - **The models (about 1.2 GB)** are downloaded once, from the separate "Stem models" release of this repo, into Documents/Paragon PR7-S/Stem Models: DOWNLOAD THE MODELS on the Separate Stems page. ONNX Runtime (Microsoft's, MIT licence) comes in the zip beside the app: keep onnxruntime.dll and DirectML.dll in the same folder.
+  - **What it can't do:** separate two guitars from each other, or a guitar from keys (both are in "other"). Faint bleed between stems remains; it's quieter than with the older models, but it's there.
+  - **Not checked here:** the sound by ear, and the graphics card (the cloud machine has none; the tests run the processor).
+
 ## 0.276.0
 
 - **VariAudio is now ORACLE** (the owner's name). The window is "Paragon PR7-S: ORACLE", the clip menu's item and the key command read ORACLE, the Edit History names its steps ORACLE, and the key that reads a recording's notes is FIND THE NOTES (was EDIT VARIAUDIO). Songs and settings are unchanged: everything ORACLE did before is kept in songs as before.

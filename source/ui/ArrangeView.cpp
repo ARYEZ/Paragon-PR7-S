@@ -3434,6 +3434,7 @@ void ArrangeView::showPartMenu (int trackId, int index)
             menu.addItem (23, "Audio Alignment...");   // (0.33.0)
             menu.addItem (24, "ORACLE... (pitch: double-click the clip)");   // (0.34.0)
             menu.addItem (25, "Generate Harmony Voices...");                     // (0.35.0)
+            menu.addItem (26, "Separate Stems (Vocals, Drums, Bass, Other)...");   // (0.277.0)
         }
     }
     // (0.131.0) The view may be gone by the time the menu answers (a song closed with it open): nothing then.
@@ -3486,6 +3487,12 @@ void ArrangeView::showPartMenu (int trackId, int index)
         {
             if (onHarmonyVoices)
                 onHarmonyVoices (partId);
+            return;
+        }
+        if (chosen == 26)
+        {
+            if (onSeparateStems)
+                onSeparateStems (partId);
             return;
         }
         if (chosen == 23)

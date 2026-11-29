@@ -35,6 +35,7 @@
 #include "OptionFeel.h"
 #include "Mp3Writer.h"
 #include "StripPresets.h"
+#include "StemSeparator.h"
 
 #include <optional>
 #include <mutex>
@@ -1035,6 +1036,15 @@ namespace pr7s
         // one new clip or part over them all, on the first of their lanes, in front; the takes go.
         // Audio: a new 32-bit file in the audio folder. Returns the new part's id (0: nothing, `error`).
         int bounceTakes (const std::vector<int>& partIds, juce::String& error);
+        // (0.277.0, the owner asked) Separate Stems: an audio event's sound (as it plays: offset, warping,
+        // ORACLE's edits, its volume and fades) into vocals, drums, bass and other (engine/StemSeparator.h),
+        // at 44.1 kHz, each a 32-bit file in the audio folder ("<event> Vocals NN.wav"), on a new folder
+        // track "<event> STEMS" under the event's track holding an audio track per stem, each with one event
+        // where the original was; the original event muted. Run by the renderRunner (the app: a thread of its
+        // own, CANCEL in the progress box). Returns the folder's id then the four tracks' (empty: `error`).
+        std::vector<int> separateStems (int partId, const StemOptions&, juce::String& error);
+        juce::File getStemModelFolder() const;
+        void setStemModelFolderForTests (const juce::File& f) { stemModelFolderForTests = f; }
         // A part as a file for another program (0.53.1, drag out): a MIDI part as "<track> - <part>.mid"
         // (DragOut.h's makePartMidiFile), an audio event as "<track> - <part> <tempo> BPM.wav": what it
         // plays (offset, length, warping, its volume and fades, the auto fades; not the track's fader or
@@ -2263,6 +2273,7 @@ namespace pr7s
         bool rendering = false;
         std::atomic<double> renderDone { 0.0 };   // written by the render's thread
         std::atomic<bool> renderCancelled { false };
+        juce::File stemModelFolderForTests;
         juce::String progressWhat;
         std::optional<double> latencyOverride;
 

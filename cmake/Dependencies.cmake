@@ -49,3 +49,42 @@ FetchContent_Declare(lame
     SOURCE_SUBDIR  no-cmake-here)
 
 FetchContent_MakeAvailable(lame)
+
+# (0.277.0) ONNX Runtime 1.24.4 (MIT), for stem separation's models. Loaded at run time from beside the app
+# (engine/StemSeparator.cpp), not linked: the studio starts without it, and separation says what's missing.
+# The headers come from the DirectML build's package (the same C API, plus the DirectML provider's header).
+# Windows: that build's onnxruntime.dll runs the models on the graphics card through DirectML (any DirectX 12
+# card: NVIDIA, AMD, Intel), with DirectML.dll from Microsoft's own package. Linux: the plain build, on the
+# processor. NuGet packages are zips (DOWNLOAD_NAME makes CMake unpack them).
+FetchContent_Declare(onnxruntime_dml
+    URL            https://api.nuget.org/v3-flatcontainer/microsoft.ml.onnxruntime.directml/1.24.4/microsoft.ml.onnxruntime.directml.1.24.4.nupkg
+    URL_HASH       SHA256=57e9f11b73437bef7a309496135d4c1f96b1a8e9ddba60013fa27bfc1d788681
+    DOWNLOAD_NAME  onnxruntime-directml-1.24.4.zip
+    DOWNLOAD_EXTRACT_TIMESTAMP TRUE
+    SOURCE_SUBDIR  no-cmake-here)
+FetchContent_MakeAvailable(onnxruntime_dml)
+set(PR7S_ORT_INCLUDE "${onnxruntime_dml_SOURCE_DIR}/build/native/include")
+
+if(WIN32)
+    FetchContent_Declare(directml
+        URL            https://api.nuget.org/v3-flatcontainer/microsoft.ai.directml/1.15.4/microsoft.ai.directml.1.15.4.nupkg
+        URL_HASH       SHA256=4e7cb7ddce8cf837a7a75dc029209b520ca0101470fcdf275c1f49736a3615b9
+        DOWNLOAD_NAME  directml-1.15.4.zip
+        DOWNLOAD_EXTRACT_TIMESTAMP TRUE
+        SOURCE_SUBDIR  no-cmake-here)
+    FetchContent_MakeAvailable(directml)
+    set(PR7S_ORT_RUNTIME
+        "${onnxruntime_dml_SOURCE_DIR}/runtimes/win-x64/native/onnxruntime.dll"
+        "${directml_SOURCE_DIR}/bin/x64-win/DirectML.dll")
+elseif(UNIX AND NOT APPLE)
+    FetchContent_Declare(onnxruntime_cpu
+        URL            https://api.nuget.org/v3-flatcontainer/microsoft.ml.onnxruntime/1.24.4/microsoft.ml.onnxruntime.1.24.4.nupkg
+        URL_HASH       SHA256=4b978d5065b85e7004b6c6f60ca494bd978fbe6836cbf0a0b52d82b61ab99638
+        DOWNLOAD_NAME  onnxruntime-1.24.4.zip
+        DOWNLOAD_EXTRACT_TIMESTAMP TRUE
+        SOURCE_SUBDIR  no-cmake-here)
+    FetchContent_MakeAvailable(onnxruntime_cpu)
+    set(PR7S_ORT_RUNTIME "${onnxruntime_cpu_SOURCE_DIR}/runtimes/linux-x64/native/libonnxruntime.so")
+else()
+    set(PR7S_ORT_RUNTIME "")
+endif()

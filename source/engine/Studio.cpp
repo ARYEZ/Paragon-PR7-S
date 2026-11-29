@@ -17973,3 +17973,162 @@ namespace pr7s
         return true;
     }
 }
+
+namespace pr7s
+{
+    juce::File Studio::getStemModelFolder() const
+    {
+        return stemModelFolderForTests != juce::File() ? stemModelFolderForTests : defaultStemModelFolder();
+    }
+
+    std::vector<int> Studio::separateStems (int partId, const StemOptions& options, juce::String& error)
+    {
+        const auto at = findPart (partId);
+        if (! at)
+        {
+            error = "the event isn't there any more.";
+            return {};
+        }
+        const auto* found = project.findTrack (at->first);
+        if (found == nullptr)
+        {
+            error = "the event isn't there any more.";
+            return {};
+        }
+        const auto source = *found;
+        const auto part = source.parts[(size_t) at->second];
+        if (! source.isAudio() || ! part.isAudio() || source.frozen)
+        {
+            error = "only an audio event (not on a frozen track) can be separated.";
+            return {};
+        }
+        if (isRendering())
+        {
+            error = "a render is running.";
+            return {};
+        }
+        constexpr double rate = 44100.0;
+        Track among = source;
+        among.soloLane = -1;
+        among.parts = { part };
+        among.parts[0].muted = false;
+        if (getHeardAudio (part.audioFile) == nullptr)
+        {
+            error = part.audioFile + " couldn't be read.";
+            return {};
+        }
+        const auto tempo = project.tempoMap();
+        const auto startSeconds = tempo.secondsAt (part.start);
+        const auto total = (int) std::ceil ((tempo.secondsAt (part.end()) - startSeconds) * rate);
+        juce::AudioBuffer<float> sound (2, juce::jmax (1, total));
+        sound.clear();
+        mixHeardClip (sound, among, 0, startSeconds, rate);
+        if (sound.getNumChannels() > 1 && getHeardAudio (part.audioFile)->sound.getNumChannels() == 1)
+            sound.copyFrom (1, 0, sound, 0, 0, sound.getNumSamples());   // a mono recording: both sides alike
+
+        SessionLog::note ("Separate Stems: " + part.name + " (" + juce::String (total / rate, 1) + " s) with " + StemRuntime::describe());
+        const auto folder = getStemModelFolder();
+        StemResult result;
+        rendering = true;
+        renderDone = 0.0;
+        renderCancelled = false;
+        const auto threaded = renderRunner != nullptr;
+        const auto work = [&]
+        {
+            return pr7s::separateStems (sound, folder, options, [&] (double done, const juce::String&)
+            {
+                renderDone = done;
+                if (! threaded && onProgress)
+                    onProgress (progressBase + progressSpan * done, progressWhat);
+                return ! renderCancelled.load();
+            }, result);
+        };
+        const auto separated = threaded ? renderRunner (work) : work();
+        rendering = false;
+        if (! separated)
+        {
+            error = renderCancelled ? juce::String ("Cancelled.") : result.error;
+            SessionLog::note ("Separate Stems: not done (" + error + ")");
+            return {};
+        }
+
+        // The files.
+        auto audioFolder = getAudioFolder();
+        audioFolder.createDirectory();
+        std::array<juce::String, numStems> files;
+        for (int s = 0; s < numStems; ++s)
+        {
+            const auto base = juce::File::createLegalFileName (part.name.isNotEmpty() ? part.name : source.name) + " " + stemName ((Stem) s);
+            juce::File file;
+            int n = 1;
+            do
+                file = audioFolder.getChildFile (base + " " + juce::String (n++).paddedLeft ('0', 2) + ".wav");
+            while (file.exists());
+            std::unique_ptr<juce::OutputStream> stream (file.createOutputStream());
+            std::unique_ptr<juce::AudioFormatWriter> writer;
+            if (stream != nullptr)
+                writer = juce::WavAudioFormat().createWriterFor (stream, juce::AudioFormatWriterOptions{}.withSampleRate (rate)
+                                                                                       .withNumChannels (2)
+                                                                                       .withBitsPerSample (32)
+                                                                                       .withSampleFormat (juce::AudioFormatWriterOptions::SampleFormat::floatingPoint));
+            const auto& stem = result.stems[(size_t) s];
+            if (writer == nullptr || ! writer->writeFromAudioSampleBuffer (stem, 0, stem.getNumSamples()))
+            {
+                error = "the stems couldn't be written to " + file.getFullPathName();
+                return {};
+            }
+            writer.reset();
+            forgetAudio (file.getFileName());
+            files[(size_t) s] = file.getFileName();
+        }
+
+        // The tracks: a folder under the event's track, an audio track a stem in it.
+        const auto sourceId = source.id;
+        int sourceIndex = 0;
+        for (int i = 0; i < (int) project.tracks.size(); ++i)
+            if (project.tracks[(size_t) i].id == sourceId)
+                sourceIndex = i;
+        std::vector<Track> made;
+        Track folderTrack;
+        folderTrack.id = project.nextTrackId++;
+        folderTrack.kind = Track::Kind::folder;
+        giveTypeLook (folderTrack, (int) project.tracks.size());
+        folderTrack.colour = source.colour;
+        folderTrack.name = (part.name.isNotEmpty() ? part.name : source.name) + " STEMS";
+        folderTrack.folder = source.folder;
+        made.push_back (folderTrack);
+        std::vector<int> ids { folderTrack.id };
+        for (int s = 0; s < numStems; ++s)
+        {
+            Track t;
+            t.id = project.nextTrackId++;
+            t.kind = Track::Kind::audio;
+            t.stereoInput = true;
+            giveTypeLook (t, (int) project.tracks.size() + s + 1);
+            t.colour = source.colour;
+            t.name = stemName ((Stem) s);
+            t.folder = folderTrack.id;
+            Part clip;
+            clip.name = (part.name.isNotEmpty() ? part.name : source.name) + " " + stemName ((Stem) s);
+            clip.audioFile = files[(size_t) s];
+            clip.start = part.start;
+            clip.length = part.length;
+            t.parts.push_back (clip);
+            made.push_back (t);
+            ids.push_back (t.id);
+        }
+        project.tracks.insert (project.tracks.begin() + sourceIndex + 1, made.begin(), made.end());
+        engine.addChannel (folderTrack.id, false);
+        for (size_t i = 1; i < ids.size(); ++i)
+            engine.addAudioTrack (ids[i]);
+        project.tidyFolders();
+        numberParts();
+        if (auto* src = project.findTrack (sourceId))
+            for (auto& p : src->parts)
+                if (p.id == partId)
+                    p.muted = true;
+        SessionLog::note ("Separate Stems: done on " + result.device + ", tracks " + juce::String (ids[1]) + "-" + juce::String (ids.back()));
+        changed();
+        return ids;
+    }
+}

@@ -194,6 +194,9 @@ public:
     std::vector<pr7s::Studio::RenderSource> narrowedSources (std::vector<pr7s::Studio::RenderSource>) const;   // to the range, or the cycle
     juce::String renderWarning (const std::vector<pr7s::Studio::RenderSource>&) const;   // (0.52.1) a whole track rendered over the cycle only
     void renderInPlace (std::vector<pr7s::Studio::RenderSource>, bool ask);
+    // (0.277.0) Separate Stems on an audio event: the page, then the separation behind the progress box.
+    void openSeparateStems (int partId);
+    std::vector<int> separateStemsNow (int partId, const pr7s::StemOptions&, juce::String& error);
     Windows::RenderPage* getRenderPage() noexcept { return renderPage.getComponent(); }
     Windows::ExportPage* getExportPage() noexcept { return exportPage.getComponent(); }
 

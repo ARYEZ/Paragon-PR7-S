@@ -1,0 +1,63 @@
+# (0.277.0) The stem models: converted to ONNX by tools/stem-models/convert.py and published as the
+# `stem-models-1` release, where Separate Stems downloads them from. Run by hand (Actions > Stem models >
+# Run workflow); the studio's own builds never run it.
+name: Stem models
+
+on:
+  workflow_dispatch:
+
+jobs:
+  convert:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    permissions:
+      contents: write
+    env:
+      TAG: stem-models-1
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: The converters' code (pinned) and the checkpoints
+        run: |
+          set -e
+          git clone https://github.com/sevagh/demucs.onnx work/demucs.onnx
+          git -C work/demucs.onnx checkout 81fa192e6fcc88e35e887f6e6ccce91227f4e6f5
+          git clone https://github.com/ZFTurbo/Music-Source-Separation-Training work/mss
+          git -C work/mss checkout 732b0d94ffa3b57ff9df60071b0a1fea160ef2b4
+          mkdir -p work/ckpt
+          curl -fsSL -o work/ckpt/model_bs_roformer_ep_317_sdr_12.9755.ckpt \
+            https://github.com/TRvlvr/model_repo/releases/download/all_public_uvr_models/model_bs_roformer_ep_317_sdr_12.9755.ckpt
+          cp work/mss/configs/viperx/model_bs_roformer_ep_317_sdr_12.9755.yaml work/ckpt/
+          curl -fsSL -o work/ckpt/model_scnet_ep_36_sdr_10.0891.ckpt \
+            https://github.com/ZFTurbo/Music-Source-Separation-Training/releases/download/v1.0.15/model_scnet_ep_36_sdr_10.0891.ckpt
+          curl -fsSL -o work/ckpt/config_musdb18_scnet_xl_more_wide_v5.yaml \
+            https://github.com/ZFTurbo/Music-Source-Separation-Training/releases/download/v1.0.15/config_musdb18_scnet_xl_more_wide_v5.yaml
+
+      - name: Python packages
+        run: |
+          set -e
+          python -m pip install --index-url https://download.pytorch.org/whl/cpu torch
+          python -m pip install onnx==1.23.2 onnxruntime==1.24.4 einops==0.8.2 rotary-embedding-torch==0.9.2 \
+            beartype pyyaml librosa soundfile ml_collections omegaconf numpy \
+            dora-search julius lameenc openunmix diffq treetable
+          python -m pip install -e work/demucs.onnx/demucs-for-onnx
+
+      - name: Convert (each checked against PyTorch)
+        run: python tools/stem-models/convert.py models work/demucs.onnx/demucs-for-onnx work/mss work/ckpt
+
+      - name: Publish
+        run: |
+          set -e
+          ls -l models
+          (cd models && sha256sum *.onnx > SHA256SUMS && cat SHA256SUMS)
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            gh release upload "$TAG" models/*.onnx models/SHA256SUMS --clobber
+          else
+            gh release create "$TAG" models/*.onnx models/SHA256SUMS --title "Stem models (for Separate Stems)" --prerelease \
+              --notes "The models Separate Stems downloads the first time (into Documents/Paragon PR7-S/Stem Models). Not the studio itself: see the newest release for that. Made by tools/stem-models/convert.py; what each is: tools/stem-models/README.md."
+          fi

@@ -114,6 +114,9 @@ jobs:
             build/ParagonPR7S_artefacts/Release/Paragon PR7-S.pdb
             build/ParagonPR7S_artefacts/Release/Paragon PR7-S.app
             build/ParagonPR7S_artefacts/Release/Paragon PR7-S
+            build/ParagonPR7S_artefacts/Release/onnxruntime.dll
+            build/ParagonPR7S_artefacts/Release/DirectML.dll
+            build/ParagonPR7S_artefacts/Release/libonnxruntime.so
 
   # Publishes a GitHub Release whenever a push carries a version number
   # (in CMakeLists.txt) that hasn't been released yet: bump the version and
@@ -229,7 +232,8 @@ jobs:
             chmod -R a+x artifacts/ParagonPR7S-Linux/*.vst3/Contents/x86_64-linux 2>/dev/null || true
           fi
           # Each zip: the app, its .pdb on Windows (names in the session log's
-          # crash entries), and the Backline's VST3s (PR7-K, PR7-D, PR7-G) that were fetched.
+          # crash entries), the Backline's VST3s (PR7-K, PR7-D, PR7-G) that were fetched, and (0.277.0) ONNX Runtime
+          # for Separate Stems (onnxruntime.dll + DirectML.dll on Windows, libonnxruntime.so on Linux).
           pack() {   # folder, zip name, app, zip flags
             # (0.52.3) The icon for an Elgato Stream Deck's keys (the owner asked), in a folder beside the app.
             mkdir -p "artifacts/$1/Stream Deck icons" && cp resources/icon/stream-deck-*.png "artifacts/$1/Stream Deck icons/"
@@ -237,6 +241,7 @@ jobs:
                && { [ -e "Paragon PR7-K.vst3" ] && files+=("Paragon PR7-K.vst3"); true; } \
                && { [ -e "Paragon PR7-D.vst3" ] && files+=("Paragon PR7-D.vst3"); true; } \
                && { [ -e "Paragon PR7-G.vst3" ] && files+=("Paragon PR7-G.vst3"); true; } \
+               && { for runtime in onnxruntime.dll DirectML.dll libonnxruntime.so; do [ -e "$runtime" ] && files+=("$runtime"); done; true; } \
                && zip $4 "../../release/$2" "${files[@]}")
           }
           # (adding a missing Linux zip to a release: Linux only)

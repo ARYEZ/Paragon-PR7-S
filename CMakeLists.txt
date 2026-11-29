@@ -266,6 +266,10 @@ if(UNIX AND NOT APPLE)
 endif()
 target_link_libraries(PR7SCore PRIVATE pr7s_lame)
 
+# (0.277.0) Stem separation: ONNX Runtime's headers (the library is loaded at run time: cmake/Dependencies.cmake).
+target_sources(PR7SCore PRIVATE source/engine/StemSeparator.cpp source/ui/StemsPage.cpp)
+target_include_directories(PR7SCore SYSTEM PRIVATE "${PR7S_ORT_INCLUDE}")
+
 # Whoever links PR7SCore sees the JUCE modules' headers and settings too.
 target_include_directories(PR7SCore INTERFACE $<TARGET_PROPERTY:PR7SCore,INCLUDE_DIRECTORIES>)
 target_compile_definitions(PR7SCore INTERFACE $<TARGET_PROPERTY:PR7SCore,COMPILE_DEFINITIONS>)
@@ -288,6 +292,10 @@ juce_add_gui_app(ParagonPR7S
 
 target_sources(ParagonPR7S PRIVATE source/Main.cpp)
 target_link_libraries(ParagonPR7S PRIVATE PR7SCore)
+foreach(runtime ${PR7S_ORT_RUNTIME})
+    add_custom_command(TARGET ParagonPR7S POST_BUILD
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different "${runtime}" "$<TARGET_FILE_DIR:ParagonPR7S>")
+endforeach()
 if(MSVC)
     target_link_options(ParagonPR7S PRIVATE $<$<CONFIG:Release>:/DEBUG:FULL /OPT:REF /OPT:ICF>)
 endif()

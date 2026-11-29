@@ -146,6 +146,7 @@ add_executable(ParagonPR7STests
     Speed0191Tests.cpp
     Speed0263Tests.cpp
     NoteConvertTests.cpp
+    StemSeparationTests.cpp
     PerfTests.cpp
     Snapshot.cpp)
 
@@ -153,6 +154,15 @@ add_executable(ParagonPR7STests
 target_link_libraries(ParagonPR7STests PRIVATE PR7SCore Catch2::Catch2)
 # Files the tests read (tests/data: a short MP3, made with ffmpeg: a 440 Hz tone).
 target_compile_definitions(ParagonPR7STests PRIVATE PR7S_TEST_DATA="${CMAKE_CURRENT_SOURCE_DIR}/data")
+# (0.277.0) ONNX Runtime for the stem separation tests: copied beside the tests as it is beside the app (on
+# Windows onnxruntime.dll finds DirectML.dll there), and the tests load that copy.
+foreach(runtime ${PR7S_ORT_RUNTIME})
+    add_custom_command(TARGET ParagonPR7STests POST_BUILD
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different "${runtime}" "$<TARGET_FILE_DIR:ParagonPR7STests>")
+endforeach()
+list(GET PR7S_ORT_RUNTIME 0 PR7S_ORT_FIRST)
+get_filename_component(PR7S_ORT_NAME "${PR7S_ORT_FIRST}" NAME)
+target_compile_definitions(ParagonPR7STests PRIVATE PR7S_ORT_LIBRARY="$<TARGET_FILE_DIR:ParagonPR7STests>/${PR7S_ORT_NAME}")
 
 include(${catch2_SOURCE_DIR}/extras/Catch.cmake)
 catch_discover_tests(ParagonPR7STests)
