@@ -2,6 +2,10 @@
 
 Each version's notes appear on its GitHub Release page.
 
+## 0.278.1
+
+- **DOWNLOAD THE MODELS works.** The SCNet drum-and-bass model on the models release is 221,658,331 bytes (the final conversion, with its tables built in), but the studio still expected the earlier test conversion's size, so its download would have stopped with "stopped short". The file itself is the right one (its checksum is the one the separation was tested with); only the expected size changed.
+
 ## 0.278.0
 
 - **STEMS TO MIDI, part one: the vocals and the bass** (the owner's plan: stems into ORACLE, MIDI out).

@@ -32,7 +32,7 @@ namespace pr7s
             { "bs_roformer_vocals.onnx", "vocals (BS-RoFormer, viperx's)", 645290799 },
             { "htdemucs_ft_drums.onnx",  "drums (Demucs v4 fine-tuned)",   174263437 },
             { "htdemucs_ft_bass.onnx",   "bass (Demucs v4 fine-tuned)",    174263437 },
-            { "scnet_xl.onnx",           "drums and bass (SCNet XL)",      214455598 },
+            { "scnet_xl.onnx",           "drums and bass (SCNet XL)",      221658331 },
         };
         return files;
     }
