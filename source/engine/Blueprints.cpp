@@ -9,12 +9,25 @@ namespace pr7s
         int wrapPc (int n) { return ((n % 12) + 12) % 12; }
     }
 
+    std::vector<int> Blueprint::startsOf() const
+    {
+        std::vector<int> starts;
+        auto end = 0;
+        for (const auto& b : blocks)
+        {
+            const auto first = b.start >= 0 ? juce::jmax (b.start, end) : end;
+            starts.push_back (first);
+            end = first + b.bars;
+        }
+        return starts;
+    }
+
     int Blueprint::totalBars() const noexcept
     {
-        auto total = 0;
+        auto end = 0;
         for (const auto& b : blocks)
-            total += b.bars;
-        return total;
+            end = (b.start >= 0 ? juce::jmax (b.start, end) : end) + b.bars;
+        return end;
     }
 
     bool Blueprint::hasChords() const noexcept
@@ -62,6 +75,8 @@ namespace pr7s
             auto* e = xml->createNewChildElement ("Block");
             e->setAttribute ("name", b.name);
             e->setAttribute ("bars", b.bars);
+            if (b.start >= 0)
+                e->setAttribute ("start", b.start);
             if (b.link > 0)
                 e->setAttribute ("link", b.link);
             if (b.type.isNotEmpty())
@@ -102,6 +117,7 @@ namespace pr7s
             BlueprintBlock b;
             b.name = e->getStringAttribute ("name", "Verse");
             b.bars = juce::jlimit (1, 64, e->getIntAttribute ("bars", 8));
+            b.start = juce::jlimit (-1, 100000, e->getIntAttribute ("start", -1));
             b.link = juce::jmax (0, e->getIntAttribute ("link", 0));
             b.type = e->getStringAttribute ("type");
             b.transition = e->getStringAttribute ("transition");

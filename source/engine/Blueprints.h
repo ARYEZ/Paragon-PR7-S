@@ -27,6 +27,7 @@ namespace pr7s
     {
         juce::String name { "Verse" };   // one of songSectionNames()
         int bars = 8;
+        int start = -1;                  // (0.287.0) its first bar from the song's start; -1: straight after the one before
         int link = 0;                    // blocks with the same number above 0 are linked copies
         juce::String type;               // a section type of that name (empty: STANDARD)
         juce::String transition;         // into the next (empty: NONE)
@@ -53,7 +54,8 @@ namespace pr7s
         bool factory = false;            // one of ours (not a file: can't be deleted)
         juce::File file;                 // the owner's: where it's kept
 
-        int totalBars() const noexcept;
+        int totalBars() const noexcept;   // (0.287.0) to the last block's end, gaps counted
+        std::vector<int> startsOf() const;   // (0.287.0) each block's first bar (in order, never overlapping the one before)
         bool hasChords() const noexcept;
         // The tonic its chords are played from in `key`: the key's own, or its relative's when the modes differ (a
         // minor blueprint in C major plays from A).

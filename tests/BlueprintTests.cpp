@@ -218,3 +218,52 @@ TEST_CASE ("ARCHITECT 0.152.1: F7 opens the ARCHITECT (the composer, renamed) st
     view.keyPressed (juce::KeyPress (juce::KeyPress::F7Key));
     CHECK (view.getComposerWindow() == first);
 }
+
+TEST_CASE ("BLUEPRINTS 0.287.0: a song's row with gaps saved as a blueprint keeps its places", "[blueprints][blueprintgaps]")
+{
+    juce::TemporaryFile folderFile;
+    const auto folder = folderFile.getFile();
+    folder.createDirectory();
+    Studio studio { false };
+    studio.setBlueprintFolderForTests (folder);
+    studio.placeSongSection ("Verse", 8, 0);
+    studio.placeSongSection ("Chorus", 8, 12);
+    studio.placeSongSection ("Outro", 4, 32);
+    {
+        const auto place = *studio.getSongSectionPlace (1);
+        studio.setSectionChords (1, { { Chord { 9, Chord::Type::minor }, place.end - place.start } });
+    }
+
+    const auto made = studio.makeBlueprint ("Gaps");
+    REQUIRE (made.blocks.size() == 3);
+    CHECK (made.startsOf() == std::vector<int> { 0, 12, 32 });
+    CHECK (made.totalBars() == 36);
+
+    juce::String error;
+    const auto file = studio.saveSongAsBlueprint ("Gaps", error);
+    REQUIRE (file.existsAsFile());
+    const auto mine = loadBlueprint (file);
+    REQUIRE (mine.has_value());
+    CHECK (mine->startsOf() == std::vector<int> { 0, 12, 32 });
+
+    // Used in another song: the same places, the gaps empty, the chorus's chord at its own bar.
+    Studio again { false };
+    REQUIRE (again.applyBlueprint (*mine, Key::fromPitchClass (9, true), true, false));
+    const auto& blocks = again.getSongSections().blocks;
+    REQUIRE (blocks.size() == 3);
+    CHECK (blocks[0].firstBar == 0);
+    CHECK (blocks[1].firstBar == 12);
+    CHECK (blocks[2].firstBar == 32);
+    CHECK (again.getSongSections().totalBars() == 36);
+    const auto chorus = *again.getSongSectionPlace (1);
+    bool found = false;
+    for (const auto& e : again.getProject().chordTrack.events)
+        if (std::abs (e.beat - chorus.start) < 1.0e-6)
+            found = true;
+    CHECK (found);
+
+    // Ours (no places written) still lie end to end.
+    for (const auto& b : factoryBlueprints().front().blocks)
+        CHECK (b.start == -1);
+    folder.deleteRecursively();
+}

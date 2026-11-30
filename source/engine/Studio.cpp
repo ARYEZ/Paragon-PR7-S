@@ -17112,7 +17112,13 @@ namespace pr7s
             }
             sections.blocks.push_back (std::move (s));
         }
-        sections.layOutEndToEnd();   // (0.283.0: a blueprint's blocks end to end from bar 1)
+        {
+            // (0.283.0: a blueprint's blocks end to end from bar 1; 0.287.0: one saved with gaps keeps its places)
+            const auto starts = bp.startsOf();
+            for (size_t i = 0; i < sections.blocks.size() && i < starts.size(); ++i)
+                sections.blocks[i].firstBar = starts[i];
+            sections.tidy();
+        }
         // A linked copy alone (its partners left out): its own.
         for (auto& s : sections.blocks)
             if (s.link > 0 && sections.linkedWith (sections.indexOf (s.id)).size() < 2)
@@ -17434,6 +17440,7 @@ namespace pr7s
             BlueprintBlock b;
             b.name = s.name;
             b.bars = s.bars;
+            b.start = s.firstBar;   // (0.287.0: the gaps kept)
             b.link = s.link;
             b.type = s.type;
             b.transition = s.transition;

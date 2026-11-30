@@ -2,6 +2,10 @@
 
 Each version's notes appear on its GitHub Release page.
 
+## 0.287.0
+
+- **A song saved as a blueprint keeps the gaps between its sections.** Since 0.283.0 sections can sit anywhere on the SECTIONS row with empty bars between them, but SAVE... in BLUEPRINTS laid them end to end. Now each section is saved at its own bar, the blueprint's strip shows the gaps, and using it in another song puts every section (and its chords) back in the same place. Our own blueprints still lie end to end.
+
 ## 0.286.0
 
 - **Choose which bars to keep when a section gets shorter** (you asked). Pick a shorter length from a block's length menu (right-click > MORE..., or the block editor's LENGTH box, or Other...) and nothing is cut yet: a window of the new length appears over the block, and the bars outside it are shaded down the whole arrangement. Drag the window along the block like a cycle range (or click a bar to move it there). Then press KEEP (or Enter, or double-click the window): those bars become the section, moved to its start, and the rest of its music goes. CANCEL (or Escape) leaves it as it was.

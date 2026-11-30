@@ -414,10 +414,11 @@ void BlueprintsPage::paint (juce::Graphics& g)
     if (! stripArea.isEmpty() && bp.totalBars() > 0)
     {
         const auto perBar = (float) stripArea.getWidth() / (float) bp.totalBars();
-        auto x = (float) stripArea.getX();
+        const auto starts = bp.startsOf();   // (0.287.0: gaps drawn as gaps)
         for (size_t i = 0; i < bp.blocks.size(); ++i)
         {
             const auto& b = bp.blocks[i];
+            const auto x = (float) stripArea.getX() + perBar * (float) starts[i];
             const auto r = juce::Rectangle<float> (x, (float) stripArea.getY(), perBar * (float) b.bars, (float) stripArea.getHeight()).reduced (1.0f, 0.0f);
             const auto tint = sectionColour (b.name);
             g.setColour (tint.withAlpha (0.28f));
@@ -438,7 +439,6 @@ void BlueprintsPage::paint (juce::Graphics& g)
                 g.setColour (ParagonColours::textDim);
                 g.drawText (juce::String (b.bars), inner.withTrimmedTop (inner.getHeight() / 2), juce::Justification::centredLeft, false);
             }
-            x += perBar * (float) b.bars;
         }
     }
     // Its words, then each block's type, transition and chords in the key.
