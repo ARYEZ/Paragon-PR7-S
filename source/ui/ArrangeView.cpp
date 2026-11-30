@@ -1856,6 +1856,13 @@ void ArrangeView::updateCursor (const juce::MouseEvent& event)
                                            : juce::MouseCursor::NormalCursor);
         return;
     }
+    // (0.284.0) A SECTIONS block's edge: it can be dragged longer or shorter.
+    if (const auto row = rowAt (event.position.y); row && row->kind == Timeline::Row::Kind::sections)
+    {
+        auto atStart = false;
+        setMouseCursor (sectionEdgeAt (event.position, atStart) >= 0 ? juce::MouseCursor::LeftRightResizeCursor : juce::MouseCursor::NormalCursor);
+        return;
+    }
     // (0.85.3) A chord's edge: it can be dragged longer or shorter.
     if (const auto row = rowAt (event.position.y); row && row->kind == Timeline::Row::Kind::chords && tool != Tool::split && tool != Tool::glue)
     {
@@ -2211,7 +2218,7 @@ void ArrangeView::mouseDrag (const juce::MouseEvent& event)
         markerDrag (event);
         return;
     }
-    if (drag == Drag::sectionMove)
+    if (drag == Drag::sectionMove || isSectionResizing())
     {
         sectionDrag (event);
         return;
@@ -2571,7 +2578,7 @@ void ArrangeView::mouseUp (const juce::MouseEvent& event)
         markerUp();
         return;
     }
-    if (drag == Drag::sectionMove)
+    if (drag == Drag::sectionMove || isSectionResizing())
     {
         sectionUp();
         return;

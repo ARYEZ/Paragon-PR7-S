@@ -2,6 +2,14 @@
 
 Each version's notes appear on its GitHub Release page.
 
+## 0.284.0
+
+- **Drag a SECTIONS block's edge to change its length** (you asked). Point at either end of a block: the pointer turns into the left-right arrows, then drag. It snaps to the nearest bar line and shows the block as it would be while you drag.
+  - **The right edge** works as the length menu does: longer pushes only the block it runs into (and the music from there on), shorter leaves a gap. The bars cut off the end of a block lose their music, as with the length menu.
+  - **The left edge** moves where the block starts and keeps where it ends. Nothing moves in the song: dragged earlier, the block takes in the bars before it (never past the block before); dragged later, those bars are left as a gap with their music still in them.
+  - A linked copy changes with its links, as with the length menu.
+  - One Undo puts it back.
+
 ## 0.283.0
 
 - **Sections go anywhere on the SECTIONS row** (you asked: "i need to be able to create a section and drag it wherever i want"). Blocks no longer have to sit end to end from bar 1, and there can be empty bars between them.

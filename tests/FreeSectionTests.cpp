@@ -180,3 +180,69 @@ TEST_CASE ("0.283.0: dragging a block on the row lands it on the bar under the m
     CHECK (layout (studio) == std::vector<std::pair<juce::String, int>> { { "Intro", 0 }, { "Chorus", 10 } });
     CHECK (arrange.getSelectedSection() == 1);
 }
+
+TEST_CASE ("0.284.0: a block's left edge moved: its window over the song, the music left where it is", "[freesections]")
+{
+    Studio studio (false);
+    const auto track = studio.getProject().tracks[0].id;
+    studio.placeSongSection ("Verse", 4, 0);
+    studio.placeSongSection ("Chorus", 8, 12);
+    fill (studio, track, 1, 64);
+
+    // Earlier: it takes in the bars before it, ends where it did; its music doesn't move.
+    REQUIRE (studio.setSongSectionStart (1, 8));
+    CHECK (layout (studio) == std::vector<std::pair<juce::String, int>> { { "Verse", 0 }, { "Chorus", 8 } });
+    CHECK (studio.getSongSections().blocks[1].bars == 12);
+    CHECK (pitchAt (studio, track, 48.0) == 64);
+    // Never past the block before.
+    REQUIRE (studio.setSongSectionStart (1, 2));
+    CHECK (studio.getSongSections().blocks[1].firstBar == 4);
+    CHECK (studio.getSongSections().blocks[1].bars == 16);
+    // Later: a gap in front of it, at least a bar left.
+    REQUIRE (studio.setSongSectionStart (1, 30));
+    CHECK (studio.getSongSections().blocks[1].firstBar == 19);
+    CHECK (studio.getSongSections().blocks[1].bars == 1);
+    CHECK (pitchAt (studio, track, 48.0) == 64);
+    studio.undo();
+    CHECK (studio.getSongSections().blocks[1].firstBar == 4);
+}
+
+TEST_CASE ("0.284.0: a block's edges dragged on the row", "[freesections]")
+{
+    Studio studio (false);
+    studio.placeSongSection ("Intro", 4, 0);
+    studio.placeSongSection ("Chorus", 8, 8);
+    MainView view (studio);
+    view.setSize (1600, 900);
+    studio.dispatchPendingMessages();
+    auto& arrange = view.getArrangeView();
+    const auto barWidth = (arrange.getSectionBounds (0).getWidth() + 2.0f) / 4.0f;
+    REQUIRE (barWidth > 8.0f);
+
+    // The intro's right edge 6 bars on: 10 bars long, the chorus pushed to bar 10.
+    auto intro = arrange.getSectionBounds (0);
+    auto atStart = false;
+    auto from = juce::Point<float> (intro.getRight(), intro.getCentreY());
+    CHECK (arrange.sectionEdgeAt (from, atStart) == 0);
+    CHECK_FALSE (atStart);
+    auto to = from.translated (barWidth * 6.0f, 0.0f);
+    arrange.mouseDown (mouseAt (arrange, from, from));
+    arrange.mouseDrag (mouseAt (arrange, to, from));
+    CHECK (arrange.getSectionBounds (0).getWidth() > intro.getWidth() + barWidth * 5.0f);   // (drawn as it'd be)
+    CHECK (arrange.getSectionBounds (1).getX() > arrange.getSectionBounds (0).getRight() - 2.0f);
+    arrange.mouseUp (mouseAt (arrange, to, from));
+    CHECK (studio.getSongSections().blocks[0].bars == 10);
+    CHECK (layout (studio) == std::vector<std::pair<juce::String, int>> { { "Intro", 0 }, { "Chorus", 10 } });
+
+    // The chorus's left edge 3 bars on: it starts at bar 13, ends at 18 as before.
+    const auto chorus = arrange.getSectionBounds (1);
+    from = { chorus.getX(), chorus.getCentreY() };
+    CHECK (arrange.sectionEdgeAt (from, atStart) == 1);
+    CHECK (atStart);
+    to = from.translated (barWidth * 3.0f, 0.0f);
+    arrange.mouseDown (mouseAt (arrange, from, from));
+    arrange.mouseDrag (mouseAt (arrange, to, from));
+    arrange.mouseUp (mouseAt (arrange, to, from));
+    CHECK (layout (studio) == std::vector<std::pair<juce::String, int>> { { "Intro", 0 }, { "Chorus", 13 } });
+    CHECK (studio.getSongSections().blocks[1].bars == 5);
+}

@@ -362,6 +362,8 @@ public:
     void selectSection (int index);
     // (0.283.0) The bar (from 0) a dragged block would start on if let go now (-1: no drag).
     int getSectionDragTarget() const noexcept { return drag == Drag::sectionMove && dragMoved ? sectionDragTo : -1; }
+    int sectionEdgeAt (juce::Point<float> at, bool& atStart) const;   // (0.284.0) a block whose edge is under the mouse, else -1
+    static constexpr float sectionEdgeGrab = 5.0f;
     void changeSectionType (int index, const juce::String& type);   // (0.94.0: asks first when HUB SETTINGS says so)
     void showSectionMenu (int index);                            // -1: the row's own menu (add a section)
     // (0.103.0) A block's editor (a right-click on it): name, type, length, the song's key and the block's chords.
@@ -626,6 +628,7 @@ private:
                       markerMove, markerStart, markerEnd, markerNewCycle,   // (0.49.0)
                       folderMove,   // (0.50.0)
                       sectionMove,   // (0.90.0) a block of the SECTIONS row dragged to another place in the order
+                      sectionStart, sectionEnd,   // (0.284.0) a block's left / right edge dragged
                       sizeStart, sizeEnd };   // (0.187.0) an edge dragged with Sizing Moves Contents / Applies Time Stretch
     pr7s::Sizing selectSizing = pr7s::Sizing::normal;
     pr7s::Sizing dragSizing = pr7s::Sizing::normal;
@@ -737,6 +740,9 @@ private:
     int sectionDragFrom = -1, sectionDragTo = -1;   // (0.283.0: To is the bar it would start on)
     int sectionGrabBars = 0;                        // the bar grabbed, from the block's first
     float sectionDownX = 0.0f;
+    int sectionResizeStart = 0, sectionResizeBars = 0;   // (0.284.0) a dragged edge's block as it would be let go
+    bool isSectionResizing() const noexcept { return drag == Drag::sectionStart || drag == Drag::sectionEnd; }
+    int sectionBarLineAt (float x) const;               // the bar line nearest x
     std::vector<int> shownSectionStarts() const;    // (0.283.0) each block's first bar as drawn (a drag's on the way)
     void paintSections (juce::Graphics&, const Timeline::Row&);
     bool sectionDown (const juce::MouseEvent&);

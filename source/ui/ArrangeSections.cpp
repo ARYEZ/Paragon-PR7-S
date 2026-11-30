@@ -55,6 +55,20 @@ std::vector<int> ArrangeView::shownSectionStarts() const
                 starts[(size_t) i] = drop.starts[(size_t) k++];
         starts[(size_t) sectionDragFrom] = drop.start;
     }
+    else if (isSectionResizing() && dragMoved && juce::isPositiveAndBelow (sectionDragFrom, count))
+    {
+        // (0.284.0) Its edge on the way: a longer block pushes what it runs into, as the length does when let go.
+        starts[(size_t) sectionDragFrom] = sectionResizeStart;
+        if (drag == Drag::sectionEnd)
+        {
+            auto end = sectionResizeStart + sectionResizeBars;
+            for (int i = sectionDragFrom + 1; i < count; ++i)
+            {
+                starts[(size_t) i] = juce::jmax (starts[(size_t) i], end);
+                end = starts[(size_t) i] + blocks[(size_t) i].bars;
+            }
+        }
+    }
     return starts;
 }
 
@@ -111,8 +125,9 @@ std::vector<ArrangeView::SectionPlaceShown> ArrangeView::sectionPlacesShown() co
     {
         const auto& b = blocks[(size_t) i];
         const auto bar = starts[(size_t) i];
+        const auto bars = isSectionResizing() && dragMoved && i == sectionDragFrom ? sectionResizeBars : b.bars;
         const auto x1 = timeline.xForBeat (signatures.beatOfBar (bar));
-        const auto x2 = timeline.xForBeat (signatures.beatOfBar (bar + b.bars));
+        const auto x2 = timeline.xForBeat (signatures.beatOfBar (bar + bars));
         out[(size_t) i] = { { x1 + 1.0f, area.getY(), juce::jmax (3.0f, x2 - x1 - 2.0f), area.getHeight() }, number++ };
     }
     return out;
@@ -205,6 +220,43 @@ void ArrangeView::closeSectionNumber()
     sectionNumberId = 0;
 }
 
+int ArrangeView::sectionBarLineAt (float x) const
+{
+    const auto& signatures = studio.getSignatureMap();
+    const auto beat = juce::jmax (0.0, timeline.beatForX (x));
+    const auto bar = signatures.barAt (beat);
+    const auto from = signatures.beatOfBar (bar), to = signatures.beatOfBar (bar + 1);
+    return beat - from > (to - from) * 0.5 ? bar + 1 : bar;
+}
+
+int ArrangeView::sectionEdgeAt (juce::Point<float> at, bool& atStart) const
+{
+    // (0.284.0) Within 5 px of a block's edge, on blocks wide enough to keep their middle for moving; two blocks
+    // end to end: the nearer edge.
+    const auto shown = sectionPlacesShown();
+    auto best = -1;
+    auto nearest = sectionEdgeGrab + 0.001f;
+    for (int i = 0; i < (int) shown.size(); ++i)
+    {
+        const auto bounds = shown[(size_t) i].bounds;
+        if (bounds.getWidth() < 16.0f || at.y < bounds.getY() || at.y > bounds.getBottom())
+            continue;
+        if (const auto d = std::abs (at.x - bounds.getRight()); d < nearest)
+        {
+            nearest = d;
+            best = i;
+            atStart = false;
+        }
+        if (const auto d = std::abs (at.x - bounds.getX()); d < nearest)
+        {
+            nearest = d;
+            best = i;
+            atStart = true;
+        }
+    }
+    return best;
+}
+
 int ArrangeView::sectionBlockAt (juce::Point<float> at) const
 {
     const auto shown = sectionPlacesShown();
@@ -245,7 +297,7 @@ void ArrangeView::paintSections (juce::Graphics& g, const Timeline::Row& row)
             continue;
         const auto& b = blocks[(size_t) i];
         const auto tint = sectionColour (b.name);
-        const auto dragged = drag == Drag::sectionMove && i == sectionDragFrom;
+        const auto dragged = (drag == Drag::sectionMove || isSectionResizing()) && i == sectionDragFrom;
         const auto isSelected = i == selected;
         g.setColour (tint.withAlpha (isSelected || dragged ? 0.62f : 0.32f));
         g.fillRoundedRectangle (bounds, 4.0f);
@@ -344,6 +396,20 @@ bool ArrangeView::sectionDown (const juce::MouseEvent& event)
         return true;
     }
     selectSection (hit);
+    // (0.284.0, the owner) An edge: dragged, the block longer or shorter.
+    auto atStart = false;
+    if (const auto edge = sectionEdgeAt (event.position, atStart); edge >= 0)
+    {
+        selectSection (edge);
+        const auto& b = studio.getSongSections().blocks[(size_t) edge];
+        drag = atStart ? Drag::sectionStart : Drag::sectionEnd;
+        dragMoved = false;
+        sectionDragFrom = edge;
+        sectionResizeStart = b.firstBar;
+        sectionResizeBars = b.bars;
+        sectionDownX = event.position.x;
+        return true;
+    }
     if (const auto place = studio.getSongSectionPlace (hit))
         studio.setPosition (place->start);   // (a click goes to the part's start, as a marker's does)
     drag = Drag::sectionMove;
@@ -360,6 +426,32 @@ void ArrangeView::sectionDrag (const juce::MouseEvent& event)
     if (! dragMoved && std::abs (event.position.x - sectionDownX) < dragStart)
         return;
     dragMoved = true;
+    if (isSectionResizing())
+    {
+        const auto& all = studio.getSongSections().blocks;
+        if (! juce::isPositiveAndBelow (sectionDragFrom, (int) all.size()))
+            return;
+        const auto& b = all[(size_t) sectionDragFrom];
+        const auto line = sectionBarLineAt (event.position.x);
+        auto start = b.firstBar, bars = b.bars;
+        if (drag == Drag::sectionEnd)
+            bars = juce::jlimit (pr7s::leastSectionBars, pr7s::mostSectionBars, line - b.firstBar);
+        else
+        {
+            // Earlier, never past the block before; later, at least a bar left.
+            const auto end = b.firstBar + b.bars;
+            const auto prevEnd = sectionDragFrom > 0 ? all[(size_t) sectionDragFrom - 1].firstBar + all[(size_t) sectionDragFrom - 1].bars : 0;
+            start = juce::jlimit (juce::jmax (prevEnd, end - pr7s::mostSectionBars), end - pr7s::leastSectionBars, line);
+            bars = end - start;
+        }
+        if (start != sectionResizeStart || bars != sectionResizeBars)
+        {
+            sectionResizeStart = start;
+            sectionResizeBars = bars;
+            repaint();
+        }
+        return;
+    }
     // (0.283.0, the owner: "drag it wherever i want") The bar its start lands on: the bar under the mouse less the
     // bar it was grabbed by; dropped inside another block, before or after it (Studio::dropAmong).
     const auto& blocks = studio.getSongSections().blocks;
@@ -376,6 +468,24 @@ void ArrangeView::sectionDrag (const juce::MouseEvent& event)
 
 void ArrangeView::sectionUp()
 {
+    if (isSectionResizing())
+    {
+        const auto atStart = drag == Drag::sectionStart;
+        const auto index = sectionDragFrom, start = sectionResizeStart, bars = sectionResizeBars;
+        const auto moved = dragMoved;
+        drag = Drag::none;
+        dragMoved = false;
+        sectionDragFrom = sectionDragTo = -1;
+        if (moved && index >= 0)
+        {
+            if (atStart)
+                studio.setSongSectionStart (index, start);
+            else
+                studio.setSongSectionBars (index, bars);
+        }
+        repaint();
+        return;
+    }
     const auto from = sectionDragFrom, to = sectionDragTo;
     const auto moved = dragMoved;
     drag = Drag::none;

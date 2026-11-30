@@ -15801,6 +15801,38 @@ namespace pr7s
         return relayoutSections (moves, ripples);
     }
 
+    bool Studio::setSongSectionStart (int index, int firstBar)
+    {
+        auto& blocks = project.songSections.blocks;
+        if (! juce::isPositiveAndBelow (index, (int) blocks.size()))
+            return false;
+        // (0.284.0, the owner: a block's edge dragged) The block's window over the song changes, nothing moves:
+        // earlier, it takes in the bars before it (never past the block before); later, they're left as a gap.
+        auto delta = firstBar - blocks[(size_t) index].firstBar;
+        if (delta == 0)
+            return true;
+        const auto linked = project.songSections.linkedWith (index);   // (0.91.0: linked copies keep one length)
+        for (const auto i : linked)
+        {
+            const auto& b = blocks[(size_t) i];
+            const auto prevEnd = i > 0 ? blocks[(size_t) i - 1].firstBar + blocks[(size_t) i - 1].bars : 0;
+            const auto least = juce::jmax (prevEnd - b.firstBar, b.bars - mostSectionBars);
+            const auto most = b.bars - leastSectionBars;
+            delta = juce::jlimit (juce::jmin (least, 0), juce::jmax (most, 0), delta);
+        }
+        if (delta == 0)
+            return false;
+        for (const auto i : linked)
+        {
+            blocks[(size_t) i].firstBar += delta;
+            blocks[(size_t) i].bars -= delta;
+        }
+        linksReset = true;    // (each copy's music isn't copied into the others: they now cover other bars)
+        chordsReset = true;   // (nor rewritten for the chords they take in)
+        changed();
+        return true;
+    }
+
     bool Studio::renameSongSection (int index, const juce::String& name)
     {
         auto& blocks = project.songSections.blocks;
