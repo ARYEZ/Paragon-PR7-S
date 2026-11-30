@@ -2,6 +2,39 @@
 
 Each version's notes appear on its GitHub Release page.
 
+## 0.289.0
+
+**Round thirteen, part two: 26 more verse types** from the owner's newest songs. They were read for their shapes only, never copied; the names are our own. Each type has its own guitar, bass and drums options (keys, lead or acoustic parts where the song had them), everything in 4/4 (the one 6/8 strum is written as a rolling triplet feel). This release also carries **0.288.0** (below), which was never published on its own: its Windows tests failed because one of its guitar parts (LOW SIXTEENTH LINE WITH THE THIRD AND HALF STEPS) read one note past the end of its list, which Windows filled with a wrong pitch. It's fixed, and every part of both releases was checked for the same mistake.
+
+- **A BUSY BAR, THEN TWO CHORDS AND A HIGH ANSWER.** A two-bar cell: a busy palm-muted bar round the root, then two rung chords, a second guitar's high note answering on 3 and 4.
+- **LOW CHORD, A STEP UNDER, HIGH TRIAD PAIRS.** One bar again and again: a low power chord three times, one a step under on 2-and, then the triad an octave up in two pairs; a dancing kick with a tom tag every fourth bar.
+- **OFF-BEAT HAMMER FIGURE, ONE SHAPE ALL THROUGH.** A clean high figure off the beat on three notes of the key whatever the chords do, the bass on the roots with a three-note run into each change.
+- **STABS ON ONE, TWO-AND, THREE-AND AND FOUR.** Guitars, bass and kick share one pushed figure under crash quarters; a clean line creeps up by half steps above.
+- **BASS RUN FROM ONE-E, KICK OFF THE ONE.** The bass runs eight sixteenths from just after the bar line, no kick on 1, the guitar only ringing a high fourth on the quarters.
+- **CHORD ON ONE, ANSWERS IN THE GAPS.** A four-bar plan of sparse chords, a second guitar's low dyads in the empty bars; from halfway the chords fill with eighths.
+- **BASS ALONE: A ROOT, THEN CLIMBING PAIRS.** The guitars drop out: a bar of one held root, a bar of sixteenth pairs climbing, over a busy linear beat.
+- **TRIPLET STRUM, A BARE HALF BAR EVERY OTHER BAR.** A clean strum in a rolling triplet feel (written in 4/4), the bass on the dotted beats with soft ghosts before them; every fourth half bar bare but for a pickup.
+- **BASS BURST ON ONE, THEN DOTTED HITS.** Four bass sixteenths on 1, then hits three sixteenths apart walking to the next chord; the guitar strikes only twice a bar, an organ fills.
+- **RIFF BAR, THEN ROOT SIXTEENTHS.** A syncopated power-chord riff stepping down, then two hits and muted root sixteenths; the kick doubles the riff bar under the ride bell.
+- **PAIRED HITS ON EACH BEAT, OPEN HAT ON TWO.** Guitar and bass in unison pairs on 1, 2 and 3, the kick in pairs too, the open hat lifting 2; the eighth bar stops for a snare roll.
+- **TWO NOTES, A CLIMB EVERY FOURTH BAR.** Only the root and the step above it, low and sparse, six eighths climbing every fourth bar, over half time.
+- **PAIRED RIFF, A HAT RUN WITH A HOLE.** Low notes in pairs with a gap and four to end the bar, the hats running seven sixteenths and stopping for an open hat and the pedal hat.
+- **TWO HITS, A BAR OF SPACE, CLAPS AND SHAKER.** Guitars and bass hit on 1 and 2-and only, over claps, a shaker and a broken kick; one held string note a bar steps down.
+- **PICKED CHORD IN PUSHES, THE BASS IN ITS RHYTHM.** The chord picked a note at a time in a two-bar push rhythm, the bass in the same rhythm, a string note on a bar's last sixteenth now and then.
+- **TOMS AND BASS IN ONE FIGURE, A LOOSE STRUM.** No kick or snare: the floor toms and the bass share one syncopated figure under a loose strum with flurries before each bar line.
+- **TWO HITS AND A PICKUP OVER A DOUBLE-TIME BREAKBEAT.** Two hits at the bar's start and the next chord pushed on 4-and, the rest left to a fast breakbeat.
+- **RIFF PAIR, CHROMATIC SLIDE-DOWN ANSWERS.** Two bars of a low muted riff, then two where guitar and bass slide down by half steps while the kick eighths stop for them.
+- **GRACE INTO THE ROOT, THE BACK HALF EMPTY.** An acoustic figure that fills the first half of the bar: a grace into the root, the fifth and octave rung, the flat seven under from 3; the fourth bar fills.
+- **ROOT, ROOT, TWO, FLAT THREE, KICK ON TWO-A.** Guitar and bass climb root, root, two, flat three in muted eighths twice a bar; the kick hits 2-a, the open hat sits on the snare.
+- **OCTAVES ON ONE AND TWO, A LATE PAIR NEXT BAR.** Octaves on 1 and 2, then silence until two notes on 4 and 4-and of the next bar (or a clean octave pedal with a falling inner note); dry half time.
+- **BASS ON TWO AND FOUR, PIANO TOP NOTES MOVING.** No rhythm guitar: the bass only on 2 and 4, falling by half steps, the piano's chord on 1 with its top note moving; a broken hip-hop kick.
+- **AND-A STRUM OVER FOUR ON THE FLOOR, ORGAN SMEARS.** A strum on every beat and its and and a over four on the floor, an organ holding chords and smearing into a walk down every eighth bar.
+- **EIGHTH PAIRS, A HOLE ON THREE, PUSHED OVER.** A two-bar riff of single notes in eighth pairs, a hole on 3 and its last note pushed over the bar line, the crash quarters leaving 1 to the push.
+- **SYNCOPATED RIFF, BELL SIXTEENTHS, HALF-BAR FILL EVERY SECOND BAR.** A syncopated riff on the root, the flat seven and the fourth over ride bell sixteenths; every second bar the bell stops for a snare and tom fill.
+- **PICKED SIXTEENTHS, A SOFT PASSING BASS NOTE INTO EACH CHANGE.** A fingerpicked acoustic arpeggio, each half bar ending on a soft note a step from the next root, so the bass walks into every change.
+
+Can't be checked here: how they sound. Next: round thirteen's other sections.
+
 ## 0.288.0
 
 **Round thirteen, part one: 27 new verse types** from the owner's newest songs. They were read for their shapes only, never copied; the names are our own. Each type has its own guitar, bass and drums options (keys, lead or acoustic parts where the song had them), and everything is in 4/4 (the one triplet feel is written on the triplet grid).
