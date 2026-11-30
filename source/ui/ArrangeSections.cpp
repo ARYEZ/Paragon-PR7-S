@@ -926,7 +926,7 @@ void ArrangeView::paintKeepShade (juce::Graphics& g)
     if (block.isEmpty() || window.isEmpty())
         return;
     // What would go: veiled from the ruler down, in the block's own bars outside the window.
-    const auto top = (float) rulerHeight, bottom = (float) getHeight();
+    const auto top = (float) Timeline::rulerHeight, bottom = (float) getHeight();
     g.setColour (juce::Colours::black.withAlpha (0.45f));
     if (window.getX() > block.getX())
         g.fillRect (juce::Rectangle<float>::leftTopRightBottom (block.getX(), top, window.getX(), bottom));
