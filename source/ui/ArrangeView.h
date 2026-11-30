@@ -360,13 +360,16 @@ public:
     int sectionBlockAt (juce::Point<float>) const;               // -1: none
     int getSelectedSection() const noexcept;                     // its index, -1: none
     void selectSection (int index);
-    int getSectionDragTarget() const noexcept { return drag == Drag::sectionMove ? sectionDragTo : -1; }
+    // (0.283.0) The bar (from 0) a dragged block would start on if let go now (-1: no drag).
+    int getSectionDragTarget() const noexcept { return drag == Drag::sectionMove && dragMoved ? sectionDragTo : -1; }
     void changeSectionType (int index, const juce::String& type);   // (0.94.0: asks first when HUB SETTINGS says so)
     void showSectionMenu (int index);                            // -1: the row's own menu (add a section)
     // (0.103.0) A block's editor (a right-click on it): name, type, length, the song's key and the block's chords.
     void showSectionEditor (int index);
     SectionEditor* getSectionEditor() const;
-    void showAddSectionMenu (int insertAt, juce::Point<int> where = {});   // insertAt -1: after the last
+    // insertAt -1: after the last; (0.283.0) atBar >= 0: a block starting at that bar (the name and its length chosen).
+    void showAddSectionMenu (int insertAt, juce::Point<int> where = {}, int atBar = -1);
+    int sectionBarAt (float x) const;   // (0.283.0) the bar (from 0) under x
     // (0.229.0, the owner: as the track list's numbers) Each block's place, 1 from the left, in a box at its top left.
     // A double-click on it types a new place: the block moves there (Studio::moveSongSection: its music with it,
     // one undo step); past the end: last.
@@ -731,14 +734,16 @@ private:
     bool markerNameAfter = false;   // Shift held when adding: the name box follows
     void paintMarkers (juce::Graphics&, const Timeline::Row&);
     int sectionSelectedId = 0;          // (0.90.0) the block chosen (by id: kept through moves)
-    int sectionDragFrom = -1, sectionDragTo = -1;
+    int sectionDragFrom = -1, sectionDragTo = -1;   // (0.283.0: To is the bar it would start on)
+    int sectionGrabBars = 0;                        // the bar grabbed, from the block's first
     float sectionDownX = 0.0f;
+    std::vector<int> shownSectionStarts() const;    // (0.283.0) each block's first bar as drawn (a drag's on the way)
     void paintSections (juce::Graphics&, const Timeline::Row&);
     bool sectionDown (const juce::MouseEvent&);
     void sectionDrag (const juce::MouseEvent&);
     void sectionUp();
     bool sectionDoubleClick (const juce::MouseEvent&);
-    std::vector<int> shownSectionOrder() const;   // the blocks' indices in the order drawn (a drag's on the way)
+    std::vector<int> shownSectionOrder() const;   // the blocks' indices in the order drawn (by their shown starts)
     struct SectionPlaceShown { juce::Rectangle<float> bounds; int number = 0; };
     std::vector<SectionPlaceShown> sectionPlacesShown() const;   // (0.229.0) by block index
     static juce::Rectangle<float> numberBoxIn (juce::Rectangle<float> bounds, int number);

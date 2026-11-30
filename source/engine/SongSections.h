@@ -24,6 +24,9 @@ namespace pr7s
         int id = 0;                       // per song, from 1 (kept through moves: the composer finds its block again)
         juce::String name { "Verse" };    // one of songSectionNames()
         int bars = 8;
+        // (0.283.0, the owner: "i need to be able to create a section and drag it wherever i want") The bar it starts
+        // on (from 0). Blocks lie anywhere with gaps between them, in order, never overlapping (SongSections::tidy).
+        int firstBar = 0;
         // (0.91.0, the owner's: "repeated parts should be a linked copy") Blocks with the same link number (above 0)
         // are linked copies: an edit to the music in one (its parts on every track, its chords) is copied into the
         // others. 0: its own.
@@ -55,7 +58,7 @@ namespace pr7s
     struct SongSections
     {
         bool shown = true;                // the row in the track list (0.103.0: there by default, the owner's; hidden: the blocks kept)
-        std::vector<SongSection> blocks;  // in the song's order, from bar 1
+        std::vector<SongSection> blocks;  // in the song's order (by firstBar); gaps allowed since 0.283.0
         // (0.114.0, the owner: "set the key of the song and all parts need to be in that key ... by default all
         // sections synced to the same key", with a switch to allow key changes) The song's key (an index into
         // Key::all(); -1: not set, the chord track's key at the start), and whether every block is in it.
@@ -63,7 +66,10 @@ namespace pr7s
         bool oneKey = true;
 
         int nextId() const noexcept;
-        int totalBars() const noexcept;
+        int totalBars() const noexcept;        // the last block's end bar (0.283.0; gaps counted)
+        // (0.283.0) In order by firstBar, none before bar 0, a block that overlaps the one before moved after it.
+        void tidy();
+        void layOutEndToEnd (int fromBar = 0);  // every block straight after the one before (blueprints, old songs)
         int indexOf (int id) const noexcept;   // -1: none
         int nextLink() const noexcept;         // a link number not used yet
         std::vector<int> linkedWith (int index) const;   // the blocks linked with it, itself included (alone: just it)

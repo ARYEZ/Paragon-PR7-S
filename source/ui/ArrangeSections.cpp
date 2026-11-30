@@ -35,18 +35,42 @@ namespace
     }
 }
 
+std::vector<int> ArrangeView::shownSectionStarts() const
+{
+    const auto& blocks = studio.getSongSections().blocks;
+    std::vector<int> starts;
+    for (const auto& b : blocks)
+        starts.push_back (b.firstBar);
+    const auto count = (int) blocks.size();
+    if (drag == Drag::sectionMove && dragMoved && juce::isPositiveAndBelow (sectionDragFrom, count) && sectionDragTo >= 0)
+    {
+        // (0.283.0) As it would be let go: the others from where it lands pushed as far as it needs.
+        std::vector<pr7s::SongSection> others;
+        for (int i = 0; i < count; ++i)
+            if (i != sectionDragFrom)
+                others.push_back (blocks[(size_t) i]);
+        const auto drop = pr7s::Studio::dropAmong (others, blocks[(size_t) sectionDragFrom].bars, sectionDragTo);
+        for (int i = 0, k = 0; i < count; ++i)
+            if (i != sectionDragFrom)
+                starts[(size_t) i] = drop.starts[(size_t) k++];
+        starts[(size_t) sectionDragFrom] = drop.start;
+    }
+    return starts;
+}
+
 std::vector<int> ArrangeView::shownSectionOrder() const
 {
-    const auto count = (int) studio.getSongSections().blocks.size();
+    const auto starts = shownSectionStarts();
     std::vector<int> order;
-    for (int i = 0; i < count; ++i)
+    for (int i = 0; i < (int) starts.size(); ++i)
         order.push_back (i);
-    if (drag == Drag::sectionMove && juce::isPositiveAndBelow (sectionDragFrom, count) && juce::isPositiveAndBelow (sectionDragTo, count))
-    {
-        order.erase (order.begin() + sectionDragFrom);
-        order.insert (order.begin() + sectionDragTo, sectionDragFrom);
-    }
+    std::stable_sort (order.begin(), order.end(), [&starts] (int x, int y) { return starts[(size_t) x] < starts[(size_t) y]; });
     return order;
+}
+
+int ArrangeView::sectionBarAt (float x) const
+{
+    return studio.getSignatureMap().barAt (juce::jmax (0.0, timeline.beatForX (x)));
 }
 
 juce::Rectangle<float> ArrangeView::getSectionArea() const
@@ -65,19 +89,10 @@ juce::Rectangle<float> ArrangeView::getSectionBounds (int index) const
     if (area.isEmpty() || ! juce::isPositiveAndBelow (index, (int) blocks.size()))
         return {};
     const auto& signatures = studio.getSignatureMap();   // (0.229.0: the kept map, not a new one per block)
-    auto bar = 0;
-    for (const auto i : shownSectionOrder())
-    {
-        const auto& b = blocks[(size_t) i];
-        if (i == index)
-        {
-            const auto x1 = timeline.xForBeat (signatures.beatOfBar (bar));
-            const auto x2 = timeline.xForBeat (signatures.beatOfBar (bar + b.bars));
-            return { x1 + 1.0f, area.getY(), juce::jmax (3.0f, x2 - x1 - 2.0f), area.getHeight() };
-        }
-        bar += b.bars;
-    }
-    return {};
+    const auto bar = shownSectionStarts()[(size_t) index];
+    const auto x1 = timeline.xForBeat (signatures.beatOfBar (bar));
+    const auto x2 = timeline.xForBeat (signatures.beatOfBar (bar + blocks[(size_t) index].bars));
+    return { x1 + 1.0f, area.getY(), juce::jmax (3.0f, x2 - x1 - 2.0f), area.getHeight() };
 }
 
 std::vector<ArrangeView::SectionPlaceShown> ArrangeView::sectionPlacesShown() const
@@ -90,14 +105,15 @@ std::vector<ArrangeView::SectionPlaceShown> ArrangeView::sectionPlacesShown() co
     if (area.isEmpty())
         return out;
     const auto& signatures = studio.getSignatureMap();
-    auto bar = 0, number = 1;
+    const auto starts = shownSectionStarts();
+    auto number = 1;
     for (const auto i : shownSectionOrder())
     {
         const auto& b = blocks[(size_t) i];
+        const auto bar = starts[(size_t) i];
         const auto x1 = timeline.xForBeat (signatures.beatOfBar (bar));
         const auto x2 = timeline.xForBeat (signatures.beatOfBar (bar + b.bars));
         out[(size_t) i] = { { x1 + 1.0f, area.getY(), juce::jmax (3.0f, x2 - x1 - 2.0f), area.getHeight() }, number++ };
-        bar += b.bars;
     }
     return out;
 }
@@ -332,7 +348,9 @@ bool ArrangeView::sectionDown (const juce::MouseEvent& event)
         studio.setPosition (place->start);   // (a click goes to the part's start, as a marker's does)
     drag = Drag::sectionMove;
     dragMoved = false;
-    sectionDragFrom = sectionDragTo = hit;
+    sectionDragFrom = hit;
+    sectionDragTo = studio.getSongSections().blocks[(size_t) hit].firstBar;
+    sectionGrabBars = juce::jmax (0, sectionBarAt (event.position.x) - sectionDragTo);
     sectionDownX = event.position.x;
     return true;
 }
@@ -342,16 +360,13 @@ void ArrangeView::sectionDrag (const juce::MouseEvent& event)
     if (! dragMoved && std::abs (event.position.x - sectionDownX) < dragStart)
         return;
     dragMoved = true;
-    // Its place: after every other block whose middle is left of the mouse.
-    const auto places = studio.getSongSectionPlaces();
-    auto target = 0;
-    for (int i = 0; i < (int) places.size(); ++i)
-        if (i != sectionDragFrom)
-        {
-            const auto middle = timeline.xForBeat ((places[(size_t) i].start + places[(size_t) i].end) * 0.5);
-            if (middle < event.position.x)
-                ++target;
-        }
+    // (0.283.0, the owner: "drag it wherever i want") The bar its start lands on: the bar under the mouse less the
+    // bar it was grabbed by; dropped inside another block, before or after it (Studio::dropAmong).
+    const auto& blocks = studio.getSongSections().blocks;
+    if (! juce::isPositiveAndBelow (sectionDragFrom, (int) blocks.size()))
+        return;
+    const auto wanted = juce::jmax (0, sectionBarAt (event.position.x) - sectionGrabBars);
+    const auto target = studio.sectionDropBar (blocks[(size_t) sectionDragFrom].bars, wanted, sectionDragFrom);
     if (target != sectionDragTo)
     {
         sectionDragTo = target;
@@ -366,8 +381,8 @@ void ArrangeView::sectionUp()
     drag = Drag::none;
     dragMoved = false;
     sectionDragFrom = sectionDragTo = -1;
-    if (moved && from >= 0 && to >= 0 && from != to)
-        studio.moveSongSection (from, to);
+    if (moved && from >= 0 && to >= 0)
+        studio.moveSongSectionTo (from, to);
     repaint();
 }
 
@@ -388,7 +403,7 @@ bool ArrangeView::sectionDoubleClick (const juce::MouseEvent& event)
             onOpenSection (hit);
         return true;
     }
-    showAddSectionMenu (-1, event.getScreenPosition());
+    showAddSectionMenu (-1, event.getScreenPosition(), sectionBarAt (event.position.x));   // (0.283.0: at that bar)
     return true;
 }
 
@@ -416,22 +431,51 @@ void ArrangeView::showSectionEditor (int index)
     juce::CallOutBox::launchAsynchronously (std::move (editor), localAreaToGlobal (area), nullptr);
 }
 
-void ArrangeView::showAddSectionMenu (int insertAt, juce::Point<int> where)
+void ArrangeView::showAddSectionMenu (int insertAt, juce::Point<int> where, int atBar)
 {
     juce::PopupMenu menu;
-    menu.addSectionHeader (insertAt < 0 ? "ADD A SECTION AT THE END" : "INSERT A SECTION");
     const auto& names = pr7s::songSectionNames();
-    for (int i = 0; i < names.size(); ++i)
-        menu.addItem (1 + i, names[i]);
+    static const int lengths[] { 1, 2, 4, 8, 12, 16, 24, 32 };
+    constexpr auto barItems = 1000;   // (0.283.0) 1000 + name x 10 + length
+    if (atBar >= 0)
+    {
+        // (0.283.0, the owner: "create a section and drag it wherever i want") A block at the bar double-clicked:
+        // its name, then its length.
+        menu.addSectionHeader ("ADD A SECTION AT BAR " + juce::String (atBar + 1));
+        for (int i = 0; i < names.size(); ++i)
+        {
+            juce::PopupMenu sizes;
+            for (int l = 0; l < (int) std::size (lengths); ++l)
+                sizes.addItem (barItems + i * 10 + l, juce::String (lengths[l]) + (lengths[l] == 1 ? " bar" : " bars"));
+            menu.addSubMenu (names[i], sizes);
+        }
+    }
+    else
+    {
+        menu.addSectionHeader (insertAt < 0 ? "ADD A SECTION AT THE END" : "INSERT A SECTION");
+        for (int i = 0; i < names.size(); ++i)
+            menu.addItem (1 + i, names[i]);
+    }
     auto options = juce::PopupMenu::Options();
     if (where != juce::Point<int>())
         options = options.withTargetScreenArea ({ where.x, where.y, 1, 1 });
-    menu.showMenuAsync (options, [safe = juce::Component::SafePointer<ArrangeView> (this), insertAt] (int chosen)
+    menu.showMenuAsync (options, [safe = juce::Component::SafePointer<ArrangeView> (this), insertAt, atBar] (int chosen)
     {
-        if (safe == nullptr || chosen <= 0 || chosen > pr7s::songSectionNames().size())
+        if (safe == nullptr || chosen <= 0)
+            return;
+        auto& studio = safe->studio;
+        if (chosen >= barItems)
+        {
+            const auto i = (chosen - barItems) / 10, l = (chosen - barItems) % 10;
+            if (! juce::isPositiveAndBelow (i, pr7s::songSectionNames().size()) || ! juce::isPositiveAndBelow (l, (int) std::size (lengths)))
+                return;
+            safe->selectSection (studio.placeSongSection (pr7s::songSectionNames()[i], lengths[l], atBar, false));
+            safe->repaint();
+            return;
+        }
+        if (chosen > pr7s::songSectionNames().size())
             return;
         const auto name = pr7s::songSectionNames()[chosen - 1];
-        auto& studio = safe->studio;
         if (insertAt < 0)
             safe->selectSection (studio.appendSongSection (name, 8));
         else if (studio.insertSongSection (insertAt, name, 8, false))

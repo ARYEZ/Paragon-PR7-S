@@ -17,8 +17,29 @@ namespace pr7s
     {
         auto bars = 0;
         for (const auto& b : blocks)
-            bars += b.bars;
+            bars = juce::jmax (bars, b.firstBar + b.bars);
         return bars;
+    }
+
+    void SongSections::tidy()
+    {
+        std::stable_sort (blocks.begin(), blocks.end(), [] (const SongSection& a, const SongSection& b) { return a.firstBar < b.firstBar; });
+        auto end = 0;
+        for (auto& b : blocks)
+        {
+            b.firstBar = juce::jmax (b.firstBar, end);
+            end = b.firstBar + b.bars;
+        }
+    }
+
+    void SongSections::layOutEndToEnd (int fromBar)
+    {
+        auto bar = juce::jmax (0, fromBar);
+        for (auto& b : blocks)
+        {
+            b.firstBar = bar;
+            bar += b.bars;
+        }
     }
 
     int SongSections::indexOf (int id) const noexcept
@@ -63,6 +84,7 @@ namespace pr7s
             e->setAttribute ("id", b.id);
             e->setAttribute ("name", b.name);
             e->setAttribute ("bars", b.bars);
+            e->setAttribute ("start", b.firstBar);   // (0.283.0)
             if (b.key >= 0)
                 e->setAttribute ("key", b.key);
             if (b.link > 0)
@@ -94,6 +116,7 @@ namespace pr7s
         s.shown = xml.getBoolAttribute ("shown", true);
         s.songKey = juce::jlimit (-1, 29, xml.getIntAttribute ("songKey", -1));
         s.oneKey = xml.getBoolAttribute ("oneKey", true);
+        auto running = 0;   // (before 0.283.0 blocks lay end to end from bar 1: no "start")
         for (auto* e : xml.getChildWithTagNameIterator ("Section"))
         {
             SongSection b;
@@ -101,6 +124,8 @@ namespace pr7s
             const auto name = sectionBaseOf (e->getStringAttribute ("name"));
             b.name = name.isNotEmpty() ? name : juce::String ("Verse");
             b.bars = juce::jlimit (leastSectionBars, mostSectionBars, e->getIntAttribute ("bars", 8));
+            b.firstBar = juce::jmax (0, e->getIntAttribute ("start", running));
+            running = b.firstBar + b.bars;
             b.link = juce::jmax (0, e->getIntAttribute ("link", 0));
             b.key = juce::jlimit (-1, 29, e->getIntAttribute ("key", -1));
             b.recipe = e->getStringAttribute ("recipe");
@@ -122,6 +147,7 @@ namespace pr7s
         for (auto& b : s.blocks)
             if (b.id == 0)
                 seen.push_back (b.id = s.nextId());
+        s.tidy();
         // A link with one block left is no link.
         for (auto& b : s.blocks)
             if (b.link > 0 && std::count_if (s.blocks.begin(), s.blocks.end(), [&b] (const SongSection& o) { return o.link == b.link; }) < 2)
@@ -132,16 +158,14 @@ namespace pr7s
     std::vector<SectionPlace> sectionPlaces (const SongSections& sections, const SignatureMap& map)
     {
         std::vector<SectionPlace> out;
-        auto bar = 0;
         for (const auto& b : sections.blocks)
         {
             SectionPlace p;
-            p.firstBar = bar;
+            p.firstBar = b.firstBar;
             p.bars = b.bars;
-            p.start = map.beatOfBar (bar);
-            p.end = map.beatOfBar (bar + b.bars);
+            p.start = map.beatOfBar (b.firstBar);
+            p.end = map.beatOfBar (b.firstBar + b.bars);
             out.push_back (p);
-            bar += b.bars;
         }
         return out;
     }

@@ -15606,16 +15606,109 @@ namespace pr7s
         return same >= 0 ? project.songSections.blocks[(size_t) same].riff : 0;
     }
 
+    Studio::SectionDrop Studio::dropAmong (const std::vector<SongSection>& others, int bars, int bar)
+    {
+        SectionDrop d;
+        d.start = juce::jmax (0, bar);
+        for (const auto& x : others)
+            if (x.firstBar < d.start && d.start < x.firstBar + x.bars)
+            {
+                // Inside a block: before it (its first half) or after it.
+                d.start = (d.start - x.firstBar) * 2 < x.bars ? x.firstBar : x.firstBar + x.bars;
+                break;
+            }
+        auto end = d.start + bars;
+        for (const auto& x : others)
+            if (x.firstBar >= d.start)
+            {
+                d.starts.push_back (juce::jmax (x.firstBar, end));
+                end = d.starts.back() + x.bars;
+            }
+            else
+                d.starts.push_back (x.firstBar);
+        return d;
+    }
+
+    int Studio::sectionDropBar (int bars, int bar, int moving) const
+    {
+        std::vector<SongSection> others;
+        const auto& blocks = project.songSections.blocks;
+        for (int i = 0; i < (int) blocks.size(); ++i)
+            if (i != moving)
+                others.push_back (blocks[(size_t) i]);
+        return dropAmong (others, bars, bar).start;
+    }
+
+    bool Studio::placeBlockAmong (const SongSection& block, int from, int bar, int leaveOut)
+    {
+        const auto& blocks = project.songSections.blocks;
+        std::vector<SongSection> others;
+        for (int i = 0; i < (int) blocks.size(); ++i)
+            if (i != leaveOut)
+                others.push_back (blocks[(size_t) i]);
+        const auto drop = dropAmong (others, block.bars, bar);
+        std::vector<SectionMove> moves;
+        std::vector<SectionRipple> ripples;
+        // A gap goes with the block after it (and what follows the row with the last block).
+        auto k = 0, lastShift = 0, prevEnd = 0;
+        for (int i = 0; i < (int) blocks.size(); ++i)
+        {
+            if (i == leaveOut)
+                continue;
+            auto b = blocks[(size_t) i];
+            const auto shift = drop.starts[(size_t) k++] - b.firstBar;
+            if (shift != lastShift)
+            {
+                ripples.push_back ({ juce::jmax (prevEnd, b.firstBar >= drop.start ? juce::jmin (drop.start, b.firstBar) : b.firstBar), shift - lastShift });
+                lastShift = shift;
+            }
+            prevEnd = b.firstBar + b.bars;
+            b.firstBar += shift;
+            moves.push_back ({ i, b });
+        }
+        auto placed = block;
+        placed.firstBar = drop.start;
+        moves.push_back ({ from, placed });
+        return relayoutSections (moves, ripples);
+    }
+
+    int Studio::placeSongSection (const juce::String& name, int bars, int bar, bool linked)
+    {
+        auto& sections = project.songSections;
+        const auto source = linked ? linkedCopyOf (name) : -1;
+        SongSection b;
+        auto from = -1;
+        if (source >= 0)
+        {
+            // (0.91.0) A name already in the song: a linked copy of its last block (its bars, its music).
+            auto& src = sections.blocks[(size_t) source];
+            if (src.link == 0)
+                src.link = sections.nextLink();
+            b = src;
+            from = source;
+        }
+        else
+        {
+            b.name = sectionNameOrVerse (name);
+            b.bars = juce::jlimit (leastSectionBars, mostSectionBars, bars);
+            b.riff = riffOfName (name);   // (0.226.0: the riff a block of that name has)
+        }
+        b.id = sections.nextId();
+        if (! placeBlockAmong (b, from, bar, -1))
+            return -1;
+        return sections.indexOf (b.id);
+    }
+
     int Studio::appendSongSection (const juce::String& name, int bars, bool linked)
     {
         if (linked && linkedCopyOf (name) >= 0)
-            return insertSongSection ((int) project.songSections.blocks.size(), name, bars, true)
-                     ? (int) project.songSections.blocks.size() - 1 : -1;
+            return placeSongSection (name, bars, project.songSections.totalBars(), true);
         auto& sections = project.songSections;
         SongSection b;
         b.id = sections.nextId();
         b.name = sectionNameOrVerse (name);
         b.bars = juce::jlimit (leastSectionBars, mostSectionBars, bars);
+        b.firstBar = sections.totalBars();
         b.riff = riffOfName (name);   // (0.226.0: the riff a block of that name has)
         sections.blocks.push_back (b);
         sections.shown = true;
@@ -15627,58 +15720,20 @@ namespace pr7s
     {
         const auto& blocks = project.songSections.blocks;
         index = juce::jlimit (0, (int) blocks.size(), index);
-        // (0.91.0) A name already in the song: a linked copy of its last block.
-        if (const auto source = linked ? linkedCopyOf (name) : -1; source >= 0)
-        {
-            const auto link = blocks[(size_t) source].link > 0 ? blocks[(size_t) source].link : project.songSections.nextLink();
-            std::vector<SectionMove> moves;
-            for (int i = 0; i < (int) blocks.size(); ++i)
-            {
-                auto b = blocks[(size_t) i];
-                if (i == source)
-                    b.link = link;
-                if (i == index)
-                {
-                    auto copy = blocks[(size_t) source];
-                    copy.id = project.songSections.nextId();
-                    copy.link = link;
-                    moves.push_back ({ source, copy });
-                }
-                moves.push_back ({ i, b });
-            }
-            if (index == (int) blocks.size())
-            {
-                auto copy = blocks[(size_t) source];
-                copy.id = project.songSections.nextId();
-                copy.link = link;
-                moves.push_back ({ source, copy });
-            }
-            return relayoutSections (moves);
-        }
-        std::vector<SectionMove> moves;
-        for (int i = 0; i < (int) blocks.size(); ++i)
-        {
-            if (i == index)
-            {
-                SongSection b;
-                b.id = project.songSections.nextId();
-                b.name = sectionNameOrVerse (name);
-                b.bars = juce::jlimit (leastSectionBars, mostSectionBars, bars);
-                b.riff = riffOfName (name);   // (0.226.0: the riff a block of that name has)
-                moves.push_back ({ -1, b });
-            }
-            moves.push_back ({ i, blocks[(size_t) i] });
-        }
-        if (index == (int) blocks.size())
-        {
-            SongSection b;
-            b.id = project.songSections.nextId();
-            b.name = sectionNameOrVerse (name);
-            b.bars = juce::jlimit (leastSectionBars, mostSectionBars, bars);
-            b.riff = riffOfName (name);   // (0.226.0: the riff a block of that name has)
-            moves.push_back ({ -1, b });
-        }
-        return relayoutSections (moves);
+        // Straight after the block before (the first: where the first starts); what's there moves later.
+        const auto bar = index == 0 ? (blocks.empty() ? 0 : blocks.front().firstBar)
+                                    : blocks[(size_t) index - 1].firstBar + blocks[(size_t) index - 1].bars;
+        return placeSongSection (name, bars, bar, linked) >= 0;
+    }
+
+    bool Studio::moveSongSectionTo (int index, int bar)
+    {
+        const auto& blocks = project.songSections.blocks;
+        if (! juce::isPositiveAndBelow (index, (int) blocks.size()))
+            return false;
+        if (sectionDropBar (blocks[(size_t) index].bars, bar, index) == blocks[(size_t) index].firstBar)
+            return true;
+        return placeBlockAmong (blocks[(size_t) index], index, bar, index);
     }
 
     bool Studio::moveSongSection (int from, int to)
@@ -15689,13 +15744,9 @@ namespace pr7s
         to = juce::jlimit (0, (int) blocks.size() - 1, to);
         if (to == from)
             return true;
-        std::vector<SectionMove> moves;
-        for (int i = 0; i < (int) blocks.size(); ++i)
-            moves.push_back ({ i, blocks[(size_t) i] });
-        const auto moved = moves[(size_t) from];
-        moves.erase (moves.begin() + from);
-        moves.insert (moves.begin() + to, moved);
-        return relayoutSections (moves);
+        // In front of the block at `to` (moving earlier), or after it (moving later).
+        const auto& target = blocks[(size_t) to];
+        return placeBlockAmong (blocks[(size_t) from], from, to < from ? target.firstBar : target.firstBar + target.bars, from);
     }
 
     bool Studio::setSongSectionBars (int index, int bars)
@@ -15706,12 +15757,33 @@ namespace pr7s
         bars = juce::jlimit (leastSectionBars, mostSectionBars, bars);
         if (blocks[(size_t) index].bars == bars)
             return true;
+        const auto linked = project.songSections.linkedWith (index);   // (0.91.0: linked copies keep one length)
+        // In order: a block that grows pushes the next (and the music from its start on) just as far as it needs;
+        // the last block's growth moves what follows the row; one that shrinks leaves a gap.
         std::vector<SectionMove> moves;
+        std::vector<SectionRipple> ripples;
+        auto shift = 0;
         for (int i = 0; i < (int) blocks.size(); ++i)
-            moves.push_back ({ i, blocks[(size_t) i] });
-        for (const auto i : project.songSections.linkedWith (index))   // (0.91.0: linked copies keep one length)
-            moves[(size_t) i].block.bars = bars;
-        return relayoutSections (moves);
+        {
+            auto b = blocks[(size_t) i];
+            b.firstBar += shift;
+            if (std::find (linked.begin(), linked.end(), i) != linked.end())
+                b.bars = bars;
+            moves.push_back ({ i, b });
+            const auto end = b.firstBar + b.bars;
+            if (i + 1 < (int) blocks.size())
+            {
+                const auto& next = blocks[(size_t) i + 1];
+                if (const auto push = end - (next.firstBar + shift); push > 0)
+                {
+                    ripples.push_back ({ blocks[(size_t) i].firstBar + blocks[(size_t) i].bars, push });   // (a gap goes with the block after it)
+                    shift += push;
+                }
+            }
+            else if (const auto grew = b.bars - blocks[(size_t) i].bars; grew > 0)
+                ripples.push_back ({ blocks[(size_t) i].firstBar + blocks[(size_t) i].bars, grew });
+        }
+        return relayoutSections (moves, ripples);
     }
 
     bool Studio::renameSongSection (int index, const juce::String& name)
@@ -15733,26 +15805,15 @@ namespace pr7s
 
     bool Studio::duplicateSongSection (int index, bool linked)
     {
-        const auto& blocks = project.songSections.blocks;
+        auto& blocks = project.songSections.blocks;
         if (! juce::isPositiveAndBelow (index, (int) blocks.size()))
             return false;
-        const auto link = ! linked ? 0 : blocks[(size_t) index].link > 0 ? blocks[(size_t) index].link : project.songSections.nextLink();
-        std::vector<SectionMove> moves;
-        for (int i = 0; i < (int) blocks.size(); ++i)
-        {
-            auto b = blocks[(size_t) i];
-            if (i == index && linked)
-                b.link = link;
-            moves.push_back ({ i, b });
-            if (i == index)
-            {
-                auto copy = blocks[(size_t) i];
-                copy.id = project.songSections.nextId();
-                copy.link = link;
-                moves.push_back ({ i, copy });
-            }
-        }
-        return relayoutSections (moves);
+        if (linked && blocks[(size_t) index].link == 0)
+            blocks[(size_t) index].link = project.songSections.nextLink();
+        auto copy = blocks[(size_t) index];
+        copy.id = project.songSections.nextId();
+        copy.link = linked ? blocks[(size_t) index].link : 0;
+        return placeBlockAmong (copy, index, copy.firstBar + copy.bars, -1);
     }
 
     bool Studio::unlinkSongSection (int index)
@@ -15973,93 +16034,137 @@ namespace pr7s
         }
     }
 
-    bool Studio::relayoutSections (const std::vector<SectionMove>& moves, bool announce)
+    bool Studio::relayoutSections (const std::vector<SectionMove>& givenMoves, const std::vector<SectionRipple>& ripples, bool announce)
     {
         auto& sections = project.songSections;
         const auto oldBlocks = sections.blocks;
         const auto oldMap = project.signatures();
         const auto oldPlaces = sectionPlaces (sections, oldMap);
-        const auto oldEndBar = sections.totalBars();
-        const auto oldEnd = oldMap.beatOfBar (oldEndBar);
-        for (const auto& m : moves)
+        for (const auto& m : givenMoves)
             if (m.from >= (int) oldBlocks.size())
                 return false;
 
-        // 1. The signatures, bar by bar: each carried block keeps the signature it started with and the changes
-        //    inside what's kept of it; what follows the row keeps its own (so every block keeps its beats).
+        // The new places, in order, none overlapping (0.283.0: each block's firstBar as given).
+        auto moves = givenMoves;
+        std::stable_sort (moves.begin(), moves.end(), [] (const SectionMove& x, const SectionMove& y) { return x.block.firstBar < y.block.firstBar; });
         {
-            std::vector<SignatureEvent> events;   // bar 0 included
-            const auto sigAt = [&oldMap] (int bar) { return oldMap.segmentOfBar (bar).event; };
-            const auto& oldChanges = project.signatureChanges;
-            auto bar = 0;
-            for (const auto& m : moves)
+            auto end = 0;
+            for (auto& m : moves)
             {
-                if (m.from >= 0)
-                {
-                    const auto& p = oldPlaces[(size_t) m.from];
-                    const auto kept = juce::jmin (m.block.bars, p.bars);
-                    auto start = sigAt (p.firstBar);
-                    start.bar = bar;
-                    events.push_back (start);
-                    const auto oldShortBar = oldBlocks[(size_t) m.from].shortBeats() > 0 ? p.firstBar + p.bars - 1 : -1;
-                    for (const auto& c : oldChanges)
-                        if (c.bar > p.firstBar && c.bar < p.firstBar + kept && c.bar != oldShortBar)
-                        {
-                            auto e = c;
-                            e.bar = c.bar - p.firstBar + bar;
-                            events.push_back (e);
-                        }
-                }
-                // (0.104.0) A SHORT BAR: its last bar that many beats, the signature before it back after it (a
-                // block that follows gives its own, given later, so it wins).
-                if (const auto beats = m.block.shortBeats(); beats > 0)
-                {
-                    const auto lastBar = bar + m.block.bars - 1;
-                    SignatureEvent before { 0, project.numerator, project.denominator };
-                    for (const auto& e : events)
-                        if (e.bar <= lastBar)
-                            before = e;
-                    events.push_back ({ lastBar, beats, before.denominator });
-                    auto back = before;
-                    back.bar = lastBar + 1;
-                    events.push_back (back);
-                }
-                bar += m.block.bars;
+                m.block.firstBar = juce::jmax (m.block.firstBar, end);
+                end = m.block.firstBar + m.block.bars;
             }
-            auto after = sigAt (oldEndBar);
-            after.bar = bar;
-            events.push_back (after);
-            for (const auto& c : oldChanges)
-                if (c.bar > oldEndBar)
+        }
+        const auto shiftOf = [&ripples] (int oldBar)
+        {
+            auto shift = 0;
+            for (const auto& r : ripples)
+                if (oldBar >= r.fromBar)
+                    shift += r.bars;
+            return shift;
+        };
+
+        // The old song's stretches outside every block (the gaps, and from the last block on), each cut where a
+        // ripple starts: [from, to) in bars (to < 0: no end), and the bar it starts on now.
+        struct Gap { int from = 0, to = -1, newFrom = 0; };
+        std::vector<Gap> gaps;
+        {
+            std::vector<int> cuts;
+            for (const auto& r : ripples)
+                cuts.push_back (r.fromBar);
+            const auto addGap = [&] (int from, int to)
+            {
+                if (to >= 0 && to <= from)
+                    return;
+                std::vector<int> edges { from };
+                for (const auto c : cuts)
+                    if (c > from && (to < 0 || c < to))
+                        edges.push_back (c);
+                std::sort (edges.begin(), edges.end());
+                edges.erase (std::unique (edges.begin(), edges.end()), edges.end());
+                for (size_t k = 0; k < edges.size(); ++k)
                 {
-                    auto e = c;
-                    e.bar = c.bar - oldEndBar + bar;
-                    events.push_back (e);
+                    const auto f = edges[k];
+                    const auto t = k + 1 < edges.size() ? edges[k + 1] : to;
+                    gaps.push_back ({ f, t, f + shiftOf (f) });
                 }
-            // Events before any block keep bar 0's signature (a row starting with a new block).
-            if (std::none_of (events.begin(), events.end(), [] (const SignatureEvent& e) { return e.bar == 0; }))
-                events.insert (events.begin(), sigAt (0));
-            std::stable_sort (events.begin(), events.end(), [] (const SignatureEvent& a, const SignatureEvent& b) { return a.bar < b.bar; });
-            std::vector<SignatureEvent> oneEach;   // (the last given for a bar wins)
-            for (const auto& e : events)
-                if (! oneEach.empty() && oneEach.back().bar == e.bar)
-                    oneEach.back() = e;
-                else
-                    oneEach.push_back (e);
-            project.numerator = oneEach.front().numerator;
-            project.denominator = oneEach.front().denominator;
-            std::vector<SignatureEvent> changes (oneEach.begin() + 1, oneEach.end());
+            };
+            auto bar = 0;
+            for (const auto& p : oldPlaces)
+            {
+                addGap (bar, p.firstBar);
+                bar = juce::jmax (bar, p.firstBar + p.bars);
+            }
+            addGap (bar, -1);
+        }
+
+        // 1. The signatures, bar by bar: a carried block's bars keep the signatures they had (its old SHORT BAR left
+        //    out), a gap's bars theirs; a bar nothing lands on goes on with the bar before; a SHORT BAR shortens a
+        //    block's last bar.
+        {
+            const auto sigAt = [&oldMap] (int bar) { return oldMap.segmentOfBar (bar).event; };
+            auto lastOldBar = sections.totalBars();
+            for (const auto& c : project.signatureChanges)
+                lastOldBar = juce::jmax (lastOldBar, c.bar);
+            auto newEnd = 0;
+            for (const auto& m : moves)
+                newEnd = juce::jmax (newEnd, m.block.firstBar + m.block.bars);
+            const auto limit = juce::jmax (newEnd, lastOldBar + shiftOf (lastOldBar) + 1) + 2;
+            std::vector<std::pair<int, int>> sig ((size_t) limit);
+            auto carried = std::make_pair (project.numerator, project.denominator);   // the last full bar's
+            for (int bar = 0; bar < limit; ++bar)
+            {
+                std::optional<std::pair<int, int>> here;
+                auto shortBar = false;
+                for (const auto& m : moves)
+                    if (bar >= m.block.firstBar && bar < m.block.firstBar + m.block.bars)
+                    {
+                        const auto offset = bar - m.block.firstBar;
+                        if (m.from >= 0)
+                        {
+                            const auto& p = oldPlaces[(size_t) m.from];
+                            const auto usable = juce::jmax (1, p.bars - (oldBlocks[(size_t) m.from].shortBeats() > 0 ? 1 : 0));
+                            const auto e = sigAt (p.firstBar + juce::jmin (offset, usable - 1));
+                            here = std::make_pair (e.numerator, e.denominator);
+                        }
+                        else
+                            here = carried;
+                        if (const auto beats = m.block.shortBeats(); beats > 0 && offset == m.block.bars - 1)
+                        {
+                            here = std::make_pair (beats, here->second);
+                            shortBar = true;
+                        }
+                        break;
+                    }
+                if (! here.has_value())
+                    for (const auto& g : gaps)
+                        if (bar >= g.newFrom && (g.to < 0 || bar < g.newFrom + (g.to - g.from)))
+                        {
+                            const auto e = sigAt (g.from + (bar - g.newFrom));
+                            here = std::make_pair (e.numerator, e.denominator);
+                            break;
+                        }
+                sig[(size_t) bar] = here.value_or (carried);
+                if (! shortBar)
+                    carried = sig[(size_t) bar];
+            }
+            project.numerator = sig.front().first;
+            project.denominator = sig.front().second;
+            std::vector<SignatureEvent> changes;
+            for (int bar = 1; bar < limit; ++bar)
+                if (sig[(size_t) bar] != sig[(size_t) bar - 1])
+                    changes.push_back ({ bar, sig[(size_t) bar].first, sig[(size_t) bar].second });
             project.signatureChanges = tidySignatures (project.numerator, project.denominator, changes);
         }
 
-        // 2. The new places, and what each window of the old song carries to.
+        // 2. What each window of the old song carries to: each block's (a block copied: twice; a block left out: its
+        //    music goes with it), each gap's.
         SongSections laid;
         laid.shown = true;
         for (const auto& m : moves)
             laid.blocks.push_back (m.block);
         const auto newMap = project.signatures();
         const auto newPlaces = sectionPlaces (laid, newMap);
-        const auto newEnd = newMap.beatOfBar (laid.totalBars());
         std::vector<Carry> carries;
         for (size_t i = 0; i < moves.size(); ++i)
             if (const auto from = moves[i].from; from >= 0)
@@ -16069,7 +16174,12 @@ namespace pr7s
                 const auto keptEnd = juce::jmin (oldMap.beatOfBar (p.firstBar + kept), p.start + newPlaces[i].end - newPlaces[i].start);   // (0.104.0: a shortened last bar)
                 carries.push_back ({ p.start, keptEnd, newPlaces[i].start - p.start });
             }
-        carries.push_back ({ oldEnd, std::numeric_limits<double>::infinity(), newEnd - oldEnd });   // what follows the row
+        for (const auto& g : gaps)
+        {
+            const auto from = oldMap.beatOfBar (g.from);
+            const auto to = g.to < 0 ? std::numeric_limits<double>::infinity() : oldMap.beatOfBar (g.to);
+            carries.push_back ({ from, to, newMap.beatOfBar (g.newFrom) - from });
+        }
 
         // 3. The tempo: each window starts at the tempo it had; what's inside moves with it.
         carryTempo (project, carries);
@@ -16208,41 +16318,54 @@ namespace pr7s
         if (bars > 0 && ! blocks.empty() && at < oldRowEnd - edge)
         {
             const auto unlink = [] (SongSection& b) { b.link = 0; };
+            std::vector<SongSection> laid;
             if (insert)
             {
                 for (size_t i = 0; i < oldPlaces.size(); ++i)
                 {
                     const auto& p = oldPlaces[i];
+                    auto b = blocks[i];
                     if (startBar == p.firstBar)
                     {
-                        SongSection b;
-                        b.id = project.songSections.nextId();
-                        b.name = blocks[i].name;
-                        b.bars = bars;
-                        blocks.insert (blocks.begin() + (long) i, b);
-                        break;
+                        SongSection added;
+                        added.id = project.songSections.nextId() + (int) laid.size();
+                        added.name = b.name;
+                        added.bars = bars;
+                        added.firstBar = p.firstBar;
+                        laid.push_back (added);
+                        b.firstBar += bars;
+                        laid.push_back (b);
                     }
-                    if (startBar > p.firstBar && startBar < p.firstBar + p.bars)
+                    else if (startBar > p.firstBar && startBar < p.firstBar + p.bars)
                     {
-                        unlink (blocks[i]);
-                        blocks[i].bars += bars;
-                        if (const auto over = blocks[i].bars - mostSectionBars; over > 0)   // (a block holds 64 bars at most)
+                        unlink (b);
+                        b.bars += bars;
+                        if (const auto over = b.bars - mostSectionBars; over > 0)   // (a block holds 64 bars at most)
                         {
-                            blocks[i].bars = mostSectionBars;
-                            SongSection b;
-                            b.id = project.songSections.nextId();
-                            b.name = blocks[i].name;
-                            b.bars = over;
-                            blocks.insert (blocks.begin() + (long) i + 1, b);
+                            b.bars = mostSectionBars;
+                            laid.push_back (b);
+                            SongSection rest;
+                            rest.id = project.songSections.nextId() + (int) laid.size();
+                            rest.name = b.name;
+                            rest.bars = over;
+                            rest.firstBar = b.firstBar + mostSectionBars;
+                            laid.push_back (rest);
                         }
-                        break;
+                        else
+                            laid.push_back (b);
+                    }
+                    else
+                    {
+                        if (p.firstBar > startBar)
+                            b.firstBar += bars;
+                        laid.push_back (b);
                     }
                 }
             }
             else
             {
                 const auto endBar = startBar + bars;
-                std::vector<SongSection> kept;
+                const auto newBarOf = [startBar, endBar, bars] (int bar) { return bar < startBar ? bar : bar < endBar ? startBar : bar - bars; };
                 for (size_t i = 0; i < oldPlaces.size(); ++i)
                 {
                     const auto& p = oldPlaces[i];
@@ -16253,564 +16376,17 @@ namespace pr7s
                         b.bars -= to - from;
                         unlink (b);
                     }
+                    b.firstBar = newBarOf (p.firstBar);
                     if (b.bars > 0)
-                        kept.push_back (b);
+                        laid.push_back (b);
                 }
-                blocks = kept;
             }
+            blocks = laid;
+            project.songSections.tidy();
             for (auto& b : blocks)   // (a link with one block left is no link)
                 if (b.link > 0 && std::count_if (blocks.begin(), blocks.end(), [&b] (const SongSection& o) { return o.link == b.link; }) < 2)
                     b.link = 0;
         }
-    }
-
-    //==========================================================================
-    // Linked copies (0.91.0)
-    Studio::SectionContent Studio::sectionContent (const SectionPlace& place) const
-    {
-        SectionContent content;
-        const auto tempo = project.tempoMap();
-        for (const auto& track : project.tracks)
-        {
-            if (track.frozen || track.isChannel())
-                continue;
-            auto& slices = content.tracks.emplace_back (track.id, std::vector<Part> {}).second;
-            for (const auto& part : track.parts)
-                if (auto piece = slice (part, place.start, place.end, tempo))
-                {
-                    piece->start -= place.start;
-                    slices.push_back (*piece);
-                }
-            std::stable_sort (slices.begin(), slices.end(), [] (const Part& a, const Part& b)
-            {
-                return a.start != b.start ? a.start < b.start : a.lane != b.lane ? a.lane < b.lane : a.length < b.length;
-            });
-        }
-        for (const auto& e : withLengths (project.chordTrack, project.beatsPerBar()))
-        {
-            const auto from = juce::jmax (e.beat, place.start), to = juce::jmin (e.beat + e.length, place.end);
-            if (to - from >= shortestChord)
-                content.chords.push_back ({ from - place.start, e.chord, to - from });
-        }
-        return content;
-    }
-
-    void Studio::writeSectionContent (const SectionPlace& place, const SectionContent& content)
-    {
-        const auto tempo = project.tempoMap();
-        for (const auto& [trackId, parts] : content.tracks)
-        {
-            auto* track = project.findTrack (trackId);
-            if (track == nullptr || track->frozen)
-                continue;
-            splitTrackAt (*track, place.start, tempo);
-            splitTrackAt (*track, place.end, tempo);
-            track->parts.erase (std::remove_if (track->parts.begin(), track->parts.end(),
-                                                [&] (const Part& p) { return inside (p, place.start, place.end); }),
-                                track->parts.end());
-            for (auto p : parts)
-            {
-                p.start += place.start;
-                p.id = 0;
-                track->parts.push_back (p);
-            }
-        }
-        // The chords: what was in the block cut out, the others' put in.
-        auto& ct = project.chordTrack;
-        if (sectionChords (place) != content.chords)
-        {
-            std::vector<ChordEvent> events;
-            for (const auto& e : withLengths (ct, project.beatsPerBar()))
-            {
-                if (e.beat < place.start - edge)
-                {
-                    const auto to = juce::jmin (e.beat + e.length, place.start);
-                    if (to - e.beat >= shortestChord)
-                        events.push_back ({ e.beat, e.chord, to - e.beat });
-                }
-                if (e.beat + e.length > place.end + edge)
-                {
-                    const auto from = juce::jmax (e.beat, place.end);
-                    events.push_back ({ from, e.chord, e.beat + e.length - from });
-                }
-            }
-            for (const auto& c : content.chords)
-                events.push_back ({ c.beat + place.start, c.chord, c.length });
-            ct.events = events;
-            ct.sort();
-            if (ct.autoScales)
-                ct.scales = ct.events.empty() ? std::vector<ScaleEvent> {} : scalesFromChords (ct.events, project.chordPads.key());
-        }
-    }
-
-    Studio::LinkInputs Studio::currentLinkInputs() const
-    {
-        LinkInputs in;
-        in.tracks.reserve (project.tracks.size());
-        for (const auto& track : project.tracks)
-            in.tracks.push_back ({ track.id, track.frozen || track.isChannel(), track.parts });
-        in.chords = project.chordTrack;
-        in.bpm = project.bpm;
-        in.tempoOn = project.tempoTrackOn;
-        in.tempo = project.tempoEvents;
-        in.numerator = project.numerator;
-        in.denominator = project.denominator;
-        const auto places = getSongSectionPlaces();
-        for (size_t i = 0; i < project.songSections.blocks.size(); ++i)
-        {
-            const auto& b = project.songSections.blocks[i];
-            in.blocks.emplace_back (b.id, b.link, b.bars, i < places.size() ? places[i].start : -1.0, i < places.size() ? places[i].end : -1.0);
-        }
-        return in;
-    }
-
-    bool Studio::sameLinkInputs (const LinkInputs& a, const LinkInputs& b)
-    {
-        if (a.tracks.size() != b.tracks.size() || ! (a.chords == b.chords) || a.bpm != b.bpm || a.tempoOn != b.tempoOn || a.tempo != b.tempo
-            || a.numerator != b.numerator || a.denominator != b.denominator || a.blocks != b.blocks)
-            return false;
-        for (size_t i = 0; i < a.tracks.size(); ++i)
-            if (a.tracks[i].id != b.tracks[i].id || a.tracks[i].skipped != b.tracks[i].skipped || ! a.tracks[i].parts.sharesWith (b.tracks[i].parts))
-                return false;
-        return true;
-    }
-
-    void Studio::syncLinkedSections()
-    {
-        // (0.173.0) No linked blocks: nothing to keep. The music they're made of all as last seen (every track's
-        // parts the very same list): the snapshots still hold, so nothing is sliced again. It re-sliced every
-        // linked block's every part on every undo step (a fader's release, a mute, a rename: ~2 ms on a big song).
-        const auto anyLinks = std::any_of (project.songSections.blocks.begin(), project.songSections.blocks.end(),
-                                           [] (const SongSection& b) { return b.link > 0; });
-        if (! anyLinks)
-        {
-            linksReset = false;
-            linkSnapshots.clear();
-            linkInputs.reset();
-            return;
-        }
-        auto inputs = currentLinkInputs();
-        if (! linksReset && linkInputs.has_value() && sameLinkInputs (*linkInputs, inputs))
-            return;
-        const auto& blocks = project.songSections.blocks;
-        const auto places = getSongSectionPlaces();
-        std::map<int, std::vector<int>> groups;
-        for (int i = 0; i < (int) blocks.size(); ++i)
-            if (blocks[(size_t) i].link > 0)
-                groups[blocks[(size_t) i].link].push_back (i);
-        // (0.190.0) What each block holds as sliced here, kept for the snapshot below when nothing was written
-        // (it sliced every linked block twice on every look that copied nothing).
-        std::map<int, SectionContent> sliced;
-        auto anyWritten = false;
-        if (! linksReset)
-            for (const auto& [link, members] : groups)
-            {
-                if (members.size() < 2)
-                    continue;
-                // (0.181.1, the owner's report: renders split at the section lines, later choruses' audio
-                // replaced by the first's) Track by track: a track's music is copied into the links only when
-                // it changed in exactly ONE of the linked blocks since the last look (an edit to that block).
-                // A track new since then (a Render in Place, an import), or changed in several blocks at once
-                // (a whole-song edit), is left alone: before, the first block's slice of a new render was
-                // written over every other link, cutting the clip at their edges. The chords likewise.
-                std::vector<SectionContent> now;
-                std::vector<const SectionContent*> before;
-                for (const auto i : members)
-                {
-                    now.push_back (sectionContent (places[(size_t) i]));
-                    const auto seen = linkSnapshots.find (blocks[(size_t) i].id);
-                    before.push_back (seen == linkSnapshots.end() ? nullptr : &seen->second);
-                }
-                const auto partsOf = [] (const SectionContent& c, int trackId) -> const std::vector<Part>*
-                {
-                    for (const auto& [id, parts] : c.tracks)
-                        if (id == trackId)
-                            return &parts;
-                    return nullptr;
-                };
-                // For each member: the content to write (its own, with the tracks edited elsewhere replaced).
-                std::vector<SectionContent> toWrite = now;
-                std::vector<bool> writes (members.size(), false);
-                const auto copyFrom = [&] (size_t from, auto&& copyOne)
-                {
-                    for (size_t m = 0; m < members.size(); ++m)
-                        if (m != from && blocks[(size_t) members[m]].bars == blocks[(size_t) members[from]].bars && copyOne (m))
-                            writes[m] = true;
-                };
-                for (const auto& [trackId, ignored] : now.front().tracks)
-                {
-                    int changedIn = -1, changes = 0;
-                    auto known = true;
-                    for (size_t m = 0; m < members.size(); ++m)
-                    {
-                        if (before[m] == nullptr)
-                            continue;   // (a block linked since the last look: written to, never read from)
-                        const auto* old = partsOf (*before[m], trackId);
-                        if (old == nullptr)
-                        {
-                            known = false;
-                            break;
-                        }
-                        if (*old != *partsOf (now[m], trackId))
-                        {
-                            changedIn = (int) m;
-                            ++changes;
-                        }
-                    }
-                    if (! known || changes != 1)
-                        continue;
-                    const auto& edited = *partsOf (now[(size_t) changedIn], trackId);
-                    copyFrom ((size_t) changedIn, [&] (size_t m)
-                    {
-                        for (auto& [id, parts] : toWrite[m].tracks)
-                            if (id == trackId && parts != edited)
-                            {
-                                parts = edited;
-                                return true;
-                            }
-                        return false;
-                    });
-                }
-                {
-                    int changedIn = -1, changes = 0;
-                    for (size_t m = 0; m < members.size(); ++m)
-                    {
-                        if (before[m] == nullptr)
-                            continue;
-                        if (before[m]->chords != now[m].chords)
-                        {
-                            changedIn = (int) m;
-                            ++changes;
-                        }
-                    }
-                    if (changes == 1)
-                    {
-                        const auto& edited = now[(size_t) changedIn].chords;
-                        copyFrom ((size_t) changedIn, [&] (size_t m)
-                        {
-                            if (toWrite[m].chords == edited)
-                                return false;
-                            toWrite[m].chords = edited;
-                            return true;
-                        });
-                    }
-                }
-                for (size_t m = 0; m < members.size(); ++m)
-                    if (! writes[m])
-                        sliced[blocks[(size_t) members[m]].id] = now[m];
-                for (size_t m = 0; m < members.size(); ++m)
-                    if (writes[m])
-                    {
-                        anyWritten = true;
-                        // Only the tracks that change are written (a track left as it is isn't cut at the edges).
-                        SectionContent changedOnly;
-                        changedOnly.chords = toWrite[m].chords;
-                        for (size_t t = 0; t < toWrite[m].tracks.size(); ++t)
-                            if (toWrite[m].tracks[t].second != now[m].tracks[t].second)
-                                changedOnly.tracks.push_back (toWrite[m].tracks[t]);
-                        writeSectionContent (places[(size_t) members[m]], changedOnly);
-                    }
-            }
-        linksReset = false;
-        // What every linked block holds now, for the next look.
-        std::map<int, SectionContent> seen;
-        for (const auto& [link, members] : groups)
-            if (members.size() >= 2)
-                for (const auto i : members)
-                {
-                    const auto id = blocks[(size_t) i].id;
-                    if (const auto kept = sliced.find (id); ! anyWritten && kept != sliced.end())
-                        seen[id] = std::move (kept->second);
-                    else
-                        seen[id] = sectionContent (places[(size_t) i]);
-                }
-        linkSnapshots = std::move (seen);
-        // What they were made from: after writing into the links, the song as it is now.
-        linkInputs = currentLinkInputs();
-    }
-    //==========================================================================
-    // Blocks whose chords change (0.92.0)
-    std::vector<ChordEvent> Studio::sectionChords (const SectionPlace& place) const
-    {
-        std::vector<ChordEvent> out;
-        for (const auto& e : withLengths (project.chordTrack, project.beatsPerBar()))
-        {
-            const auto from = juce::jmax (e.beat, place.start), to = juce::jmin (e.beat + e.length, place.end);
-            if (to - from >= shortestChord)
-                out.push_back ({ from - place.start, e.chord, to - from });
-        }
-        return out;
-    }
-
-    juce::int64 Studio::trackMark (const SectionPlace& place, int trackId) const
-    {
-        const auto* track = project.findTrack (trackId);
-        if (track == nullptr)
-            return 0;
-        // The notes heard inside the block, from its start (the parts' own edges don't count: a built part may be
-        // cut or glued and still hold the same notes).
-        std::vector<std::tuple<double, double, int, float>> notes;
-        for (const auto& part : track->parts)
-        {
-            // (0.263.0) A part wholly outside the block holds no counted note (a counted note starts inside its part):
-            // its notes aren't walked.
-            if (part.start + part.length <= place.start - 1.0e-9)
-                continue;
-            for (const auto& n : part.notes)
-            {
-                const auto at = part.start + n.start;
-                if (at >= place.start - 1.0e-9 && at < place.end - 1.0e-9 && n.start < part.length - 1.0e-9 && (! part.muted || part.linkCopy) && ! n.muted)   // (0.108.0: PR7-D's copies count: edits there are hand edits)
-                    notes.emplace_back (std::round ((at - place.start) * 960.0), std::round (juce::jmin (n.length, part.length - n.start) * 960.0),
-                                        n.pitch, std::round (n.velocity * 127.0f));
-            }
-        }
-        std::sort (notes.begin(), notes.end());
-        juce::int64 hash = (juce::int64) 1469598103934665603ll;
-        const auto mix = [&hash] (juce::int64 v) { hash = (hash ^ v) * (juce::int64) 1099511628211ll; };
-        for (const auto& [at, length, pitch, velocity] : notes)
-        {
-            mix ((juce::int64) at);
-            mix ((juce::int64) length);
-            mix (pitch);
-            mix ((juce::int64) velocity);
-        }
-        mix ((juce::int64) notes.size());
-        return hash;
-    }
-
-    void Studio::noteSectionBuilt (int blockId, const juce::String& composerState, const std::vector<std::pair<int, int>>& layerTracks)
-    {
-        auto& sections = project.songSections;
-        const auto index = sections.indexOf (blockId);
-        if (index < 0)
-            return;
-        const auto place = sectionPlaces (sections, project.signatures())[(size_t) index];
-        std::vector<SongSection::Lane> lanes;
-        for (const auto& [layer, track] : layerTracks)
-            lanes.push_back ({ layer, track, trackMark (place, track) });
-        for (const auto i : sections.linkedWith (index))
-        {
-            sections.blocks[(size_t) i].recipe = composerState;
-            sections.blocks[(size_t) i].lanes = lanes;
-        }
-        modified = true;   // (not an undo step of its own: the build was)
-    }
-
-    void Studio::rewriteChangedSections()
-    {
-        if (chordsReset)
-            return;
-        const auto places = getSongSectionPlaces();
-        const auto& blocks = project.songSections.blocks;
-        for (int i = 0; i < (int) blocks.size(); ++i)
-        {
-            const auto seen = chordSnapshots.find (blocks[(size_t) i].id);
-            if (seen == chordSnapshots.end() || seen->second.first != blocks[(size_t) i].bars)
-                continue;   // (a new block, or its length changed: not a chord change)
-            auto now = sectionChords (places[(size_t) i]);
-            if (! (now == seen->second.second))
-                rewriteSection (i, seen->second.second, now);
-        }
-    }
-
-    void Studio::noteSectionChords()
-    {
-        chordsReset = false;
-        std::map<int, std::pair<int, std::vector<ChordEvent>>> seen;
-        const auto places = getSongSectionPlaces();
-        const auto& blocks = project.songSections.blocks;
-        for (int i = 0; i < (int) blocks.size(); ++i)
-            seen[blocks[(size_t) i].id] = { blocks[(size_t) i].bars, sectionChords (places[(size_t) i]) };
-        chordSnapshots = std::move (seen);
-    }
-
-    void Studio::rewriteSection (int index, const std::vector<ChordEvent>& before, const std::vector<ChordEvent>& after)
-    {
-        auto& block = project.songSections.blocks[(size_t) index];
-        const auto place = getSongSectionPlaces()[(size_t) index];
-        if (after.empty())
-            return;   // (the chords taken away: the music stays as it is)
-        const auto chordAt = [] (const std::vector<ChordEvent>& chords, double rel) -> const ChordEvent*
-        {
-            const ChordEvent* found = nullptr;
-            for (const auto& c : chords)
-                if (c.beat <= rel + 1.0e-9 && rel < c.beat + c.length - 1.0e-9)
-                    found = &c;
-            if (found == nullptr)   // (in a gap: the chord before, else the first)
-                for (const auto& c : chords)
-                    if (c.beat <= rel + 1.0e-9)
-                        found = &c;
-            return found != nullptr ? found : (chords.empty() ? nullptr : &chords.front());
-        };
-        // 1. The composer's lanes the block still holds as written: built again over the new chords.
-        const auto rebuilt = rebuildSectionLanes (index, after);
-        // 2. Every other pitched track's notes in the block moved to fit the new chords (their rhythm kept).
-        for (auto& track : project.tracks)
-        {
-            if (track.frozen || ! isPitchedTrack (track) || std::find (rebuilt.begin(), rebuilt.end(), track.id) != rebuilt.end())
-                continue;
-            // (0.175.0) Read first, written only where a pitch moves: a non-const walk copied every pitched
-            // track's parts (shared with the undo history) whether or not it had notes in the block.
-            const auto& parts = std::as_const (track.parts);
-            for (size_t p = 0; p < parts.size(); ++p)
-                for (size_t i = 0; i < parts[p].notes.size(); ++i)
-                {
-                    const auto& n = parts[p].notes[i];
-                    const auto at = parts[p].start + n.start;
-                    if (at < place.start - 1.0e-9 || at >= place.end - 1.0e-9)
-                        continue;
-                    const auto* from = chordAt (before, at - place.start);
-                    const auto* to = chordAt (after, at - place.start);
-                    if (from == nullptr || to == nullptr || from->chord == to->chord)
-                        continue;
-                    const auto key = chordTrackKeyAt (at);
-                    const auto pitch = juce::jlimit (0, 127, followPitch (n.pitch, FollowMode::chordsAndScales, from->chord, key, to->chord, key));
-                    if (pitch != n.pitch)
-                        track.parts[p].notes[i].pitch = pitch;
-                }
-        }
-        // The linked copies keep the same recipe and marks (their music is the same once copied).
-        for (const auto i : project.songSections.linkedWith (index))
-            if (i != index)
-                project.songSections.blocks[(size_t) i].lanes = block.lanes;
-    }
-
-    std::vector<int> Studio::rebuildSectionLanes (int index, const std::vector<ChordEvent>& after)
-    {
-        std::vector<int> rebuilt;
-        auto& block = project.songSections.blocks[(size_t) index];
-        const auto place = getSongSectionPlaces()[(size_t) index];
-        if (after.empty() || block.recipe.isEmpty() || block.lanes.empty())
-            return rebuilt;
-        {
-            std::vector<ChordSpan> spans;
-            for (const auto& c : after)
-                spans.push_back ({ place.start + c.beat, place.start + c.beat + c.length, c.chord, chordTrackKeyAt (place.start + c.beat) });
-            auto state = ComposerState::fromString (block.recipe);
-            state.bars = block.bars;
-            state.transition = block.transition;   // (0.104.0: the block's own, whenever it was chosen)
-            // (0.202.0) The chords changed under it: a pitched lane's locked bars no longer fit them (written again);
-            // the drums' stay as kept. Bars past the block's end are let go.
-            dropPitchedBarLocks (state);
-            trimBarLocks (state, block.bars, getProject().signatures().barLengthAt (place.start));
-            auto context = getComposerContext (place.start);
-            // (0.226.0) The block's own riff, played as it was when built (before: none, so a rebuild wrote the
-            // riff's lane afresh).
-            if (const auto riff = getSongSectionRiff (index); riff.has_value() && isSongSectionRiffPlayed (index) && ! spans.empty())
-            {
-                context.myRiff = tileRiff (*riff, spans.back().end - spans.front().start, context.beatsPerBar);
-                if (const auto* saved = project.findArchitectRiff (block.riff); saved != nullptr && saved->fit && ! saved->chordsFrom)
-                    context.myRiff = fitRiffToChords (*context.myRiff, *riff, spans, context.beatsPerBar);   // (its notes onto the new chords)
-            }
-            // (0.175.0) Each lane made only when one of its tracks is still as built (not every lane, lead and
-            // solo included, before finding out none was).
-            std::map<int, LineIdea> layers;
-            const auto layerOf = [&] (int layer) -> const LineIdea&
-            {
-                auto found = layers.find (layer);
-                if (found == layers.end())
-                    found = layers.emplace (layer, composeLayer ((ComposerLayer) layer, state, spans, context)).first;
-                return found->second;
-            };
-            const auto label = sectionLabel (project.songSections.blocks, index);
-            std::map<int, int> copies;   // (0.112.0) a lane's second track on (EVERY matching track): its looser copy
-            std::map<int, int> laneTracks;   // (0.129.0) how many tracks each layer is on (a twin lead's harmony: the second)
-            for (const auto& lane : block.lanes)
-                ++laneTracks[lane.layer];
-            for (auto& lane : block.lanes)
-            {
-                const auto copy = copies[lane.layer]++;
-                auto* track = project.findTrack (lane.track);
-                if (track == nullptr || track->frozen || ! juce::isPositiveAndBelow (lane.layer, composerLayerCount)
-                    || trackMark (place, lane.track) != lane.mark)
-                    continue;   // (changed by hand since: it follows the chords instead)
-                const auto idea = doubledCopy (layerOf (lane.layer), copy, spans.front().start, laneTracks[lane.layer]);
-                track->parts.erase (std::remove_if (track->parts.begin(), track->parts.end(), [&] (const Part& p)
-                                    { return p.start >= place.start - 1.0e-9 && p.end() <= place.end + 1.0e-9; }), track->parts.end());
-                if (! idea.notes.empty())
-                {
-                    track->parts.push_back (partFromIdea (idea, spans.front().start, place.end - spans.front().start, label + ": " + idea.style));
-                    track->parts.back().id = 0;
-                    linkForPr7d (lane.track, idea, track->parts.back());   // (0.108.0)
-                }
-                rebuilt.push_back (lane.track);
-            }
-            for (auto& lane : block.lanes)
-                if (std::find (rebuilt.begin(), rebuilt.end(), lane.track) != rebuilt.end())
-                    lane.mark = trackMark (place, lane.track);
-        }
-        for (const auto i : project.songSections.linkedWith (index))
-            if (i != index)
-                project.songSections.blocks[(size_t) i].lanes = block.lanes;
-        return rebuilt;
-    }
-
-    bool Studio::isSongSectionBuilt (int index) const
-    {
-        const auto& blocks = project.songSections.blocks;
-        return juce::isPositiveAndBelow (index, (int) blocks.size()) && blocks[(size_t) index].recipe.isNotEmpty();
-    }
-
-    bool Studio::setSongSectionType (int index, const juce::String& type)
-    {
-        auto& blocks = project.songSections.blocks;
-        if (! juce::isPositiveAndBelow (index, (int) blocks.size()) || ! isSectionTypeOf (blocks[(size_t) index].name, type))
-            return false;
-        const auto found = sectionTypeNamed (blocks[(size_t) index].name, type);
-        const auto chosen = found.has_value() ? found->name : juce::String();
-        if (blocks[(size_t) index].type == chosen)
-            return true;
-        // (0.195.0) A built block's lanes the new type switches on (round seven's acoustic-led types turn the ACOUSTIC
-        // lane on) and the block has none of: their tracks found (or made) as BUILD would, before anything changes (a new
-        // track isn't an undo step, so the type change and its new lane are undone together).
-        std::vector<std::pair<int, int>> newLanes;   // (layer, track)
-        if (blocks[(size_t) index].recipe.isNotEmpty())
-        {
-            const auto before = ComposerState::fromString (blocks[(size_t) index].recipe);
-            auto after = before;
-            applySectionType (after, blocks[(size_t) index].name, chosen);
-            const auto lanesBefore = blocks[(size_t) index].lanes;
-            for (const auto l : composerLayers())
-            {
-                const auto layer = (int) l;
-                if (! after.lane (l).on || before.lane (l).on
-                    || std::any_of (lanesBefore.begin(), lanesBefore.end(), [layer] (const SongSection::Lane& lane) { return lane.layer == layer; }))
-                    continue;
-                const auto part = composerPartOf (l);
-                auto tracks = findIdeaTracks (part);
-                if (tracks.empty())
-                {
-                    const auto id = addIdeaTrack (part);   // (0.201.0: at the lane's level)
-                    if (id == 0)
-                        continue;
-                    tracks.push_back (id);
-                }
-                for (const auto track : tracks)
-                {
-                    levelEmptyTrack (track, part);   // (0.206.0)
-                    newLanes.emplace_back (layer, track);
-                }
-            }
-        }
-        const auto linked = project.songSections.linkedWith (index);
-        for (const auto i : linked)
-            blocks[(size_t) i].type = chosen;
-        auto& block = blocks[(size_t) index];
-        if (block.recipe.isNotEmpty())
-        {
-            auto state = ComposerState::fromString (block.recipe);
-            applySectionType (state, block.name, chosen);
-            for (const auto i : linked)
-                blocks[(size_t) i].recipe = state.toString();
-            if (const auto place = getSongSectionPlace (index))
-            {
-                for (const auto& [layer, track] : newLanes)   // (as written: rebuildSectionLanes writes them)
-                    block.lanes.push_back ({ layer, track, trackMark (*place, track) });
-                rebuildSectionLanes (index, sectionChords (*place));
-            }
-        }
-        changed();
-        return true;
     }
 
     bool Studio::setSongSectionTransition (int index, const juce::String& name)
@@ -16841,7 +16417,7 @@ namespace pr7s
                 moves.push_back ({ i, blocks[(size_t) i] });
             for (const auto i : linked)
                 moves[(size_t) i].block.transition = chosen;
-            if (! relayoutSections (moves, false))
+            if (! relayoutSections (moves, {}, false))
                 return false;
         }
         else
@@ -16911,6 +16487,7 @@ namespace pr7s
             }
             sections.blocks.push_back (std::move (s));
         }
+        sections.layOutEndToEnd();   // (0.283.0: a blueprint's blocks end to end from bar 1)
         // A linked copy alone (its partners left out): its own.
         for (auto& s : sections.blocks)
             if (s.link > 0 && sections.linkedWith (sections.indexOf (s.id)).size() < 2)

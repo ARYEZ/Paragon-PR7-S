@@ -1427,11 +1427,13 @@ namespace pr7s
         bool locateNextMarker (bool forward);   // Shift+N / Shift+B
 
         //======================================================================
-        // The SECTIONS row (0.90.0, engine/SongSections.h): the song as blocks end to end from bar 1. Each action is
-        // one undo step. Blocks that change place carry their music with them: every part on every track (frozen
-        // tracks stay as they are), the chords and scales, markers, automation, tempo and signature changes inside
-        // them; what comes after the last block moves by what the row grew or shrank. A block shortened loses
-        // what was past its new end; a block removed takes its music with it and the gap closes.
+        // The SECTIONS row (0.90.0, engine/SongSections.h). Since 0.283.0 (the owner: "i need to be able to create a
+        // section and drag it wherever i want") blocks lie anywhere, with gaps, in order, never overlapping. Each action
+        // is one undo step. A block that changes place carries its music with it: every part on every track (frozen
+        // tracks stay as they are), the chords and scales, markers, automation, tempo and signature changes inside it;
+        // the space it leaves stays empty. A block that lands on others pushes them (and the music in the gaps from
+        // there on) later just as far as it needs. A block shortened loses what was past its new end and leaves a gap;
+        // a block removed takes its music with it and leaves a gap.
         const SongSections& getSongSections() const noexcept { return project.songSections; }
         std::vector<SectionPlace> getSongSectionPlaces() const;
         void addSongSectionTrack();          // the row shown
@@ -1443,7 +1445,18 @@ namespace pr7s
         // A block at `index` (0 the first); everything from there on moves later by its length. (0.91.0) A name
         // already in the song: a linked copy of the last block of that name, unless `linked` is false.
         bool insertSongSection (int index, const juce::String& name, int bars, bool linked = true);
-        bool moveSongSection (int from, int to);          // to: its index once moved
+        bool moveSongSection (int from, int to);          // to: its index once moved (at that block's start, or after it moving later)
+        // (0.283.0) A block (its name; a name already in the song: a linked copy, unless `linked` is false) starting
+        // at `bar` (from 0). Dropped inside a block: before it (its first half) or after it. Its index, -1: none.
+        int placeSongSection (const juce::String& name, int bars, int bar, bool linked = true);
+        // (0.283.0) A block dragged to start at `bar`, its music with it; the space it leaves stays empty.
+        bool moveSongSectionTo (int index, int bar);
+        // (0.283.0) Where a block of `bars` bars dropped at `bar` would start (others left out: `moving`, -1 none).
+        int sectionDropBar (int bars, int bar, int moving = -1) const;
+        // (0.283.0) Where a block of `bars` dropped at `bar` among `others` (in order) starts, and where each of the
+        // others starts then: from there on each pushed only as far as the one before it reaches.
+        struct SectionDrop { int start = 0; std::vector<int> starts; };
+        static SectionDrop dropAmong (const std::vector<SongSection>& others, int bars, int bar);
         bool setSongSectionBars (int index, int bars);    // what follows moves by the change (a linked block: all of them)
         bool renameSongSection (int index, const juce::String& name);   // (a linked block: all of them)
         bool duplicateSongSection (int index, bool linked = true);      // a copy after it, its music copied (0.91.0: linked)
@@ -1469,7 +1482,7 @@ namespace pr7s
         // built again (lanes changed by hand kept). One undo step.
         bool setSongSectionTransition (int index, const juce::String& name);
         bool isSongSectionBuilt (int index) const;
-        bool removeSongSection (int index);               // and its music; the gap closes
+        bool removeSongSection (int index);               // and its music; the gap stays (0.283.0)
         // A block's place in beats (none: no such block).
         std::optional<SectionPlace> getSongSectionPlace (int index) const;
         // (0.103.0, the owner: "the scale that is set for the entire song, then for each block what chords from that
@@ -1935,8 +1948,12 @@ namespace pr7s
         mutable KeptSignatures keptSignatures;  // (0.191.0) getSignatureMap's
         // (0.90.0) The SECTIONS row's moves: the new blocks, each from an old block's index (its music carried, cut to
         // its new length) or -1 (new and empty: what was there moves on). One undo step.
+        // (0.283.0) Each block's new place is its `block.firstBar`; the music in the gaps (and after the last block)
+        // moves by the ripples at or before its old bar (a ripple: from that old bar on, that many bars later).
         struct SectionMove { int from = -1; SongSection block; };
-        bool relayoutSections (const std::vector<SectionMove>&, bool announce = true);   // (announce: changed())
+        struct SectionRipple { int fromBar = 0, bars = 0; };
+        bool relayoutSections (const std::vector<SectionMove>&, const std::vector<SectionRipple>& ripples = {}, bool announce = true);   // (announce: changed())
+        bool placeBlockAmong (const SongSection& block, int from, int bar, int leaveOut);
         void shiftSongTime (double at, double length, bool insert);   // (0.119.0: everything but the parts, which the caller moves)
         // (0.91.0) A block's music (relative to its start; part ids 0), by track id; its chords with their lengths.
         struct SectionContent
