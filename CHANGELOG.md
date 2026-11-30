@@ -2,6 +2,33 @@
 
 Each version's notes appear on its GitHub Release page.
 
+## 0.291.0
+
+**Round thirteen's choruses, part two: 20 more chorus types** from the owner's newest songs. They were read for their shapes only, never copied; the names are our own. Each type has its own guitar, bass and drums options, and keys, a second guitar (the lead lane) or an acoustic strum where the song had them, everything in 4/4 (the one triplet feel is written on a triplet grid inside 4/4). They're at the end of a chorus's TYPE list, after part one's.
+
+- **CRASHES ON THE CHORD HITS EVERY OTHER BAR.** Chords on a pushed two-bar figure rung to the next hit, the drummer crashing with the hits in the first bar of each pair over open-hat eighths, a high note on 1 and 4.
+- **THREE EIGHTHS FROM EACH OFF-BEAT HALF.** After the first downbeat the bass never plays 1 or 3: three eighths from 1-and and from 3-and, a pad stabbing on 1, 2-and and 4-and over a plain backbeat.
+- **A HELD HIT, THEN PUSHES, A BAR OF EIGHTHS ANSWERS.** A chord struck and rung a beat and a half, then pushes; the next bar answers in plain eighths, the bass with the guitar, a busy double-time kit.
+- **SIXTEENTH-PAIR HITS, A CLIMB INTO EACH.** A call bar of sixteenth pairs hit by the whole band with kick and crash, an answer bar round 2 and 3 over a backbeat, the bass climbing three steps into the next call.
+- **A BAR RUNG, THEN TWO PUSHES A STEP UNDER.** One chord rung a bar, then the next on 1, the chord a step under pushed onto 3-and and back on 4-e, crashes with the pushes.
+- **SIXTEENTH WALL WITH ONE HOLE ON TWO-E.** Almost unbroken sixteenth power chords with one silent sixteenth after beat 2, root sixteenths in the bass, open-hat eighths over a syncopated kick.
+- **TRIPLET PIANO, SKIPPING BASS.** A triplet feel in 4/4: piano triads on every triplet eighth, the bass and kick on a skipping figure, triplet hats and a tambourine on 2 and 4.
+- **KICK AND RIDE EIGHTHS, NO SNARE, PUSHED CHORDS.** The snare stops: kick and ride on straight eighths while the guitar pushes chords on 1-and, 3 and 4-and, every second bar a fuller figure.
+- **HALF-NOTE CHORDS, A SIXTEENTH PICKUP INTO THREE.** Big chords on 1 and 3, every second bar a sixteenth pickup before each, the bass with pickups into the chords, an organ on the offbeats.
+- **SNARE ON ONE, TWO AND THREE, FOUR LEFT EMPTY.** Guitar and bass on six eighths and a rested beat 4, the snare with the beats and also stopping, snare pairs over 3 and 4 in the second bar.
+- **SIXTEENTH SCALE RIFF, SNARE ON TWO, THREE-E AND FOUR.** Guitar and bass on a sixteenth scale riff in unison, up from the root and back, the snare on 2, 3-e and 4, kick pairs on 1 and 3.
+- **LOW BURSTS, A SIXTEENTH NEIGHBOUR LINE OVER.** Short syncopated low bursts on the root, a second guitar on unbroken sixteenths between two neighbouring notes, one cymbal on 2 and a tom pair after it.
+- **HALF-TIME RIFF, THE SECOND BAR PUSHED.** A two-bar half-time riff whose second bar starts on 1-and, leaning forward every other bar, crash quarters over a snare on 3.
+- **A CHORD RUN, THEN ONE HIT AND SPACE.** A bar of chords running up the scale on pushed eighths, then one chord on 2 and nothing, the drums carrying the space.
+- **SNARE EVERY SIX SIXTEENTHS, A RUNNING KICK.** The snare on 1, 2-and and 4, the kick running on nearly every off-sixteenth, the riff filling the same holes, a ride from the third bar.
+- **KICK SIXTEENTHS STOPPING FOR THE SNARE.** The kick on sixteenths all bar but the snare's beat, a low sixteenth bass drone, the guitars ringing half notes, strings answering in three stages.
+- **BALLAD, THE KICK OFF THE ONE.** A slow ballad chorus: the kick skipping 1 for 1-and and 3 under ride eighths, busy strummed chords, piano eighths, the bass moving off the one.
+- **UNISON BURST RIFF, SNARE ON TWO, TWO-A, FOUR, FOUR-A.** Guitars and bass in unison on two eighths and a sixteenth run, crash eighths over it, each backbeat doubled a sixteenth after.
+- **LOW-HIGH-LOW IN 6+4+6 OVER KICK EIGHTHS.** Big chords struck once a bar, a second guitar jumping low, high, low in 6+4+6 sixteenths, root eighths in the bass, the kick on every eighth.
+- **BASS NOTE, OFF-BEAT PAIR, SIXTEENTH RUSH.** An acoustic chorus: the low root, the chord on 1-and and 2, then sixteenth strums rushing to the bar line, a second part's off-beat pair.
+
+Can't be checked here: how they sound. Next: round thirteen's other sections.
+
 ## 0.290.0
 
 **Round thirteen's choruses, part one: 20 chorus types** from the owner's newest songs. They were read for their shapes only, never copied; the names are our own. Each type has its own guitar, bass and drums options, and keys, a second guitar (the lead lane) or an acoustic strum where the song had them, everything in 4/4. They're at the end of a chorus's TYPE list.
