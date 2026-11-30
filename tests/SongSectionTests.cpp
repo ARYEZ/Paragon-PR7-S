@@ -2599,10 +2599,10 @@ TEST_CASE ("0.105.0: a bridge's own types, every lane's options a different part
     const std::vector<juce::String> names { "HALF-TIME MELODIC", "HEAVY BUILD", "LATE-CHANGE CLIMB", "CLEAN BRIDGE",
                                             "SLIDING CHORDS", "GUITARS OUT, THEN BACK", "SLIDE OVER A HELD ROOT" };
     const auto bridge = sectionTypesFor ("Bridge");
-    REQUIRE (bridge.size() == names.size() + 1 + 9 + 11 + 14 + 1 + 6 + 8 + 9 + 12 + 3 + 6 + 22 + 3);   // (0.197.0: nine more)   // (0.184.0: eight more)   // (0.171.0: six more)   // (0.161.0: RISING BASS before the old three)   // (0.142.0: eleven more)   // (0.122.0: nine more after them)
+    REQUIRE (bridge.size() == names.size() + 1 + 9 + 11 + 14 + 1 + 6 + 8 + 9 + 12 + 3 + 6 + 22 + 3 + 25);   // (0.197.0: nine more)   // (0.184.0: eight more)   // (0.171.0: six more)   // (0.161.0: RISING BASS before the old three)   // (0.142.0: eleven more)   // (0.122.0: nine more after them)
     for (size_t i = 0; i < names.size(); ++i)
         CHECK (bridge[i].name == names[i]);
-    CHECK (bridge[names.size() + 1 + 20 + 14 + 1 + 6 + 8 + 9 + 12 + 6 + 22 + 3].name == "CREEP");   // (the old three kept after them; 0.171.0: six more before it)
+    CHECK (bridge[names.size() + 1 + 20 + 14 + 1 + 6 + 8 + 9 + 12 + 6 + 22 + 3 + 25].name == "CREEP");   // (the old three kept after them; 0.171.0: six more before it)
     CHECK (sectionTypeNamed ("Middle 8", "CLEAN BRIDGE").has_value());
     CHECK_FALSE (sectionTypeNamed ("Verse", "HEAVY BUILD").has_value());
     CHECK (sectionTypeCalled ("SLIDING CHORDS")->band == SectionType::Band::bridge);
@@ -6773,7 +6773,7 @@ TEST_CASE ("0.171.0: round five's bridge types, every lane's options a different
     for (size_t i = 0; i < names.size(); ++i)
     {
         INFO (names[i]);
-        CHECK (bridge[bridge.size() - 3 - 22 - 6 - 1 - 12 - 9 - 8 - 9 + i].name == names[i]);   // (0.184.0: eight more after them; 0.197.0: nine more)
+        CHECK (bridge[bridge.size() - 3 - 25 - 22 - 6 - 1 - 12 - 9 - 8 - 9 + i].name == names[i]);   // (0.184.0: eight more after them; 0.197.0: nine more)
         CHECK (sectionTypeCalled (names[i])->band == SectionType::Band::bridge);
         ComposerState s;
         applySectionType (s, "Bridge", names[i]);
@@ -7364,7 +7364,7 @@ TEST_CASE ("0.184.0: round six's bridge and breakdown types, every lane's option
     };
     for (size_t i = 0; i < bridges.size(); ++i)
     {
-        CHECK (bridge[bridge.size() - 3 - 22 - 6 - 1 - 3 - 12 - 9 - bridges.size() + i].name == bridges[i]);   // (before 0.197.0's nine, then CREEP, OPEN CHORDS, DRONING)
+        CHECK (bridge[bridge.size() - 3 - 25 - 22 - 6 - 1 - 3 - 12 - 9 - bridges.size() + i].name == bridges[i]);   // (before 0.197.0's nine, then CREEP, OPEN CHORDS, DRONING)
         checkType ("Bridge", bridges[i], SectionType::Band::bridge);
     }
     for (size_t i = 0; i < breakdowns.size(); ++i)
@@ -8415,7 +8415,7 @@ TEST_CASE ("0.197.0: round seven's bridge and breakdown types, every lane's opti
     const std::set<juce::String> withLead { "REPEATED-NOTE LINE IN 3+3+2", "CHORDS UNDER A HELD HIGH THIRD" };
     const auto bridge = sectionTypesFor ("Bridge");
     const auto breakdown = sectionTypesFor ("Breakdown");
-    CHECK (bridge[bridge.size() - 3 - 22 - 6 - 1 - 3 - 12 - bridges.size() - 1].name == "RIDE AND BASS SIXTEENTHS UNDER A CLEAN ARPEGGIO");
+    CHECK (bridge[bridge.size() - 3 - 25 - 22 - 6 - 1 - 3 - 12 - bridges.size() - 1].name == "RIDE AND BASS SIXTEENTHS UNDER A CLEAN ARPEGGIO");
     CHECK (bridge[bridge.size() - 3].name == "CREEP");
     CHECK (breakdown[breakdown.size() - 2 - 12 - 3 - 6 - 2 - 2 - breakdowns.size() - 1].name == "HALF-STEP FALL OVER THE OPEN ROOT");
     CHECK (breakdown[breakdown.size() - 2].name == "HEAVY CHUG");
@@ -8429,7 +8429,7 @@ TEST_CASE ("0.197.0: round seven's bridge and breakdown types, every lane's opti
     std::vector<std::pair<juce::String, juce::String>> all;   // (section, type)
     for (size_t i = 0; i < bridges.size(); ++i)
     {
-        CHECK (bridge[bridge.size() - 3 - 22 - 6 - 1 - 3 - 12 - bridges.size() + i].name == bridges[i]);   // (before CREEP, OPEN CHORDS, DRONING)
+        CHECK (bridge[bridge.size() - 3 - 25 - 22 - 6 - 1 - 3 - 12 - bridges.size() + i].name == bridges[i]);   // (before CREEP, OPEN CHORDS, DRONING)
         all.push_back ({ "Bridge", bridges[i] });
     }
     for (size_t i = 0; i < breakdowns.size(); ++i)
@@ -10764,7 +10764,7 @@ TEST_CASE ("0.242.0: round ten's pre-choruses, post-chorus, bridges and breakdow
     CHECK (post[31].name == "ANTHEM HITS ON TWO, THREE-AND, FOUR-AND");
     CHECK (sectionTypesFor ("Interlude")[31].name == "ANTHEM HITS ON TWO, THREE-AND, FOUR-AND");
     for (size_t i = 0; i < bridges.size(); ++i)
-        CHECK (bridge[bridge.size() - 3 - 3 - 22 - bridges.size() + i].name == bridges[i]);
+        CHECK (bridge[bridge.size() - 3 - 25 - 3 - 22 - bridges.size() + i].name == bridges[i]);
     for (size_t i = 0; i < breakdowns.size(); ++i)
         CHECK (breakdown[breakdown.size() - 2 - 2 - 12 - breakdowns.size() + i].name == breakdowns[i]);
 
@@ -11688,7 +11688,7 @@ TEST_CASE ("0.255.0: round eleven's bridges, every lane's options a different pa
                                                "A NOTE CLIMBING A STEP A BEAT OVER A HELD OCTAVE" };
     const auto bridge = sectionTypesFor ("Bridge");
     for (size_t i = 0; i < bridges.size(); ++i)
-        CHECK (bridge[bridge.size() - 3 - 3 - bridges.size() + i].name == bridges[i]);
+        CHECK (bridge[bridge.size() - 3 - 25 - 3 - bridges.size() + i].name == bridges[i]);
     CHECK (bridge[bridge.size() - 3].name == "CREEP");
     const auto key = [] (const LineIdea& idea)
     {
@@ -13200,4 +13200,162 @@ TEST_CASE ("0.292.0: round thirteen's pre-chorus and interlude types, every lane
         CHECK (! bar2.empty());
         CHECK (*bar2.rbegin() <= 6);
     }
+}
+
+TEST_CASE ("0.293.0: round thirteen's bridge types, every lane's options a different part", "[sections][types][bridge293]")
+{
+    const ComposerContext c;
+    const auto spans = cleanSpans();   // (A minor: Am F C G, a bar each, 8 bars)
+    const std::vector<juce::String> bridges {
+        "LATE HITS GROW A HALF-STEP PICKUP",
+        "FIFTEEN-EIGHTH CELL ROLLING OVER THE BAR LINES",
+        "ROOT ON ONE, A FALLING HALF STEP ABOVE, RIDE ONLY",
+        "ROOT ON ONE, A FOURTH STAB ON THREE-AND, BONGOS UNDER",
+        "LOW PEDAL QUARTERS, KICK AND TOMS RUN FROM TWO-A",
+        "KICK EIGHTHS, SNARE PAIR ON THREE, TOM PAIR NEXT BAR",
+        "ONE AND TWO-AND, A RUN-IN EACH BAR",
+        "THREE ON, THREE OFF BURSTS",
+        "HALF-NOTE CHORDS OVER A PICKED EIGHTH LINE",
+        "BASS TO ONE NOTE EVERY TWO BARS, TOMS ON THREE",
+        "BASS DRONE UNDER A FLAT-TWO CHUG, SNARE ON THREE",
+        "CRASHED 3+3 BAR, SINGLE-NOTE ANSWER BAR",
+        "HATS ALONE ON THE DOTTED QUARTERS, THEN THE KICK STORM",
+        "RIDE FIGURE OVER ONE NOTE, NO BACKBEAT",
+        "TWO OFF-BEAT STABS, A BAR OF AIR, THEN THE BASS",
+        "TWO STABS AND A GAP, SIXTEENTHS FILL THE GAP LATER",
+        "BACK-HALF SURGE, THEN THE WHOLE BAR",
+        "BAND OUT, A SNARE BUILD, HIGH DYADS IN HALF NOTES",
+        "BURSTS OF SIX, TOMS IN THE GAPS",
+        "DOTTED BAR, OFF-BEAT BAR",
+        "SHUFFLE, NO KICK, CYMBALS ON THE SHUFFLE",
+        "KICK ON ONE, STRINGS ON THE OFF-BEATS",
+        "BAND HOLDS, BASS STABS UP HIGH, SIXTEENTH HATS",
+        "NINE-BEAT RIFF OVER FOUR-FOUR",
+        "SWAY TO THE FLAT SIX OVER A SIXTEENTH DRONE" };
+    // Before CREEP, OPEN CHORDS and DRONING.
+    const auto bridge = sectionTypesFor ("Bridge");
+    for (size_t i = 0; i < bridges.size(); ++i)
+        CHECK (bridge[bridge.size() - 3 - bridges.size() + i].name == bridges[i]);
+    CHECK (bridge[bridge.size() - 3].name == "CREEP");
+    const auto key = [] (const LineIdea& idea)
+    {
+        juce::String k;
+        for (const auto& n : idea.notes)
+            k << n.pitch << "@" << juce::roundToInt (n.beat * 96.0) << "/" << juce::roundToInt (n.length * 96.0) << (n.harmony ? "h" : "") << ";";
+        return k;
+    };
+    for (const auto& name : bridges)
+    {
+        INFO (name);
+        REQUIRE (sectionTypeCalled (name).has_value());
+        CHECK (sectionTypeCalled (name)->band == SectionType::Band::bridge);
+        ComposerState s;
+        applySectionType (s, "Bridge", name);
+        REQUIRE (s.sectionType == name);
+        int lanes = 0;
+        for (const auto l : composerLayers())
+        {
+            const auto options = baseSectionApproaches (s, l);
+            if (options.isEmpty())
+                continue;
+            ++lanes;
+            if (l == ComposerLayer::bass)
+                CHECK (options[options.size() - 1] == "LOCKED WITH THE KICK");
+            const auto choices = composerChoices (l, s, spans, c);
+            REQUIRE (choices.size() == (size_t) sectionApproaches (s, l).size());
+            std::set<juce::String> seen;
+            for (size_t o = 0; o < choices.size(); ++o)
+            {
+                const auto option = sectionApproaches (s, l)[(int) o];
+                INFO (composerLayerName (l) << " " << o << " " << option);
+                CHECK (seen.insert (key (choices[o])).second);
+                if (option != "OUT" && option != "SILENT")
+                    CHECK (! choices[o].notes.empty());
+                for (const auto& n : choices[o].notes)
+                {
+                    CHECK (n.beat < 32.0 - 1.0e-6);
+                    CHECK (n.pitch > 0);
+                }
+            }
+        }
+        CHECK (lanes >= 4);
+    }
+
+    const auto laneOf = [&] (const juce::String& type, ComposerLayer l, int option)
+    {
+        ComposerState s;
+        applySectionType (s, "Bridge", type);
+        s.lane (l).approach = option;
+        return composeLayer (l, s, spans, c);
+    };
+    const auto starts = [] (const LineIdea& idea, double from, double to, int note = -1)
+    {
+        std::set<int> steps;
+        for (const auto& n : idea.notes)
+            if (n.beat >= from - 1.0e-6 && n.beat < to - 1.0e-6 && (note < 0 || n.pitch == note))
+                steps.insert (juce::roundToInt ((n.beat - from) * 4.0));
+        return steps;
+    };
+    // The late hits: only 3, 3-a, 4-e and 4-and in the first bar; the pickup from the e of 1 in the second half.
+    {
+        const auto guitar = laneOf ("LATE HITS GROW A HALF-STEP PICKUP", ComposerLayer::guitar, 0);
+        CHECK (starts (guitar, 0.0, 4.0) == std::set<int> { 8, 11, 13, 14 });
+        CHECK (starts (guitar, 16.0, 20.0) == std::set<int> { 1, 2, 3, 4, 8, 11, 13, 14 });
+    }
+    // The fifteen-eighth cell: the fifth on 1, the flat five on 3, and the second pass starting on the and of 4 (7.5 beats).
+    {
+        const auto guitar = laneOf ("FIFTEEN-EIGHTH CELL ROLLING OVER THE BAR LINES", ComposerLayer::guitar, 0);
+        std::set<int> halves;
+        for (const auto& n : guitar.notes)
+            if (n.beat < 16.0)
+                halves.insert (juce::roundToInt (n.beat * 2.0));
+        CHECK (halves.count (0) == 1);
+        CHECK (halves.count (4) == 1);
+        CHECK (halves.count (15) == 1);   // (the second pass)
+        CHECK (halves.count (30) == 1);   // (the third)
+        CHECK (halves.count (8) == 0);
+    }
+    // The bongos weave under the funk kit; the other option has none.
+    {
+        int bongos = 0;
+        for (const auto& n : laneOf ("ROOT ON ONE, A FOURTH STAB ON THREE-AND, BONGOS UNDER", ComposerLayer::drums, 0).notes)
+            bongos += n.pitch == 60 || n.pitch == 61 ? 1 : 0;
+        CHECK (bongos > 0);
+        for (const auto& n : laneOf ("ROOT ON ONE, A FOURTH STAB ON THREE-AND, BONGOS UNDER", ComposerLayer::drums, 1).notes)
+            CHECK ((n.pitch != 60 && n.pitch != 61));
+    }
+    // The shuffle: every guitar strum on the triplet grid; no kick until the last bar.
+    {
+        for (const auto& n : laneOf ("SHUFFLE, NO KICK, CYMBALS ON THE SHUFFLE", ComposerLayer::guitar, 0).notes)
+        {
+            const auto third = n.beat * 3.0;
+            CHECK (std::abs (third - std::round (third)) < 0.08);   // (a strum spreads its notes a little)
+        }
+        for (const auto& n : laneOf ("SHUFFLE, NO KICK, CYMBALS ON THE SHUFFLE", ComposerLayer::drums, 0).notes)
+            if (n.pitch == GmDrum::kick)
+                CHECK (n.beat >= 28.0 - 1.0e-6);
+    }
+    // The nine-beat riff comes round on beats 9 and 18, crossing the bar lines.
+    {
+        const auto guitar = laneOf ("NINE-BEAT RIFF OVER FOUR-FOUR", ComposerLayer::guitar, 0);
+        std::set<int> beats;
+        for (const auto& n : guitar.notes)
+            beats.insert (juce::roundToInt (n.beat * 2.0));
+        CHECK (beats.count (18) == 1);
+        CHECK (beats.count (36) == 1);
+        CHECK (beats.count (16) == 0);
+    }
+    // The sway: the second bar's chord (F) with its fifth raised (C sharp).
+    {
+        bool raised = false;
+        for (const auto& n : laneOf ("SWAY TO THE FLAT SIX OVER A SIXTEENTH DRONE", ComposerLayer::guitar, 0).notes)
+            raised = raised || (n.beat >= 4.0 - 1.0e-6 && n.beat < 8.0 && n.pitch % 12 == 1);
+        CHECK (raised);
+    }
+    // No backbeat under the kick and tom run: kicks from 2-a through 4.
+    CHECK (starts (laneOf ("LOW PEDAL QUARTERS, KICK AND TOMS RUN FROM TWO-A", ComposerLayer::drums, 0), 4.0, 8.0, GmDrum::kick) == std::set<int> { 1, 7, 8, 9, 10, 11, 12, 14 });
+    // The ride-only bridge has no snare until its build.
+    for (const auto& n : laneOf ("RIDE FIGURE OVER ONE NOTE, NO BACKBEAT", ComposerLayer::drums, 0).notes)
+        if (n.pitch == GmDrum::snare)
+            CHECK (n.beat >= 24.0 - 1.0e-6);
 }

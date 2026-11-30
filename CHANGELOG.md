@@ -2,6 +2,38 @@
 
 Each version's notes appear on its GitHub Release page.
 
+## 0.293.0
+
+**Round thirteen's bridges: 25 more bridge types** from the owner's newest songs. They were read for their shapes only, never copied; the names are our own. Each type has its own guitar, bass and drums options, and keys or a second guitar (the lead lane) where the song had them, everything in 4/4 (the shuffle is written on a triplet grid inside 4/4, the nine-beat riff simply runs across the bar lines). They're in a bridge's TYPE list before CREEP, OPEN CHORDS and DRONING.
+
+- **LATE HITS GROW A HALF-STEP PICKUP.** The whole band hitting only on 3, 3-a, 4-e and 4-and, then a half-step pickup from the e of 1 with a busy ride groove under it.
+- **FIFTEEN-EIGHTH CELL ROLLING OVER THE BAR LINES.** A cell of held power chords fifteen eighths long looped in four so it starts somewhere new each time, crash and china quarters keeping the bar.
+- **ROOT ON ONE, A FALLING HALF STEP ABOVE, RIDE ONLY.** Almost empty: a low root on 1, two high notes falling a half step on 2 and 2-and, only a ride and a kick with a crash, a busier ride in the second half.
+- **ROOT ON ONE, A FOURTH STAB ON THREE-AND, BONGOS UNDER.** Two guitar notes a bar, the low root on 1 and a fourth dyad on 3-and, over a busy, quiet funk kit with bongos; the bass runs into every fourth bar.
+- **LOW PEDAL QUARTERS, KICK AND TOMS RUN FROM TWO-A.** No backbeat: kick and toms in unison sixteenths from 2-a to 4 and a cymbal on 4-and, under a low root in quarters with a top note changing each bar.
+- **KICK EIGHTHS, SNARE PAIR ON THREE, TOM PAIR NEXT BAR.** The kick on every eighth with no hats, a snare pair on 3 and 3-and, then the toms on the same pair, power chords in eighths a chord for two bars.
+- **ONE AND TWO-AND, A RUN-IN EACH BAR.** Chords struck on 1 and the and of 2 and held, the low guitar running three sixteenths up into every bar line.
+- **THREE ON, THREE OFF BURSTS.** A muted low root in bursts of three sixteenths with three-sixteenth holes, every second bar cut off after beat 2, over a half-time kit.
+- **HALF-NOTE CHORDS OVER A PICKED EIGHTH LINE.** One guitar striking the chord on 1 and 3, another picking steady eighths through it, root eighths under, the ride and pedal hat on the eighths together.
+- **BASS TO ONE NOTE EVERY TWO BARS, TOMS ON THREE.** The bass down to one low root every two bars under a high one-note quarter pulse, the kit turning to kick and toms in the middle of the bar.
+- **BASS DRONE UNDER A FLAT-TWO CHUG, SNARE ON THREE.** Three stages: one low chord a bar with open hats, then a root and flat-two chug over one held bass root and a half-time snare, then chords rung under crash quarters.
+- **CRASHED 3+3 BAR, SINGLE-NOTE ANSWER BAR.** A two-bar turn: full chords in threes with crashes on 1, 1-a and 2-and and the snare only on 4, answered by a bar of single notes with the snare off the beat.
+- **HATS ALONE ON THE DOTTED QUARTERS, THEN THE KICK STORM.** Hats alone on the dotted quarters over one low note a bar, then a double-kick figure under the riff's first half, then the backbeat back.
+- **RIDE FIGURE OVER ONE NOTE, NO BACKBEAT.** No snare: one ride figure with a china on 1-and, a kick and crash every third bar, a guitar picking one low note in eighths, a snare build to end.
+- **TWO OFF-BEAT STABS, A BAR OF AIR, THEN THE BASS.** One guitar playing two short chords on 1-and and 2-and, then nothing for a bar; halfway the bass comes in with a busy eighth riff.
+- **TWO STABS AND A GAP, SIXTEENTHS FILL THE GAP LATER.** Pairs of stabs on each half of the bar, the next bar only the first group and a gap; from halfway the gap fills with sixteenths.
+- **BACK-HALF SURGE, THEN THE WHOLE BAR.** A build: a chord rung on 1 and seven sixteenths surging through the back half with the kick and crash, growing to the whole bar and stopping halfway into a tom roll.
+- **BAND OUT, A SNARE BUILD, HIGH DYADS IN HALF NOTES.** Root eighths with the kit mostly out, a snare build, then half time, a high two-note shape climbing in half notes and a high note in quarters to end.
+- **BURSTS OF SIX, TOMS IN THE GAPS.** Guitars and bass in two six-sixteenth bursts a bar, the kick with them, the toms answering and the crashes on a 3+3+2 of the bursts.
+- **DOTTED BAR, OFF-BEAT BAR.** Three chords a dotted quarter apart with the crash, then a bar of chords on the off-beats with the kick, root eighths under both.
+- **SHUFFLE, NO KICK, CYMBALS ON THE SHUFFLE.** A shuffle with the kick gone: the snare on 2 and 4, a crash on the shuffle's notes, two high open chords strummed in turn; the kick back in the last bar.
+- **KICK ON ONE, STRINGS ON THE OFF-BEATS.** The band down to a kick on 1, a hat and shaker on 2 and 4, a held low bass and short string chords on the off-beats, the guitars out.
+- **BAND HOLDS, BASS STABS UP HIGH, SIXTEENTH HATS.** The guitars holding one soft chord a bar, the bass stabbing two high notes a dotted eighth apart, sixteenth hats, the last two bars building in threes.
+- **NINE-BEAT RIFF OVER FOUR-FOUR.** Bass and guitar in unison on one slow riff nine beats long, so over four it starts a beat later each time, a plain beat under it.
+- **SWAY TO THE FLAT SIX OVER A SIXTEENTH DRONE.** One chord a bar swaying between the section's chord and the same chord with its fifth raised a half step, over one note in sixteenths and a sparse kit.
+
+Can't be checked here: how they sound. Next: round thirteen's other sections.
+
 ## 0.292.0
 
 **Round thirteen's pre-choruses and post-choruses / interludes: 12 more types** from the owner's newest songs. They were read for their shapes only, never copied; the names are our own. Each type has its own guitar, bass and drums options, and keys or a high second guitar (the lead lane) where the song had them, everything in 4/4. The pre-choruses are after the pre-chorus's own types (before the verse's); the post-chorus / interlude ones after theirs.
