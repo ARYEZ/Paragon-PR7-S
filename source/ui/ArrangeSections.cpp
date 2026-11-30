@@ -104,8 +104,9 @@ juce::Rectangle<float> ArrangeView::getSectionBounds (int index) const
         return {};
     const auto& signatures = studio.getSignatureMap();   // (0.229.0: the kept map, not a new one per block)
     const auto bar = shownSectionStarts()[(size_t) index];
+    const auto bars = isSectionResizing() && dragMoved && index == sectionDragFrom ? sectionResizeBars : blocks[(size_t) index].bars;
     const auto x1 = timeline.xForBeat (signatures.beatOfBar (bar));
-    const auto x2 = timeline.xForBeat (signatures.beatOfBar (bar + blocks[(size_t) index].bars));
+    const auto x2 = timeline.xForBeat (signatures.beatOfBar (bar + bars));
     return { x1 + 1.0f, area.getY(), juce::jmax (3.0f, x2 - x1 - 2.0f), area.getHeight() };
 }
 
