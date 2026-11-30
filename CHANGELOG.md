@@ -2,6 +2,25 @@
 
 Each version's notes appear on its GitHub Release page.
 
+## 0.294.0
+
+**Round thirteen's breakdowns: 12 more breakdown types** from the owner's newest songs. They were read for their shapes only, never copied; the names are our own. Each type has its own guitar, bass and drums options, and keys, a second guitar (the lead lane) or the acoustic where the song had them, everything in 4/4. They're in a breakdown's TYPE list before HEAVY CHUG and STACCATO CHUG.
+
+- **BONGOS AND TOMS, NO SNARE, UNDER A LOW PEDAL.** A low muted pedal with a hole on 2 (the flat seven and the root in turn), the bass an octave down, over a tribal kit of kick, toms and bongos with no snare; a tom run to end.
+- **RUNG BARS, TWO LATE STRUMS, SIDESTICK ON TWO.** The band down to one acoustic: a chord rung three beats, then two quick strums pushing into the next bar, a sidestick on 2, a high pad note every other bar and a building last bar. Choosing it turns the ACOUSTIC lane on.
+- **EMPTY FRONT HALF, UNISON STUTTER IN THE BACK.** Nothing in the first half of the bar but a kick and the china; the whole band stutters six sixteenths over 3 and 4, every fourth bar two hits a half step up.
+- **BASS RIFF, HIGH NOTES ON TWO, THREE AND FOUR.** The guitar out: the bass alone on an eighth riff (root, flat seven, second), the guitar answering with single high chord tones on 2, 3 and 4 every other bar; no drums, or ride quarters.
+- **TWO ON ONE, ONE ON TWO, THEN SILENCE.** The band hits the first two sixteenths and beat 2, then silence with quarter hats; later muted chugs and the kick and snare fill the silence, a snare roll to end.
+- **FOUR FROM ONE-A, THREE FROM FOUR, BELL SIXTEENTHS.** Two short unison bursts with the kick over ride bell sixteenths and no snare, a second guitar's soft chord on 4.
+- **PEDAL HAT EIGHTHS ALONE, A LONE KICK EVERY OTHER BAR.** A long quiet middle: the pedal hat in eighths, a lone kick on the a of 2 every other bar, a snare on 3 from halfway, chords rung two bars.
+- **BASS RIFF UNDER HAT SIXTEENTHS, CHINA ANSWERS.** The guitars out: the bass alone on the root and the flat two under closed-hat sixteenths, china pairs filling the holes every other bar.
+- **A CHORD EVERY TWO BARS OVER THE FLOOR.** The kick on every quarter and no backbeat, a power chord every second bar rung, a three-note low synth cell keeping time.
+- **BASS ON TWO AND FOUR UNDER HIGH QUARTERS.** High chords on every quarter, the bass only on 2 and 4, the kick on 1 and the snare on 3: nothing doubled; a low riff can join halfway.
+- **TWO-BAR CLUSTER RIFF, CRASH ON ONE AND THREE.** Dense chromatic chords (the power chord with the half and whole step above the root) in a two-bar riff, the second bar leaving 1 empty, a crash on 1 and 3.
+- **THREE DOTTED STABS, THEN SPACE.** Three stabs a dotted eighth apart with the kick and open hat, then space; a broken answer every other bar, toms in the gaps.
+
+Can't be checked here: how they sound. Next: round thirteen's other sections.
+
 ## 0.293.0
 
 **Round thirteen's bridges: 25 more bridge types** from the owner's newest songs. They were read for their shapes only, never copied; the names are our own. Each type has its own guitar, bass and drums options, and keys or a second guitar (the lead lane) where the song had them, everything in 4/4 (the shuffle is written on a triplet grid inside 4/4, the nine-beat riff simply runs across the bar lines). They're in a bridge's TYPE list before CREEP, OPEN CHORDS and DRONING.

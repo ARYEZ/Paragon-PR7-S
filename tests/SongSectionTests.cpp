@@ -2777,11 +2777,11 @@ TEST_CASE ("0.109.0: a breakdown's own types, every lane's options a different p
     const std::vector<juce::String> names { "CHROMATIC CRAWL", "HIT & HOLD, THEN CARPET", "CHUG & SQUEAL", "DOTTED TRITONE PUSH", "TRIPLET CLUSTER",
                                             "GAPPED SIXTEENTHS", "THREES & TWOS", "CALL & CHUG", "HALF-TIME OPEN CHORDS", "OFF-BEAT GALLOPS" };
     const auto breakdown = sectionTypesFor ("Breakdown");
-    REQUIRE (breakdown.size() == names.size() + 6 + 4 + 5 + 4 + 3 + 5 + 2 + 2 + 3 + 12 + 2);   // (0.197.0: five more)   // (0.184.0: three more)   // (0.142.0: five more)   // (0.122.0: four more after them)
+    REQUIRE (breakdown.size() == names.size() + 6 + 4 + 5 + 4 + 3 + 5 + 2 + 2 + 3 + 12 + 2 + 12);   // (0.197.0: five more)   // (0.184.0: three more)   // (0.142.0: five more)   // (0.122.0: four more after them)
     for (size_t i = 0; i < names.size(); ++i)
         CHECK (breakdown[i].name == names[i]);
-    CHECK (breakdown[names.size() + 6 + 9 + 4 + 3 + 5 + 2 + 3 + 12 + 2].name == "HEAVY CHUG");   // (the old two kept after them)
-    CHECK (breakdown[names.size() + 6 + 10 + 4 + 3 + 5 + 2 + 3 + 12 + 2].name == "STACCATO CHUG");
+    CHECK (breakdown[names.size() + 6 + 9 + 4 + 3 + 5 + 2 + 3 + 12 + 2 + 12].name == "HEAVY CHUG");   // (the old two kept after them)
+    CHECK (breakdown[names.size() + 6 + 10 + 4 + 3 + 5 + 2 + 3 + 12 + 2 + 12].name == "STACCATO CHUG");
     CHECK_FALSE (sectionTypeNamed ("Verse", "CALL & CHUG").has_value());
     for (const auto& name : names)
         CHECK (sectionTypeCalled (name)->band == SectionType::Band::breakdown);
@@ -7369,7 +7369,7 @@ TEST_CASE ("0.184.0: round six's bridge and breakdown types, every lane's option
     }
     for (size_t i = 0; i < breakdowns.size(); ++i)
     {
-        CHECK (breakdown[breakdown.size() - 2 - 12 - 3 - 6 - 2 - 2 - 5 - breakdowns.size() + i].name == breakdowns[i]);   // (before 0.197.0's five, then HEAVY CHUG, STACCATO CHUG)
+        CHECK (breakdown[breakdown.size() - 2 - 12 - 12 - 3 - 6 - 2 - 2 - 5 - breakdowns.size() + i].name == breakdowns[i]);   // (before 0.197.0's five, then HEAVY CHUG, STACCATO CHUG)
         checkType ("Breakdown", breakdowns[i], SectionType::Band::breakdown);
     }
 
@@ -8417,7 +8417,7 @@ TEST_CASE ("0.197.0: round seven's bridge and breakdown types, every lane's opti
     const auto breakdown = sectionTypesFor ("Breakdown");
     CHECK (bridge[bridge.size() - 3 - 25 - 22 - 6 - 1 - 3 - 12 - bridges.size() - 1].name == "RIDE AND BASS SIXTEENTHS UNDER A CLEAN ARPEGGIO");
     CHECK (bridge[bridge.size() - 3].name == "CREEP");
-    CHECK (breakdown[breakdown.size() - 2 - 12 - 3 - 6 - 2 - 2 - breakdowns.size() - 1].name == "HALF-STEP FALL OVER THE OPEN ROOT");
+    CHECK (breakdown[breakdown.size() - 2 - 12 - 12 - 3 - 6 - 2 - 2 - breakdowns.size() - 1].name == "HALF-STEP FALL OVER THE OPEN ROOT");
     CHECK (breakdown[breakdown.size() - 2].name == "HEAVY CHUG");
     const auto key = [] (const LineIdea& idea)
     {
@@ -8434,7 +8434,7 @@ TEST_CASE ("0.197.0: round seven's bridge and breakdown types, every lane's opti
     }
     for (size_t i = 0; i < breakdowns.size(); ++i)
     {
-        CHECK (breakdown[breakdown.size() - 2 - 12 - 3 - 6 - 2 - 2 - breakdowns.size() + i].name == breakdowns[i]);   // (before HEAVY CHUG, STACCATO CHUG)
+        CHECK (breakdown[breakdown.size() - 2 - 12 - 12 - 3 - 6 - 2 - 2 - breakdowns.size() + i].name == breakdowns[i]);   // (before HEAVY CHUG, STACCATO CHUG)
         all.push_back ({ "Breakdown", breakdowns[i] });
     }
     CHECK (sectionTypeNamed ("Middle 8", "TOM CARPET, SNARE ON THE OFF-BEATS").has_value());
@@ -10766,7 +10766,7 @@ TEST_CASE ("0.242.0: round ten's pre-choruses, post-chorus, bridges and breakdow
     for (size_t i = 0; i < bridges.size(); ++i)
         CHECK (bridge[bridge.size() - 3 - 25 - 3 - 22 - bridges.size() + i].name == bridges[i]);
     for (size_t i = 0; i < breakdowns.size(); ++i)
-        CHECK (breakdown[breakdown.size() - 2 - 2 - 12 - breakdowns.size() + i].name == breakdowns[i]);
+        CHECK (breakdown[breakdown.size() - 2 - 12 - 2 - 12 - breakdowns.size() + i].name == breakdowns[i]);
 
     const auto key = [] (const LineIdea& idea)
     {
@@ -11777,7 +11777,7 @@ TEST_CASE ("0.256.0: round eleven's breakdowns, every lane's options a different
         "HOOK OVER HELD ROOTS, KICK ON ONE AND FOUR-AND" };
     const auto breakdown = sectionTypesFor ("Breakdown");
     for (size_t i = 0; i < breakdowns.size(); ++i)
-        CHECK (breakdown[breakdown.size() - 2 - 2 - breakdowns.size() + i].name == breakdowns[i]);
+        CHECK (breakdown[breakdown.size() - 2 - 12 - 2 - breakdowns.size() + i].name == breakdowns[i]);
     CHECK (breakdown[breakdown.size() - 2].name == "HEAVY CHUG");
     const auto key = [] (const LineIdea& idea)
     {
@@ -13358,4 +13358,128 @@ TEST_CASE ("0.293.0: round thirteen's bridge types, every lane's options a diffe
     for (const auto& n : laneOf ("RIDE FIGURE OVER ONE NOTE, NO BACKBEAT", ComposerLayer::drums, 0).notes)
         if (n.pitch == GmDrum::snare)
             CHECK (n.beat >= 24.0 - 1.0e-6);
+}
+
+TEST_CASE ("0.294.0: round thirteen's breakdown types, every lane's options a different part", "[sections][types][breakdown294]")
+{
+    const ComposerContext c;
+    const auto spans = cleanSpans();   // (A minor: Am F C G, a bar each, 8 bars)
+    const std::vector<juce::String> breakdowns {
+        "BONGOS AND TOMS, NO SNARE, UNDER A LOW PEDAL",
+        "RUNG BARS, TWO LATE STRUMS, SIDESTICK ON TWO",
+        "EMPTY FRONT HALF, UNISON STUTTER IN THE BACK",
+        "BASS RIFF, HIGH NOTES ON TWO, THREE AND FOUR",
+        "TWO ON ONE, ONE ON TWO, THEN SILENCE",
+        "FOUR FROM ONE-A, THREE FROM FOUR, BELL SIXTEENTHS",
+        "PEDAL HAT EIGHTHS ALONE, A LONE KICK EVERY OTHER BAR",
+        "BASS RIFF UNDER HAT SIXTEENTHS, CHINA ANSWERS",
+        "A CHORD EVERY TWO BARS OVER THE FLOOR",
+        "BASS ON TWO AND FOUR UNDER HIGH QUARTERS",
+        "TWO-BAR CLUSTER RIFF, CRASH ON ONE AND THREE",
+        "THREE DOTTED STABS, THEN SPACE" };
+    // Before HEAVY CHUG and STACCATO CHUG.
+    const auto breakdown = sectionTypesFor ("Breakdown");
+    for (size_t i = 0; i < breakdowns.size(); ++i)
+        CHECK (breakdown[breakdown.size() - 2 - breakdowns.size() + i].name == breakdowns[i]);
+    CHECK (breakdown[breakdown.size() - 2].name == "HEAVY CHUG");
+    const auto key = [] (const LineIdea& idea)
+    {
+        juce::String k;
+        for (const auto& n : idea.notes)
+            k << n.pitch << "@" << juce::roundToInt (n.beat * 96.0) << "/" << juce::roundToInt (n.length * 96.0) << (n.harmony ? "h" : "") << ";";
+        return k;
+    };
+    for (const auto& name : breakdowns)
+    {
+        INFO (name);
+        REQUIRE (sectionTypeCalled (name).has_value());
+        CHECK (sectionTypeCalled (name)->band == SectionType::Band::breakdown);
+        ComposerState s;
+        applySectionType (s, "Breakdown", name);
+        REQUIRE (s.sectionType == name);
+        int lanes = 0;
+        for (const auto l : composerLayers())
+        {
+            const auto options = baseSectionApproaches (s, l);
+            if (options.isEmpty())
+                continue;
+            ++lanes;
+            if (l == ComposerLayer::bass)
+                CHECK (options[options.size() - 1] == "LOCKED WITH THE KICK");
+            const auto choices = composerChoices (l, s, spans, c);
+            REQUIRE (choices.size() == (size_t) sectionApproaches (s, l).size());
+            std::set<juce::String> seen;
+            for (size_t o = 0; o < choices.size(); ++o)
+            {
+                const auto option = sectionApproaches (s, l)[(int) o];
+                INFO (composerLayerName (l) << " " << o << " " << option);
+                CHECK (seen.insert (key (choices[o])).second);
+                if (option != "OUT" && option != "SILENT")
+                    CHECK (! choices[o].notes.empty());
+                for (const auto& n : choices[o].notes)
+                {
+                    CHECK (n.beat < 32.0 - 1.0e-6);
+                    CHECK (n.pitch > 0);
+                }
+            }
+        }
+        CHECK (lanes >= 4);
+    }
+
+    const auto laneOf = [&] (const juce::String& type, ComposerLayer l, int option)
+    {
+        ComposerState s;
+        applySectionType (s, "Breakdown", type);
+        s.lane (l).approach = option;
+        return composeLayer (l, s, spans, c);
+    };
+    const auto starts = [] (const LineIdea& idea, double from, double to, int note = -1)
+    {
+        std::set<int> steps;
+        for (const auto& n : idea.notes)
+            if (n.beat >= from - 1.0e-6 && n.beat < to - 1.0e-6 && (note < 0 || n.pitch == note))
+                steps.insert (juce::roundToInt ((n.beat - from) * 4.0));
+        return steps;
+    };
+    // The stutter: six sixteenths over 3 and 4; the fourth bar two hits on 3 and 4.
+    {
+        const auto guitar = laneOf ("EMPTY FRONT HALF, UNISON STUTTER IN THE BACK", ComposerLayer::guitar, 0);
+        CHECK (starts (guitar, 0.0, 4.0) == std::set<int> { 8, 9, 10, 12, 13, 14 });
+        CHECK (starts (guitar, 12.0, 16.0) == std::set<int> { 8, 12 });
+    }
+    // The three shots alone at first, then the chugs filling the silence.
+    {
+        const auto guitar = laneOf ("TWO ON ONE, ONE ON TWO, THEN SILENCE", ComposerLayer::guitar, 0);
+        CHECK (starts (guitar, 0.0, 4.0) == std::set<int> { 0, 1, 4 });
+        CHECK (starts (guitar, 16.0, 20.0) == std::set<int> { 0, 1, 3, 4, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15 });
+        CHECK (starts (guitar, 28.0, 32.0).size() == 16);
+    }
+    // The two bursts: the first bar of four only the second.
+    {
+        const auto guitar = laneOf ("FOUR FROM ONE-A, THREE FROM FOUR, BELL SIXTEENTHS", ComposerLayer::guitar, 0);
+        CHECK (starts (guitar, 0.0, 4.0) == std::set<int> { 12, 13, 14 });
+        CHECK (starts (guitar, 4.0, 8.0) == std::set<int> { 3, 4, 5, 6, 12, 13, 14 });
+    }
+    // The tribal kit has no snare; the bongos only in the first option.
+    {
+        for (int o = 0; o < 2; ++o)
+        {
+            int bongos = 0;
+            for (const auto& n : laneOf ("BONGOS AND TOMS, NO SNARE, UNDER A LOW PEDAL", ComposerLayer::drums, o).notes)
+            {
+                CHECK (n.pitch != GmDrum::snare);
+                bongos += n.pitch == 60 || n.pitch == 61 ? 1 : 0;
+            }
+            CHECK ((o == 0 ? bongos > 0 : bongos == 0));
+        }
+    }
+    // The bass only on 2 and 4.
+    CHECK (starts (laneOf ("BASS ON TWO AND FOUR UNDER HIGH QUARTERS", ComposerLayer::bass, 0), 0.0, 4.0) == std::set<int> { 4, 12 });
+    // Hat sixteenths: no kick or snare.
+    for (const auto& n : laneOf ("BASS RIFF UNDER HAT SIXTEENTHS, CHINA ANSWERS", ComposerLayer::drums, 0).notes)
+        CHECK ((n.pitch != GmDrum::kick && n.pitch != GmDrum::snare));
+    // The acoustic: a chord rung, then strums on 4-e and 4-a.
+    CHECK (starts (laneOf ("RUNG BARS, TWO LATE STRUMS, SIDESTICK ON TWO", ComposerLayer::acoustic, 0), 0.0, 4.0) == std::set<int> { 0, 13, 15 });
+    // The broken answer bar.
+    CHECK (starts (laneOf ("THREE DOTTED STABS, THEN SPACE", ComposerLayer::guitar, 0), 4.0, 8.0) == std::set<int> { 0, 3, 5, 11, 14 });
 }
