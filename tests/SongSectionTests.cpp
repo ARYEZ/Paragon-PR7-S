@@ -1986,7 +1986,7 @@ TEST_CASE ("0.102.0: a pre-chorus's own types, every lane's options a different 
                                             "CHUGS UNDER THE SHAPE", "STABS & GAPS", "RISING BASS" };
     // A pre-chorus lists them first, then the verse's types (a block typed as a verse keeps its type); a verse hasn't them.
     const auto pre = sectionTypesFor ("Pre-Chorus 2");
-    REQUIRE (pre.size() == names.size() + 3 + 6 + 7 + 6 + 6 + 5 + 1 + 4 + 13 + 2 + sectionTypesFor ("Verse").size());   // (0.196.0: five more)   // (0.183.0: six more)   // (0.123.0: six more after them)
+    REQUIRE (pre.size() == names.size() + 3 + 6 + 7 + 6 + 6 + 5 + 1 + 4 + 13 + 2 + 9 + sectionTypesFor ("Verse").size());   // (0.196.0: five more)   // (0.183.0: six more)   // (0.123.0: six more after them)
     for (size_t i = 0; i < names.size(); ++i)
         CHECK (pre[i].name == names[i]);
     CHECK (sectionTypeNamed ("Pre-Chorus", "STACCATO CHUG").has_value());
@@ -2967,13 +2967,13 @@ TEST_CASE ("0.110.0: interlude and post-chorus types, every lane's options a dif
                                             "STAB & ANSWER", "TREMOLO OVER CHUGS", "CLEAN BREATH", "TRITONE AIR & BUILD", "CHROMATIC WOBBLE" };
     // A post-chorus: these, then the chorus's; an interlude or instrumental: these, then the bridge's.
     const auto post = sectionTypesFor ("Post-Chorus");
-    REQUIRE (post.size() == names.size() + 6 + 3 + 3 + 7 + 1 + 1 + 9 + 3 + sectionTypesFor ("Chorus").size());   // (0.196.0: seven more)
+    REQUIRE (post.size() == names.size() + 6 + 3 + 3 + 7 + 1 + 1 + 9 + 3 + 3 + sectionTypesFor ("Chorus").size());   // (0.196.0: seven more)
     for (size_t i = 0; i < names.size(); ++i)
         CHECK (post[i].name == names[i]);
-    CHECK (post[names.size() + 6 + 3 + 3 + 7 + 1 + 1 + 9 + 3].name == "DRIVING");   // (0.141.0: six more first)
+    CHECK (post[names.size() + 6 + 3 + 3 + 7 + 1 + 1 + 9 + 3 + 3].name == "DRIVING");   // (0.141.0: six more first)
     const auto interlude = sectionTypesFor ("Interlude 2");
-    REQUIRE (interlude.size() == names.size() + 6 + 3 + 3 + 7 + 1 + 1 + 9 + 3 + sectionTypesFor ("Bridge").size());   // (0.196.0: seven more)
-    CHECK (interlude[names.size() + 6 + 3 + 3 + 7 + 1 + 1 + 9 + 3].name == "HALF-TIME MELODIC");
+    REQUIRE (interlude.size() == names.size() + 6 + 3 + 3 + 7 + 1 + 1 + 9 + 3 + 3 + sectionTypesFor ("Bridge").size());   // (0.196.0: seven more)
+    CHECK (interlude[names.size() + 6 + 3 + 3 + 7 + 1 + 1 + 9 + 3 + 3].name == "HALF-TIME MELODIC");
     CHECK (sectionTypeNamed ("Instrumental", "HOOK RIFF").has_value());
     CHECK_FALSE (sectionTypeNamed ("Chorus", "HOOK RIFF").has_value());
     CHECK_FALSE (sectionTypeNamed ("Hook", "HOOK RIFF").has_value());
@@ -7193,7 +7193,7 @@ TEST_CASE ("0.183.0: round six's pre-chorus types, every lane's options a differ
                                             "KICK EIGHTHS, THEN SNARE EIGHTHS", "TRITONE CHORDS BETWEEN ROOT SINGLES, SNARE CLIMB",
                                             "DOTTED KICK, SNARE PAIRS, MUTED ROOT STABS", "SIXTEENTHS UP A HALF STEP AFTER SIX" };
     const auto pre = sectionTypesFor ("Pre-Chorus");
-    REQUIRE (pre.size() == 59 + sectionTypesFor ("Verse").size());   // (0.196.0: five more)
+    REQUIRE (pre.size() == 68 + sectionTypesFor ("Verse").size());   // (0.196.0: five more)
     const auto key = [] (const LineIdea& idea)
     {
         juce::String k;
@@ -8171,10 +8171,10 @@ TEST_CASE ("0.196.0: round seven's pre-chorus and post-chorus / interlude types,
     const auto pre = sectionTypesFor ("Pre-Chorus");
     const auto post = sectionTypesFor ("Post-Chorus");
     const auto interlude = sectionTypesFor ("Interlude");
-    REQUIRE (pre.size() == 59 + sectionTypesFor ("Verse").size());
+    REQUIRE (pre.size() == 68 + sectionTypesFor ("Verse").size());
     CHECK (pre[30].name == "SIXTEENTHS UP A HALF STEP AFTER SIX");
     CHECK (post[22].name == "HELD SECOND CLUSTER, SIXTEENTH PICKUP");
-    CHECK (post[44].name == "DRIVING");
+    CHECK (post[47].name == "DRIVING");   // (0.292.0: three more)
     const auto key = [] (const LineIdea& idea)
     {
         juce::String k;
@@ -13078,5 +13078,126 @@ TEST_CASE ("0.291.0: round thirteen's chorus types, part two, every lane's optio
         for (const auto& n : a.notes)
             harmony += n.harmony ? 1 : 0;
         CHECK (harmony >= 4);
+    }
+}
+
+TEST_CASE ("0.292.0: round thirteen's pre-chorus and interlude types, every lane's options a different part", "[sections][types][pre292]")
+{
+    const ComposerContext c;
+    const auto spans = cleanSpans();   // (A minor: Am F C G, a bar each, 8 bars)
+    const std::vector<std::pair<juce::String, juce::String>> names {
+        { "Pre-Chorus", "PUSHED STABS, A ROOT PEDAL, THEN THE KICK ALONE" },
+        { "Pre-Chorus", "THREE-SIXTEENTH GROUPS FROM THE ANDS" },
+        { "Pre-Chorus", "THREE STABS FROM ONE-AND, THEN A HALF BAR EMPTY" },
+        { "Pre-Chorus", "NO BACKBEAT, A SNARE BURST EVERY SECOND BAR" },
+        { "Pre-Chorus", "KICK EIGHTHS UNDER A CABASA, NO SNARE" },
+        { "Pre-Chorus", "CLAPS JUST AFTER TWO AND FOUR" },
+        { "Pre-Chorus", "GALLOP INTO EIGHTHS OVER SIXTEENTH BASS" },
+        { "Pre-Chorus", "A BAR RUNG, THEN THREE PICKUP CHORDS" },
+        { "Pre-Chorus", "EVERY BAR PUSHED, CRASHES ON TWO, THREE, FOUR" },
+        { "Interlude", "KICK EIGHTHS, CRASH ON ONE AND FOUR, TOM ANSWERS" },
+        { "Post-Chorus", "TWO LOW BURSTS A BAR, THE KIT ON THE BURSTS" },
+        { "Interlude", "SIXTEENTH CALL, CUT SHORT ANSWER" } };
+    const auto key = [] (const LineIdea& idea)
+    {
+        juce::String k;
+        for (const auto& n : idea.notes)
+            k << n.pitch << "@" << juce::roundToInt (n.beat * 96.0) << "/" << juce::roundToInt (n.length * 96.0) << (n.harmony ? "h" : "") << ";";
+        return k;
+    };
+    for (const auto& [section, name] : names)
+    {
+        INFO (section << ": " << name);
+        bool listed = false;
+        for (const auto& t : sectionTypesFor (section))
+            listed = listed || t.name == name;
+        CHECK (listed);
+        REQUIRE (sectionTypeCalled (name).has_value());
+        ComposerState s;
+        applySectionType (s, section, name);
+        REQUIRE (s.sectionType == name);
+        int lanes = 0;
+        for (const auto l : composerLayers())
+        {
+            const auto options = baseSectionApproaches (s, l);
+            if (options.isEmpty())
+                continue;
+            ++lanes;
+            if (l == ComposerLayer::bass)
+                CHECK (options[options.size() - 1] == "LOCKED WITH THE KICK");
+            const auto choices = composerChoices (l, s, spans, c);
+            REQUIRE (choices.size() == (size_t) sectionApproaches (s, l).size());
+            std::set<juce::String> seen;
+            for (size_t o = 0; o < choices.size(); ++o)
+            {
+                const auto option = sectionApproaches (s, l)[(int) o];
+                INFO (composerLayerName (l) << " " << o << " " << option);
+                CHECK (seen.insert (key (choices[o])).second);
+                if (option != "OUT" && option != "SILENT")
+                    CHECK (! choices[o].notes.empty());
+                for (const auto& n : choices[o].notes)
+                    CHECK (n.beat < 32.0 - 1.0e-6);
+            }
+        }
+        CHECK (lanes >= 4);
+    }
+    // The pre-chorus's own count: nine more before the verse's types.
+    REQUIRE (sectionTypesFor ("Pre-Chorus").size() == 68 + sectionTypesFor ("Verse").size());
+
+    const auto laneOf = [&] (const juce::String& section, const juce::String& type, ComposerLayer l, int option)
+    {
+        ComposerState s;
+        applySectionType (s, section, type);
+        s.lane (l).approach = option;
+        return composeLayer (l, s, spans, c);
+    };
+    const auto starts = [] (const LineIdea& idea, double from, double to, int note = -1)
+    {
+        std::set<int> steps;
+        for (const auto& n : idea.notes)
+            if (n.beat >= from - 1.0e-6 && n.beat < to - 1.0e-6 && (note < 0 || n.pitch == note))
+                steps.insert (juce::roundToInt ((n.beat - from) * 4.0));
+        return steps;
+    };
+    // The groups of three from the ands: 1-and, 1-e... the first bar's hits where the recipe has them.
+    CHECK (starts (laneOf ("Pre-Chorus", "THREE-SIXTEENTH GROUPS FROM THE ANDS", ComposerLayer::guitar, 0), 0.0, 4.0) == std::set<int> { 2, 3, 4, 7, 10, 11, 12, 15 });
+    // No backbeat: no snare on 2 anywhere, only the burst from 3-and every second bar.
+    {
+        const auto drums = laneOf ("Pre-Chorus", "NO BACKBEAT, A SNARE BURST EVERY SECOND BAR", ComposerLayer::drums, 0);
+        for (int bar = 0; bar < 8; ++bar)
+        {
+            const auto snares = starts (drums, bar * 4.0, bar * 4.0 + 4.0, GmDrum::snare);
+            CHECK (snares.count (4) == 0);   // (the burst runs from 3-and through 4: no backbeat on 2)
+            CHECK (snares.empty() == (bar % 2 == 0));
+            if (bar % 2 == 1)
+                CHECK (*snares.begin() == 10);
+        }
+    }
+    // The cabasa build: no snare, no crash, the kick on every eighth of the first bar.
+    {
+        const auto drums = laneOf ("Pre-Chorus", "KICK EIGHTHS UNDER A CABASA, NO SNARE", ComposerLayer::drums, 0);
+        for (const auto& n : drums.notes)
+        {
+            CHECK (n.pitch != GmDrum::snare);
+            CHECK (n.pitch != GmDrum::crash);
+        }
+        CHECK (starts (drums, 0.0, 4.0, GmDrum::kick) == std::set<int> { 0, 2, 4, 6, 8, 10, 12, 14 });
+    }
+    // The late claps: a sixteenth after 2 and 4.
+    CHECK (starts (laneOf ("Pre-Chorus", "CLAPS JUST AFTER TWO AND FOUR", ComposerLayer::drums, 0), 0.0, 4.0, 39) == std::set<int> { 5, 13 });
+    // Every bar pushed: the second bar's chord (F) struck on the first bar's 4-and.
+    {
+        const auto guitar = laneOf ("Pre-Chorus", "EVERY BAR PUSHED, CRASHES ON TWO, THREE, FOUR", ComposerLayer::guitar, 0);
+        bool pushed = false;
+        for (const auto& n : guitar.notes)
+            pushed = pushed || (std::abs (n.beat - 3.5) < 1.0e-6 && n.pitch % 12 == 5 && n.length > 3.0);
+        CHECK (pushed);
+    }
+    // The cut-short answer: the second bar stops after beat 2 (nothing from step 7 on).
+    {
+        const auto guitar = laneOf ("Interlude", "SIXTEENTH CALL, CUT SHORT ANSWER", ComposerLayer::guitar, 0);
+        const auto bar2 = starts (guitar, 4.0, 8.0);
+        CHECK (! bar2.empty());
+        CHECK (*bar2.rbegin() <= 6);
     }
 }

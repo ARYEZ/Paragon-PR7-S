@@ -2,6 +2,27 @@
 
 Each version's notes appear on its GitHub Release page.
 
+## 0.292.0
+
+**Round thirteen's pre-choruses and post-choruses / interludes: 12 more types** from the owner's newest songs. They were read for their shapes only, never copied; the names are our own. Each type has its own guitar, bass and drums options, and keys or a high second guitar (the lead lane) where the song had them, everything in 4/4. The pre-choruses are after the pre-chorus's own types (before the verse's); the post-chorus / interlude ones after theirs.
+
+- **PUSHED STABS, A ROOT PEDAL, THEN THE KICK ALONE** (pre-chorus). Two bars of stabs, the last one pushed onto 4-and and tied over, two bars of a muted root pedal from 1-and, the stabs again, then the kick alone on eighths under root eighths and one snare on 4.
+- **THREE-SIXTEENTH GROUPS FROM THE ANDS** (pre-chorus). A low unison riff in groups of three sixteenths from the and of 1 and of 3, each answered by one hit, every second bar filling its last beat; the kick on each group.
+- **THREE STABS FROM ONE-AND, THEN A HALF BAR EMPTY** (pre-chorus). Three short stabs straight after the downbeat and the back half of the bar empty, a new chord each bar, the fourth bar driving through in eighths over the verse's beat.
+- **NO BACKBEAT, A SNARE BURST EVERY SECOND BAR** (pre-chorus). The backbeat goes: kick and pedal hat only, a sixteenth snare burst closing every second bar, the guitar and bass pushing eighths with a hole.
+- **KICK EIGHTHS UNDER A CABASA, NO SNARE** (pre-chorus). The snare and cymbals stop: the kick on every eighth and a cabasa between, one low root held two bars, a tom pickup to end.
+- **CLAPS JUST AFTER TWO AND FOUR** (pre-chorus). Four on the floor with the snare gone: claps a sixteenth after 2 and 4, the pedal hat on every a, keys stabbing round the beat over root eighths.
+- **GALLOP INTO EIGHTHS OVER SIXTEENTH BASS** (pre-chorus). Each bar opens on a three-sixteenth gallop then plain eighths over root sixteenths; every fourth bar climbs into the next chord, a last bar of quarters.
+- **A BAR RUNG, THEN THREE PICKUP CHORDS** (pre-chorus). One chord rung a whole bar, then a bar empty until three pickup chords into the next; the second time two pickups, then a figure on the root.
+- **EVERY BAR PUSHED, CRASHES ON TWO, THREE, FOUR** (pre-chorus). Each new chord arrives on the and of 4 and rings over the bar line, the bass on 2, 3 and the push, the kick on the pushes, crashes riding the beats after it.
+- **KICK EIGHTHS, CRASH ON ONE AND FOUR, TOM ANSWERS** (post-chorus / interlude). A build with the kick on every eighth and no backbeat, the band hitting on 1 and 4 and letting it ring, toms answering in one bar and snare pairs in the next, single high notes in the gaps.
+- **TWO LOW BURSTS A BAR, THE KIT ON THE BURSTS** (post-chorus / interlude). Two bursts of low root sixteenths, four then five, and a hit on the last sixteenth, the kick and snare inside the bursts, silence between.
+- **SIXTEENTH CALL, CUT SHORT ANSWER** (post-chorus / interlude). A bar of sixteenth riff round the root and its dark neighbours, then the same riff stopping after beat 2 while the drums go on through the gap.
+
+One bass option was renamed so it isn't confused with an older one: THE ONE AND FOUR HITS ON THE LOW ROOT.
+
+Can't be checked here: how they sound. Next: round thirteen's other sections.
+
 ## 0.291.0
 
 **Round thirteen's choruses, part two: 20 more chorus types** from the owner's newest songs. They were read for their shapes only, never copied; the names are our own. Each type has its own guitar, bass and drums options, and keys, a second guitar (the lead lane) or an acoustic strum where the song had them, everything in 4/4 (the one triplet feel is written on a triplet grid inside 4/4). They're at the end of a chorus's TYPE list, after part one's.
