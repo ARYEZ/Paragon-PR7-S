@@ -2,6 +2,11 @@
 
 Each version's notes appear on its GitHub Release page.
 
+## 0.282.0
+
+- **Separate Stems no longer stops when the graphics card gives up** (your report: "THE GPU WILL NOT RESPOND TO MORE COMMANDS", error 887A0006). That's Windows resetting a graphics card whose one job ran too long. Now the studio does the same step again on the processor, carries on with the rest there, and doesn't ask the card again until you restart the studio. The stems come out the same, only slower. The session log notes when it happens.
+- Why the card gave up isn't known yet: the vocal model is very large, and Windows allows a graphics card about two seconds for one job. If it happens every time on your card, THE PROCESSOR from the start saves the failed attempt.
+
 ## 0.281.0
 
 - **The BOOSTER's fader matches the mixer's** (you asked). The Inspector's BOOSTER level fader had kept PR7-C's chrome channel-fader cap. It now has the mixer faders' look: the groove lit in the family gradient from the bottom up to the cap, and the black cap with the neon-lit stripe. Its scale, range and behaviour are unchanged.

@@ -7,7 +7,9 @@
 #define ORT_API_MANUAL_INIT
 #include <onnxruntime_cxx_api.h>
 
+#include <atomic>
 #include <cmath>
+#include <functional>
 #include <map>
 #include <memory>
 #include <mutex>
@@ -268,6 +270,14 @@ namespace pr7s
             juce::String device;
         };
 
+        // (0.282.0) Set once the graphics card has stopped answering in a run (the owner's: DirectML's
+        // 887A0006, Windows resetting a card whose one job ran too long): the processor for the rest of the session.
+        std::atomic<bool>& cardStopped()
+        {
+            static std::atomic<bool> stopped { false };
+            return stopped;
+        }
+
         bool openModel (const juce::File& file, const StemOptions& options, Model& model, juce::String& error)
         {
             auto& r = runtime();
@@ -290,7 +300,7 @@ namespace pr7s
                 return std::make_unique<Ort::Session> (ortEnv(), file.getFullPathName().toRawUTF8(), o);
                #endif
             };
-            const auto useCard = options.graphicsCard && r.appendDml != nullptr;
+            const auto useCard = options.graphicsCard && r.appendDml != nullptr && ! cardStopped().load();
             try
             {
                 model.session = make (useCard);
@@ -698,12 +708,42 @@ namespace pr7s
             // The shares of the time each takes (the vocal model is most of it).
             constexpr double vocalShare = 0.5, demucsShare = 0.3, scnetShare = 0.2;
             Stereo vocals, rest;
+            // (0.282.0) Each model's work in one go: when the graphics card fails while running it, the same work
+            // again on the processor (each stage builds its output afresh), and the card isn't asked again.
+            // 1: done, 0: stopped (cancelled, or result.error says why), -1: result.error says why.
+            const auto stage = [&] (const char* file, const std::function<bool (Model&)>& body) -> int
             {
-                Model m;
-                if (! openModel (folder.getChildFile ("bs_roformer_vocals.onnx"), options, m, result.error))
+                for (;;)
+                {
+                    Model m;
+                    if (! openModel (folder.getChildFile (file), options, m, result.error))
+                        return -1;
+                    const auto onCard = m.device.startsWith ("the graphics card");
+                    if (result.device.isEmpty() || ! onCard)
+                        result.device = m.device;
+                    try
+                    {
+                        return body (m) ? 1 : 0;
+                    }
+                    catch (const Ort::Exception& e)
+                    {
+                        if (! onCard)
+                            throw;
+                        cardStopped() = true;
+                        result.device = "the processor (the graphics card stopped answering)";
+                        SessionLog::note ("Stem separation: the graphics card failed running " + juce::String (file) + " ("
+                                          + juce::String (e.what()) + "): the processor instead, for the rest of this session");
+                    }
+                }
+            };
+            {
+                const auto done = stage ("bs_roformer_vocals.onnx", [&] (Model& m)
+                {
+                    return roformerVocals (m, mix, [&] (double d) { return progress (vocalShare * d, "Finding the vocals"); }, vocals);
+                });
+                if (done < 0)
                     return false;
-                result.device = m.device;
-                if (! roformerVocals (m, mix, [&] (double d) { return progress (vocalShare * d, "Finding the vocals"); }, vocals))
+                if (done == 0)
                     return result.error.isEmpty() ? cancelled() : false;
             }
             for (int c = 0; c < 2; ++c)
@@ -717,22 +757,28 @@ namespace pr7s
             Stereo demucsDrums, demucsBass;
             for (int which = 0; which < 2; ++which)
             {
-                Model m;
-                if (! openModel (folder.getChildFile (which == 0 ? "htdemucs_ft_drums.onnx" : "htdemucs_ft_bass.onnx"), options, m, result.error))
-                    return false;
                 const auto base = vocalShare + demucsShare * 0.5 * which;
                 const juce::String what = which == 0 ? "Finding the drums" : "Finding the bass";
-                if (! demucsShifted (m, rest, which, overlap, shifts, [&] (double d) { return progress (base + demucsShare * 0.5 * d, what); },
-                                     which == 0 ? demucsDrums : demucsBass))
+                const auto done = stage (which == 0 ? "htdemucs_ft_drums.onnx" : "htdemucs_ft_bass.onnx", [&] (Model& m)
+                {
+                    return demucsShifted (m, rest, which, overlap, shifts, [&] (double d) { return progress (base + demucsShare * 0.5 * d, what); },
+                                          which == 0 ? demucsDrums : demucsBass);
+                });
+                if (done < 0)
+                    return false;
+                if (done == 0)
                     return cancelled();
             }
             Stereo scnetDrums, scnetBass;
             {
-                Model m;
-                if (! openModel (folder.getChildFile ("scnet_xl.onnx"), options, m, result.error))
+                const auto done = stage ("scnet_xl.onnx", [&] (Model& m)
+                {
+                    return scnetDrumsBass (m, rest, [&] (double d) { return progress (vocalShare + demucsShare + scnetShare * d, "Checking the drums and bass"); },
+                                           scnetDrums, scnetBass);
+                });
+                if (done < 0)
                     return false;
-                if (! scnetDrumsBass (m, rest, [&] (double d) { return progress (vocalShare + demucsShare + scnetShare * d, "Checking the drums and bass"); },
-                                     scnetDrums, scnetBass))
+                if (done == 0)
                     return cancelled();
             }
             for (auto& s : result.stems)
