@@ -372,8 +372,8 @@ TEST_CASE ("Render the studio to a PNG", "[.][snapshot]")
         view.getArrangeView().selectSection (3);
         studio.duplicateSongSection (3);   // (0.91.0: the chorus's linked copy)
         if (juce::SystemStats::getEnvironmentVariable ("PARAGON_SNAPSHOT_SECTIONS", {}) == "free")
-        {   // (0.283.0) Blocks anywhere: the bridge dragged 8 bars on, a gap before it; the first verse dragged in front of the intro (the intro pushed after it).
-            studio.moveSongSectionTo (7, studio.getSongSections().blocks[7].firstBar + 8);
+        {   // (0.283.0) Blocks anywhere: the outro dragged 8 bars on, a gap before it; the first verse dragged in front of the intro (the intro pushed after it).
+            studio.moveSongSectionTo (8, studio.getSongSections().blocks[8].firstBar + 8);
             studio.moveSongSectionTo (1, 0);
         }
         view.getArrangeView().zoomTo (0.0, studio.getSongSectionPlaces().back().end);
