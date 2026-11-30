@@ -2,6 +2,33 @@
 
 Each version's notes appear on its GitHub Release page.
 
+## 0.290.0
+
+**Round thirteen's choruses, part one: 20 chorus types** from the owner's newest songs. They were read for their shapes only, never copied; the names are our own. Each type has its own guitar, bass and drums options, and keys, a second guitar (the lead lane) or an acoustic strum where the song had them, everything in 4/4. They're at the end of a chorus's TYPE list.
+
+- **TWO STRIKES, A HIGH NOTE STABBED IN THE BACK HALF.** Half time: a low chord struck twice and left ringing, one high note of the key stabbed six times over 3 and 4 whatever the chord, the bass on the key's low root.
+- **HALF-TIME BAR, THEN A BACKBEAT BAR WITHOUT ITS ONE.** A half-time bar of tied triad eighths, then a backbeat bar where nobody plays the 1 and the chord changes on 1-and; crash and china on every snare.
+- **SYNCOPATED LOW UNISON, KICK WITH IT, CRASH EIGHTHS.** Guitar, bass and kick on one syncopated figure on the low root, a flat-five flick every second bar, the crash riding eighths.
+- **HELD CHORDS, THE BASS BURSTS ON THREE.** The guitars only hold power chords; the bass does the moving, root quarters then a sixteenth burst on 3, the floor tom and open hat on the ands.
+- **KICK AND TOM RUSH OVER ONE, SNARE ON FOUR.** Kick and floor tom on the first four sixteenths, a seven-sixteenth bass burst, one low chord rung with a high falling pair, the snare only on 4.
+- **FOUR-NOTE ROLL UP, TWICE, THEN AIR.** Each chord rolled upward in four sixteenths on 1 (with the fourth) and on 2-and (with the third), the back half empty, the bass on two roots a bar in octaves, the keys pulsing the key's root.
+- **THREE DOTTED HITS, ANSWERED IN THE BACK HALF.** A six-bar figure of full-band hits a dotted eighth apart with silence round them: a call, its answer, a hit alone, the answer, four hits and a fill.
+- **THREE HITS, THEN FIVE, LOW AND WIDE.** Guitars and bass on wide low chords, three hits then five, each rung to the next, china quarters; a second guitar can tremolo the root and fifth above.
+- **TWO-BAR RIFF WITH A HOLE IN THE MIDDLE.** A low unison riff: a pickup line into the next bar, which hits 1 and 1-e, leaves two beats empty and ends on two pairs; one high bent note to open.
+- **RUNG CHORDS ON ONE AND FOUR, DOUBLE STOPS ABOVE.** Big chords on 1 and pushed onto 4, a lead running eighth-note double stops in thirds or sixths, half time on the ride bell.
+- **SEVEN-SIXTEENTH SURGE, THEN RING.** The chord as seven straight sixteenths and rung; the next bar a hit, a burst on 2 and a pickup, an organ on 1 and 3.
+- **FOUR EIGHTH HITS, THEN A BAR RUNG.** The band hits four eighths from 1 and one on 3-and with crashes, then rings the next bar while the kit answers with a china on 3.
+- **STRINGS ON ONE, TWO-AND AND THREE, LOW DYADS ANSWER.** Strings carry the rhythm high with the next chord pushed, low root-and-second dyads answering in their own rhythm.
+- **ONE STRIKE ON THREE, A BAR OF THREE QUARTERS, TREMOLO ABOVE.** One low chord a bar struck on 3 and rung over the bar line, a bar of three quarters in each four, a high tremolo on the key's notes that never follows the chords.
+- **GUITARS OFF THE BEAT, BASS FILLS THE HOLES.** Guitar pairs just after the beats, never on one, a second guitar ringing the chord, the bass filling every hole, the kick on the pushes.
+- **HALF-BAR STRING EIGHTHS, A PUSHED-ANDS BAR EVERY FOURTH.** A ballad chorus: strings in eighths for half of each bar over chord eighths; every fourth bar the band hits 1 and the ands with a crash on each.
+- **BROKEN SIXTEENTH CHUG, SNARE ON TWO, TWO-A, FOUR, FOUR-A.** Guitar and bass on a broken sixteenth chug moving to a dark neighbour every second bar, each backbeat doubled a sixteenth before the next beat.
+- **EIGHTHS FROM ONE-AND, A BAR OF ONE HIT ANSWERED ON FOUR.** Low eighths from 1-and, then one chord held while the bass answers with a high root on 4.
+- **CHORD ON THREE EVERY OTHER BAR, RIDE AND A ONE-SNARE BAR.** A chord struck on 3 every second bar and rung two bars, the bass walking up to it, ride eighths with one snare a bar, on 1.
+- **SIXTEENTH STRUMS OVER HAT PAIRS.** The lift is in the hats: closed pairs on every beat and open on the ands, a sixteenth acoustic strum, piano sixteenths off the one, bass pushes.
+
+Can't be checked here: how they sound. Next: round thirteen's choruses, part two.
+
 ## 0.289.0
 
 **Round thirteen, part two: 26 more verse types** from the owner's newest songs. They were read for their shapes only, never copied; the names are our own. Each type has its own guitar, bass and drums options (keys, lead or acoustic parts where the song had them), everything in 4/4 (the one 6/8 strum is written as a rolling triplet feel). This release also carries **0.288.0** (below), which was never published on its own: its Windows tests failed because one of its guitar parts (LOW SIXTEENTH LINE WITH THE THIRD AND HALF STEPS) read one note past the end of its list, which Windows filled with a wrong pitch. It's fixed, and every part of both releases was checked for the same mistake.
