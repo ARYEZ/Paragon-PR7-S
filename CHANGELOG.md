@@ -2,6 +2,17 @@
 
 Each version's notes appear on its GitHub Release page.
 
+## 0.283.0
+
+- **Sections go anywhere on the SECTIONS row** (you asked: "i need to be able to create a section and drag it wherever i want"). Blocks no longer have to sit end to end from bar 1, and there can be empty bars between them.
+  - **Make one where you want it:** double-click any empty bar on the SECTIONS row, pick the section (Chorus, Verse...), then its length. It starts on that bar. A chorus 32 bars in: double-click bar 33.
+  - **Drag it anywhere:** grab a block and let go on any bar. Its music (the parts on every track, its chords, markers, automation, tempo changes) goes with it, and the space it leaves stays empty.
+  - **Dropped onto other blocks:** they move later just far enough to make room, and the ones that already have room stay put. Dropped inside a block, it goes in front of it (the block's first half) or after it (its second half).
+  - **Made longer:** it only pushes the block it runs into. **Made shorter, or deleted:** a gap is left; nothing after it moves.
+  - The other ways of adding sections are as before: + SECTION and ARCHITECT's + ADD add after the last block, a blueprint lays its sections end to end from bar 1, and Insert Before / After put an empty block straight after the one before, pushing what's there.
+- Songs saved before this version open exactly as they were (their blocks end to end from bar 1).
+- Not yet: dragging a block's edge to change its length, and saving a song with gaps as a blueprint (its sections are saved end to end).
+
 ## 0.282.0
 
 - **Separate Stems no longer stops when the graphics card gives up** (your report: "THE GPU WILL NOT RESPOND TO MORE COMMANDS", error 887A0006). That's Windows resetting a graphics card whose one job ran too long. Now the studio does the same step again on the processor, carries on with the rest there, and doesn't ask the card again until you restart the studio. The stems come out the same, only slower. The session log notes when it happens.

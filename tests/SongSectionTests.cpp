@@ -181,9 +181,10 @@ TEST_CASE ("0.90.0: a block's length, inserting, copying and removing move what 
 {
     {
         Song song;
-        // The verse cut to 4 bars: the chorus comes 16 beats sooner; the verse's part ends at its new end.
+        // The verse cut to 4 bars: (0.283.0) the chorus stays where it is, a gap before it; the verse's part ends at
+        // its new end.
         REQUIRE (song.studio.setSongSectionBars (1, 4));
-        CHECK (song.pitchAt (32.0) == 64);
+        CHECK (song.pitchAt (48.0) == 64);
         CHECK (song.pitchAt (16.0) == 62);
         for (const auto& p : song.studio.getProject().findTrack (song.track)->parts)
             if (p.notes.front().pitch == 62)
@@ -215,12 +216,13 @@ TEST_CASE ("0.90.0: a block's length, inserting, copying and removing move what 
     }
     {
         Song song;
-        // The verse removed with its music: the chorus moves up to beat 16.
+        // The verse removed with its music: (0.283.0) the chorus stays where it is, the gap left empty.
         REQUIRE (song.studio.removeSongSection (1));
         CHECK (song.names() == juce::StringArray { "Intro", "Chorus" });
-        CHECK (song.pitchAt (16.0) == 64);
+        CHECK (song.pitchAt (48.0) == 64);
+        CHECK (song.pitchAt (16.0) == -1);
         CHECK (song.studio.getProject().findTrack (song.track)->parts.size() == 2);
-        CHECK (song.chordRootAt (16.0) == 7);
+        CHECK (song.chordRootAt (48.0) == 7);
     }
 }
 

@@ -15744,9 +15744,24 @@ namespace pr7s
         to = juce::jlimit (0, (int) blocks.size() - 1, to);
         if (to == from)
             return true;
-        // In front of the block at `to` (moving earlier), or after it (moving later).
-        const auto& target = blocks[(size_t) to];
-        return placeBlockAmong (blocks[(size_t) from], from, to < from ? target.firstBar : target.firstBar + target.bars, from);
+        // The order changed, each place in the row keeping the gap before it (end to end songs: as before 0.283.0).
+        std::vector<int> order;
+        for (int i = 0; i < (int) blocks.size(); ++i)
+            order.push_back (i);
+        order.erase (order.begin() + from);
+        order.insert (order.begin() + to, from);
+        std::vector<SectionMove> moves;
+        auto bar = blocks.front().firstBar, prevEnd = blocks.front().firstBar;
+        for (size_t k = 0; k < order.size(); ++k)
+        {
+            bar += blocks[k].firstBar - prevEnd;   // (the gap before place k)
+            prevEnd = blocks[k].firstBar + blocks[k].bars;
+            auto b = blocks[(size_t) order[k]];
+            b.firstBar = bar;
+            moves.push_back ({ order[k], b });
+            bar += b.bars;
+        }
+        return relayoutSections (moves);
     }
 
     bool Studio::setSongSectionBars (int index, int bars)
