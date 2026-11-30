@@ -246,3 +246,41 @@ TEST_CASE ("0.284.0: a block's edges dragged on the row", "[freesections]")
     CHECK (layout (studio) == std::vector<std::pair<juce::String, int>> { { "Intro", 0 }, { "Chorus", 13 } });
     CHECK (studio.getSongSections().blocks[1].bars == 5);
 }
+
+TEST_CASE ("0.285.0: a block's right edge moved in keeps its music in the song", "[freesections]")
+{
+    Studio studio (false);
+    const auto track = studio.getProject().tracks[0].id;
+    studio.placeSongSection ("Verse", 8, 0);
+    studio.placeSongSection ("Chorus", 8, 12);
+    {
+        Part late;   // in the verse's last bars
+        late.start = 6 * 4.0;
+        late.length = 4.0;
+        late.notes = { { 0.0, 1.0, 66, 0.8f } };
+        studio.addPart (track, late);
+    }
+    fill (studio, track, 1, 64);
+
+    // Shorter: the block ends at bar 4, its music past there stays where it was; the chorus doesn't move.
+    REQUIRE (studio.setSongSectionEnd (0, 4));
+    CHECK (studio.getSongSections().blocks[0].bars == 4);
+    CHECK (layout (studio) == std::vector<std::pair<juce::String, int>> { { "Verse", 0 }, { "Chorus", 12 } });
+    CHECK (pitchAt (studio, track, 24.0) == 66);
+    CHECK (pitchAt (studio, track, 48.0) == 64);
+
+    // Longer again: it takes the bars back in, music and all.
+    REQUIRE (studio.setSongSectionEnd (0, 8));
+    CHECK (studio.getSongSections().blocks[0].bars == 8);
+    CHECK (pitchAt (studio, track, 24.0) == 66);
+    CHECK (layout (studio) == std::vector<std::pair<juce::String, int>> { { "Verse", 0 }, { "Chorus", 12 } });
+
+    // Past the chorus: it pushes it, as the length always did.
+    REQUIRE (studio.setSongSectionEnd (0, 16));
+    CHECK (layout (studio) == std::vector<std::pair<juce::String, int>> { { "Verse", 0 }, { "Chorus", 16 } });
+    CHECK (pitchAt (studio, track, 64.0) == 64);
+    CHECK (pitchAt (studio, track, 24.0) == 66);
+
+    studio.undo();
+    CHECK (layout (studio) == std::vector<std::pair<juce::String, int>> { { "Verse", 0 }, { "Chorus", 12 } });
+}

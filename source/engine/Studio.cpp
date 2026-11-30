@@ -15833,6 +15833,29 @@ namespace pr7s
         return true;
     }
 
+    bool Studio::setSongSectionEnd (int index, int bars)
+    {
+        auto& blocks = project.songSections.blocks;
+        if (! juce::isPositiveAndBelow (index, (int) blocks.size()))
+            return false;
+        bars = juce::jlimit (leastSectionBars, mostSectionBars, bars);
+        if (bars >= blocks[(size_t) index].bars)
+            return setSongSectionBars (index, bars);   // (longer: pushes what it runs into; the bars it takes in keep their music)
+        // (0.285.0, the owner: "make the right edge keep its music too") Shorter: the block's window ends earlier,
+        // nothing in the song moves; the bars let go are a gap with their music still in them. A block ending on a
+        // SHORT BAR keeps the old way: its short bar's signature belongs at its last bar.
+        const auto linked = project.songSections.linkedWith (index);
+        for (const auto i : linked)
+            if (blocks[(size_t) i].shortBeats() > 0)
+                return setSongSectionBars (index, bars);
+        for (const auto i : linked)
+            blocks[(size_t) i].bars = bars;
+        linksReset = true;
+        chordsReset = true;
+        changed();
+        return true;
+    }
+
     bool Studio::renameSongSection (int index, const juce::String& name)
     {
         auto& blocks = project.songSections.blocks;

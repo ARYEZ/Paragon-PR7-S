@@ -1458,7 +1458,8 @@ namespace pr7s
         struct SectionDrop { int start = 0; std::vector<int> starts; };
         static SectionDrop dropAmong (const std::vector<SongSection>& others, int bars, int bar);
         bool setSongSectionBars (int index, int bars);
-        bool setSongSectionStart (int index, int firstBar);   // (0.284.0) its left edge moved, its end kept; the music stays where it is in the song (a linked block: all of them by the same bars)    // what follows moves by the change (a linked block: all of them)
+        bool setSongSectionStart (int index, int firstBar);
+        bool setSongSectionEnd (int index, int bars);   // (0.285.0) its right edge moved: shorter leaves its music in the song (in the gap), longer as setSongSectionBars   // (0.284.0) its left edge moved, its end kept; the music stays where it is in the song (a linked block: all of them by the same bars)    // what follows moves by the change (a linked block: all of them)
         bool renameSongSection (int index, const juce::String& name);   // (a linked block: all of them)
         bool duplicateSongSection (int index, bool linked = true);      // a copy after it, its music copied (0.91.0: linked)
         // (0.91.0) Linked copies: the blocks with the same `link` keep the same music (their parts on every track but

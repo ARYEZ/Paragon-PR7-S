@@ -482,7 +482,7 @@ void ArrangeView::sectionUp()
             if (atStart)
                 studio.setSongSectionStart (index, start);
             else
-                studio.setSongSectionBars (index, bars);
+                studio.setSongSectionEnd (index, bars);
         }
         repaint();
         return;

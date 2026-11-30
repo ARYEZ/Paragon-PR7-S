@@ -2,6 +2,12 @@
 
 Each version's notes appear on its GitHub Release page.
 
+## 0.285.0
+
+- **A block's right edge now keeps its music too** (you asked). Dragged in, the block ends earlier and nothing in the song moves: the bars it lets go become a gap with their music still in them, the same as the left edge. Dragged back out, it takes those bars in again, music and all. Dragged out far enough to run into the next block, it still pushes that block (and the ones after, if they're in the way) later, music with them.
+- The length menu (right-click a block) works as before: making a block shorter there drops the music in the bars cut off.
+- A block ending on a SHORT BAR transition still drops the music past its new end when its right edge is dragged in (the short bar has to stay on its last bar).
+
 ## 0.284.0
 
 - **Drag a SECTIONS block's edge to change its length** (you asked). Point at either end of a block: the pointer turns into the left-right arrows, then drag. It snaps to the nearest bar line and shows the block as it would be while you drag.
