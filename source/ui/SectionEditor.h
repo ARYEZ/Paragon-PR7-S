@@ -20,6 +20,7 @@ public:
 
     std::function<void (int index, const juce::String& type)> onType;   // (ArrangeView::changeSectionType: may ask first)
     std::function<void (int index)> onOpen, onMore;
+    std::function<void (int index, int bars)> onShorten;   // (0.286.0: shorter: the arrangement asks which bars to keep)
 
     void paint (juce::Graphics&) override;
     void resized() override;

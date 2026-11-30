@@ -284,3 +284,120 @@ TEST_CASE ("0.285.0: a block's right edge moved in keeps its music in the song",
     studio.undo();
     CHECK (layout (studio) == std::vector<std::pair<juce::String, int>> { { "Verse", 0 }, { "Chorus", 12 } });
 }
+
+namespace
+{
+    // A one-bar part a bar over a block, pitch first + bar.
+    void barByBar (Studio& studio, int track, int block, int first)
+    {
+        const auto place = *studio.getSongSectionPlace (block);
+        for (int bar = 0; bar * 4.0 < place.end - place.start - 1.0e-6; ++bar)
+        {
+            Part part;
+            part.start = place.start + bar * 4.0;
+            part.length = 4.0;
+            part.notes = { { 0.0, 1.0, first + bar, 0.8f } };
+            studio.addPart (track, part);
+        }
+    }
+}
+
+TEST_CASE ("0.286.0: a block made shorter keeps the bars chosen, moved to its start", "[freesections][keepbars]")
+{
+    Studio studio (false);
+    const auto track = studio.getProject().tracks[0].id;
+    studio.placeSongSection ("Verse", 8, 0);
+    studio.placeSongSection ("Chorus", 8, 8);
+    barByBar (studio, track, 0, 60);   // 60..67, a bar each
+    fill (studio, track, 1, 80);
+
+    // 8 bars down to 4, keeping bars 4-7 (three bars in): they're the block now, the rest of its music gone.
+    REQUIRE (studio.setSongSectionBars (0, 4, 3));
+    CHECK (studio.getSongSections().blocks[0].bars == 4);
+    CHECK (layout (studio) == std::vector<std::pair<juce::String, int>> { { "Verse", 0 }, { "Chorus", 8 } });   // (a gap left, as shorter always did)
+    for (int bar = 0; bar < 4; ++bar)
+        CHECK (pitchAt (studio, track, bar * 4.0) == 63 + bar);
+    for (int bar = 4; bar < 8; ++bar)
+        CHECK (pitchAt (studio, track, bar * 4.0) == -1);
+    CHECK (pitchAt (studio, track, 32.0) == 80);
+    auto notes = 0;
+    for (const auto& p : studio.getProject().findTrack (track)->parts)
+        notes += (int) p.notes.size();
+    CHECK (notes == 5);
+
+    studio.undo();
+    CHECK (studio.getSongSections().blocks[0].bars == 8);
+    for (int bar = 0; bar < 8; ++bar)
+        CHECK (pitchAt (studio, track, bar * 4.0) == 60 + bar);
+
+    // Past the end, it keeps the last bars it can.
+    REQUIRE (studio.setSongSectionBars (0, 4, 99));
+    CHECK (pitchAt (studio, track, 0.0) == 64);
+    CHECK (pitchAt (studio, track, 12.0) == 67);
+}
+
+TEST_CASE ("0.286.0: the bars to keep chosen on the row, like a cycle range", "[freesections][keepbars]")
+{
+    Studio studio (false);
+    const auto track = studio.getProject().tracks[0].id;
+    studio.placeSongSection ("Verse", 8, 0);
+    studio.placeSongSection ("Chorus", 8, 8);
+    barByBar (studio, track, 0, 60);
+    MainView view (studio);
+    view.setSize (1600, 900);
+    studio.dispatchPendingMessages();
+    auto& arrange = view.getArrangeView();
+    const auto barWidth = (arrange.getSectionBounds (0).getWidth() + 2.0f) / 8.0f;
+    REQUIRE (barWidth > 8.0f);
+
+    // Longer: at once, nothing to choose.
+    arrange.chooseSectionBars (1, 12);
+    CHECK_FALSE (arrange.isChoosingKeep());
+    CHECK (studio.getSongSections().blocks[1].bars == 12);
+
+    // Shorter: the window over its first 4 bars, the keys shown, nothing changed yet.
+    arrange.chooseSectionBars (0, 4);
+    REQUIRE (arrange.isChoosingKeep());
+    CHECK (arrange.getKeepFrom() == 0);
+    CHECK (arrange.getKeepKey().isVisible());
+    CHECK (studio.getSongSections().blocks[0].bars == 8);
+    const auto window = arrange.getKeepWindow();
+    CHECK_THAT (window.getWidth(), WithinAbs (barWidth * 4.0f, 3.0f));
+
+    // Dragged 2 bars on: bars 3-6 kept.
+    const auto from = juce::Point<float> (window.getX() + barWidth * 0.5f, window.getCentreY());
+    const auto to = from.translated (barWidth * 2.0f, 0.0f);
+    arrange.mouseDown (mouseAt (arrange, from, from));
+    arrange.mouseDrag (mouseAt (arrange, to, from));
+    arrange.mouseUp (mouseAt (arrange, to, from));
+    CHECK (arrange.getKeepFrom() == 2);
+    CHECK (studio.getSongSections().blocks[0].bars == 8);
+    arrange.setKeepFrom (9);   // (never past the block's end)
+    CHECK (arrange.getKeepFrom() == 4);
+    arrange.setKeepFrom (2);
+    arrange.getKeepKey().onClick();
+    CHECK_FALSE (arrange.isChoosingKeep());
+    CHECK_FALSE (arrange.getKeepKey().isVisible());
+    CHECK (studio.getSongSections().blocks[0].bars == 4);
+    for (int bar = 0; bar < 4; ++bar)
+        CHECK (pitchAt (studio, track, bar * 4.0) == 62 + bar);
+
+    // CANCEL leaves it as it was.
+    studio.undo();
+    arrange.chooseSectionBars (0, 2);
+    REQUIRE (arrange.isChoosingKeep());
+    arrange.getKeepCancelKey().onClick();
+    CHECK_FALSE (arrange.isChoosingKeep());
+    CHECK (studio.getSongSections().blocks[0].bars == 8);
+
+    // A double-click in the window keeps it too.
+    arrange.chooseSectionBars (0, 2);
+    arrange.setKeepFrom (6);
+    const auto last = arrange.getKeepWindow().getCentre();
+    arrange.mouseDown (mouseAt (arrange, last, last));
+    arrange.mouseUp (mouseAt (arrange, last, last));
+    arrange.mouseDoubleClick (mouseAt (arrange, last, last));
+    CHECK (studio.getSongSections().blocks[0].bars == 2);
+    CHECK (pitchAt (studio, track, 0.0) == 66);
+    CHECK (pitchAt (studio, track, 4.0) == 67);
+}

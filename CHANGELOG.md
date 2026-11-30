@@ -2,6 +2,13 @@
 
 Each version's notes appear on its GitHub Release page.
 
+## 0.286.0
+
+- **Choose which bars to keep when a section gets shorter** (you asked). Pick a shorter length from a block's length menu (right-click > MORE..., or the block editor's LENGTH box, or Other...) and nothing is cut yet: a window of the new length appears over the block, and the bars outside it are shaded down the whole arrangement. Drag the window along the block like a cycle range (or click a bar to move it there). Then press KEEP (or Enter, or double-click the window): those bars become the section, moved to its start, and the rest of its music goes. CANCEL (or Escape) leaves it as it was.
+- Linked copies keep the same bars.
+- Making a block longer from the menu works as before: what follows moves.
+- One undo step takes it back.
+
 ## 0.285.0
 
 - **A block's right edge now keeps its music too** (you asked). Dragged in, the block ends earlier and nothing in the song moves: the bars it lets go become a gap with their music still in them, the same as the left edge. Dragged back out, it takes those bars in again, music and all. Dragged out far enough to run into the next block, it still pushes that block (and the ones after, if they're in the way) later, music with them.

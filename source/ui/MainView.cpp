@@ -1006,6 +1006,11 @@ bool MainView::handleKey (const juce::KeyPress& key)
             keyEditor.quantizeSelected();
         return true;
     }
+    if (arrange.isChoosingKeep() && ! mods.isAnyModifierKeyDown())   // (0.286.0) a shorter block's bars being chosen
+    {
+        if (key == juce::KeyPress::escapeKey) { arrange.cancelKeep(); return true; }
+        if (key == juce::KeyPress::returnKey) { arrange.applyKeep(); return true; }
+    }
     if (key == juce::KeyPress::escapeKey && arrange.cancelDrag())
         return true;
     // Range Selection's keys (the manual's), unless the last click was in the key editor.

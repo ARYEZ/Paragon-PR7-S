@@ -391,6 +391,24 @@ bool ArrangeView::sectionDown (const juce::MouseEvent& event)
             showSectionMenu (hit);
         return true;
     }
+    if (isChoosingKeep())
+    {
+        // (0.286.0) On the block being shortened: the window to keep dragged along it (a click outside it: the
+        // window centred there). Anywhere else on the row: the choice dropped.
+        if (const auto index = keepIndex(); hit == index && index >= 0)
+        {
+            const auto& b = studio.getSongSections().blocks[(size_t) index];
+            const auto bar = sectionBarAt (event.position.x) - b.firstBar;
+            if (bar < keepFrom || bar >= keepFrom + keepBars)
+                setKeepFrom (bar - keepBars / 2);
+            keepGrab = juce::jlimit (0, keepBars - 1, bar - keepFrom);
+            drag = Drag::sectionKeep;
+            dragMoved = false;
+            sectionDownX = event.position.x;
+            return true;
+        }
+        cancelKeep();
+    }
     if (hit < 0)
     {
         selectSection (-1);
@@ -427,6 +445,12 @@ void ArrangeView::sectionDrag (const juce::MouseEvent& event)
     if (! dragMoved && std::abs (event.position.x - sectionDownX) < dragStart)
         return;
     dragMoved = true;
+    if (drag == Drag::sectionKeep)
+    {
+        if (const auto index = keepIndex(); index >= 0)
+            setKeepFrom (sectionBarAt (event.position.x) - studio.getSongSections().blocks[(size_t) index].firstBar - keepGrab);
+        return;
+    }
     if (isSectionResizing())
     {
         const auto& all = studio.getSongSections().blocks;
@@ -469,6 +493,12 @@ void ArrangeView::sectionDrag (const juce::MouseEvent& event)
 
 void ArrangeView::sectionUp()
 {
+    if (drag == Drag::sectionKeep)
+    {
+        drag = Drag::none;
+        dragMoved = false;
+        return;
+    }
     if (isSectionResizing())
     {
         const auto atStart = drag == Drag::sectionStart;
@@ -503,6 +533,11 @@ bool ArrangeView::sectionDoubleClick (const juce::MouseEvent& event)
     if (! row || row->kind != Timeline::Row::Kind::sections)
         return false;
     const auto hit = sectionBlockAt (event.position);
+    if (isChoosingKeep() && hit >= 0 && hit == keepIndex())
+    {
+        applyKeep();   // (0.286.0) a double-click on the block being shortened keeps the bars chosen
+        return true;
+    }
     if (hit >= 0 && getSectionNumberBox (hit).expanded (2.0f).contains (event.position))
     {
         editSectionNumber (hit);   // (0.229.0)
@@ -533,6 +568,7 @@ void ArrangeView::showSectionEditor (int index)
     editor->onType = [safe] (int i, const juce::String& type) { if (safe != nullptr) safe->changeSectionType (i, type); };
     editor->onOpen = [safe] (int i) { if (safe != nullptr && safe->onOpenSection) safe->onOpenSection (i); };
     editor->onMore = [safe] (int i) { if (safe != nullptr) safe->showSectionMenu (i); };
+    editor->onShorten = [safe] (int i, int bars) { if (safe != nullptr) safe->chooseSectionBars (i, bars); };   // (0.286.0)
     sectionEditor = editor.get();
     auto area = getSectionBounds (index).toNearestInt();
     if (area.isEmpty())
@@ -663,7 +699,7 @@ void ArrangeView::showSectionMenu (int index)
             length.addItem (500 + b.bars, juce::String (b.bars) + " bars", true, true);
         length.addItem (4, "Other...");
         menu.addSubMenu ("Section", rename);
-        menu.addSubMenu ("Length (what follows moves)", length);
+        menu.addSubMenu ("Length (shorter: choose the bars to keep; longer: what follows moves)", length);
         menu.addSubMenu ("Insert an Empty Section Before", before);
         menu.addSubMenu ("Insert an Empty Section After", after);
         menu.addItem (2, "Duplicate (a linked copy after it: edit one, both change)");
@@ -716,7 +752,7 @@ void ArrangeView::showSectionMenu (int index)
             {
                 if (safe != nullptr && result == 1)
                     if (const auto bars = box->getTextEditorContents ("bars").getIntValue(); bars > 0)
-                        safe->studio.setSongSectionBars (index, bars);
+                        safe->chooseSectionBars (index, bars);
             }), true);
         }
         else if (chosen == 5)
@@ -729,7 +765,7 @@ void ArrangeView::showSectionMenu (int index)
         else if (chosen >= 100 && chosen < 100 + names.size())
             studio.renameSongSection (index, names[chosen - 100]);
         else if (chosen > 500 && chosen <= 500 + pr7s::mostSectionBars)
-            studio.setSongSectionBars (index, chosen - 500);
+            safe->chooseSectionBars (index, chosen - 500);   // (0.286.0: shorter, the bars to keep chosen first)
         else if (chosen >= 1000 && chosen < 1000 + names.size())
         {
             if (studio.insertSongSection (index, names[chosen - 1000], 8, false))
@@ -775,4 +811,147 @@ void ArrangeView::changeSectionType (int index, const juce::String& type)
                                                 safe->repaint();
                                             }
                                         }));
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// (0.286.0, the owner: "if I take a section down from 8 bars to 4 bars I would set the range that I want to keep")
+
+int ArrangeView::keepIndex() const
+{
+    return keepId == 0 ? -1 : studio.getSongSections().indexOf (keepId);
+}
+
+void ArrangeView::chooseSectionBars (int index, int bars)
+{
+    const auto& blocks = studio.getSongSections().blocks;
+    if (! juce::isPositiveAndBelow (index, (int) blocks.size()))
+        return;
+    bars = juce::jlimit (pr7s::leastSectionBars, pr7s::mostSectionBars, bars);
+    const auto& b = blocks[(size_t) index];
+    if (bars >= b.bars)
+    {
+        cancelKeep();
+        studio.setSongSectionBars (index, bars);
+        return;
+    }
+    keepId = b.id;
+    keepBars = bars;
+    keepFrom = 0;
+    selectSection (index);
+    for (auto* key : { &keepKey, &keepCancelKey })
+        key->setVisible (true);
+    placeKeepKeys();
+    repaint();
+}
+
+void ArrangeView::setKeepFrom (int barsIn)
+{
+    const auto index = keepIndex();
+    if (index < 0)
+        return;
+    const auto most = juce::jmax (0, studio.getSongSections().blocks[(size_t) index].bars - keepBars);
+    barsIn = juce::jlimit (0, most, barsIn);
+    if (barsIn == keepFrom)
+        return;
+    keepFrom = barsIn;
+    placeKeepKeys();
+    repaint();
+}
+
+bool ArrangeView::applyKeep()
+{
+    const auto index = keepIndex();
+    const auto bars = keepBars, from = keepFrom;
+    cancelKeep();
+    if (index < 0)
+        return false;
+    return studio.setSongSectionBars (index, bars, from);
+}
+
+void ArrangeView::cancelKeep()
+{
+    if (keepId == 0)
+        return;
+    keepId = 0;
+    keepBars = keepFrom = keepGrab = 0;
+    if (drag == Drag::sectionKeep)
+        drag = Drag::none;
+    for (auto* key : { &keepKey, &keepCancelKey })
+        key->setVisible (false);
+    repaint();
+}
+
+juce::Rectangle<float> ArrangeView::getKeepWindow() const
+{
+    const auto index = keepIndex();
+    if (index < 0)
+        return {};
+    const auto block = getSectionBounds (index);
+    if (block.isEmpty())
+        return {};
+    const auto& b = studio.getSongSections().blocks[(size_t) index];
+    const auto& signatures = studio.getSignatureMap();
+    const auto x1 = timeline.xForBeat (signatures.beatOfBar (b.firstBar + keepFrom));
+    const auto x2 = timeline.xForBeat (signatures.beatOfBar (b.firstBar + keepFrom + keepBars));
+    return { (float) x1, block.getY(), (float) (x2 - x1), block.getHeight() };
+}
+
+void ArrangeView::placeKeepKeys()
+{
+    const auto window = getKeepWindow();
+    if (window.isEmpty())
+    {
+        for (auto* key : { &keepKey, &keepCancelKey })
+            key->setBounds ({});
+        return;
+    }
+    // Under the window, its right end: on the row below the sections (over the chords), out of the block's way.
+    const auto h = 24, w = 70;
+    auto x = juce::jlimit (0, juce::jmax (0, getWidth() - w * 2 - 4), (int) window.getRight() - w * 2 - 4);
+    const auto y = juce::jmin ((int) window.getBottom() + 4, getHeight() - h);
+    const juce::Rectangle<int> keep { x, y, w, h }, cancel { x + w + 4, y, w, h };
+    if (keepKey.getBounds() != keep)
+        keepKey.setBounds (keep);
+    if (keepCancelKey.getBounds() != cancel)
+        keepCancelKey.setBounds (cancel);
+}
+
+void ArrangeView::paintKeepShade (juce::Graphics& g)
+{
+    const auto index = keepIndex();
+    if (index < 0)
+        return;
+    const auto block = getSectionBounds (index);
+    const auto window = getKeepWindow();
+    if (block.isEmpty() || window.isEmpty())
+        return;
+    // What would go: veiled from the ruler down, in the block's own bars outside the window.
+    const auto top = (float) rulerHeight, bottom = (float) getHeight();
+    g.setColour (juce::Colours::black.withAlpha (0.45f));
+    if (window.getX() > block.getX())
+        g.fillRect (juce::Rectangle<float>::leftTopRightBottom (block.getX(), top, window.getX(), bottom));
+    if (window.getRight() < block.getRight())
+        g.fillRect (juce::Rectangle<float>::leftTopRightBottom (window.getRight(), top, block.getRight(), bottom));
+    // The window: edges in the family's gradient down the arrangement, a band on the block.
+    const auto lines = juce::Rectangle<float>::leftTopRightBottom (window.getX(), top, window.getRight(), bottom);
+    ParagonColours::setFill (g, ParagonColours::accent, lines.withWidth (2.0f), true);
+    g.fillRect (lines.withWidth (2.0f));
+    ParagonColours::setFill (g, ParagonColours::accent, lines.withLeft (lines.getRight() - 2.0f), true);
+    g.fillRect (lines.withLeft (lines.getRight() - 2.0f));
+    ParagonColours::setFill (g, ParagonColours::accent, window, false);
+    g.drawRoundedRectangle (window.reduced (1.0f), 4.0f, 2.5f);
+    // Its words on the block.
+    const auto& b = studio.getSongSections().blocks[(size_t) index];
+    const auto words = "KEEP BARS " + juce::String (keepFrom + 1) + (keepBars > 1 ? "-" + juce::String (keepFrom + keepBars) : juce::String())
+                     + " OF " + juce::String (b.bars);
+    auto label = window.reduced (6.0f, 2.0f).withTrimmedTop (window.getHeight() * 0.5f);
+    g.setFont (ParagonLookAndFeel::titleFont (juce::jmin (13.0f, label.getHeight())));
+    g.setColour (juce::Colours::black.withAlpha (0.7f));
+    const auto width = juce::GlyphArrangement::getStringWidth (g.getCurrentFont(), words) + 10.0f;
+    if (label.getWidth() >= 30.0f)
+    {
+        g.fillRoundedRectangle (label.withWidth (juce::jmin (width, label.getWidth())), 3.0f);
+        g.setColour (juce::Colours::white);
+        g.drawText (words, label.reduced (5.0f, 0.0f), juce::Justification::centredLeft, true);
+    }
 }

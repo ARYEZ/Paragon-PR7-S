@@ -401,6 +401,19 @@ public:
     double bpmForY (const juce::Rectangle<float>& area, float y) const;
     void selectAllPoints (int busId, int laneIndex);
     bool cancelDrag();   // Esc while dragging points: back where they were
+    // (0.286.0, the owner: "set the range that I want to keep") A block made shorter from its length menu: a window
+    // of the new length over it, dragged along it like a cycle range; KEEP (Enter, or a double-click in it) keeps
+    // those bars, moved to the block's start; CANCEL (Escape) leaves it as it was. Not shorter: set at once.
+    void chooseSectionBars (int index, int bars);
+    bool isChoosingKeep() const noexcept { return keepId != 0; }
+    int getKeepFrom() const noexcept { return keepFrom; }
+    int getKeepBars() const noexcept { return keepBars; }
+    void setKeepFrom (int barsIn);
+    bool applyKeep();
+    void cancelKeep();
+    juce::TextButton& getKeepKey() { return keepKey; }
+    juce::TextButton& getKeepCancelKey() { return keepCancelKey; }
+    juce::Rectangle<float> getKeepWindow() const;   // the window over the block (empty: none)
     // Where a lane, and a point on it, are drawn (for tests).
     juce::Rectangle<float> getLaneArea (int busId, int laneIndex) const;
     juce::Point<float> getPointPosition (int busId, int laneIndex, int point) const;
@@ -629,6 +642,7 @@ private:
                       folderMove,   // (0.50.0)
                       sectionMove,   // (0.90.0) a block of the SECTIONS row dragged to another place in the order
                       sectionStart, sectionEnd,   // (0.284.0) a block's left / right edge dragged
+                      sectionKeep,   // (0.286.0) the bars to keep dragged along a block being shortened
                       sizeStart, sizeEnd };   // (0.187.0) an edge dragged with Sizing Moves Contents / Applies Time Stretch
     pr7s::Sizing selectSizing = pr7s::Sizing::normal;
     pr7s::Sizing dragSizing = pr7s::Sizing::normal;
@@ -742,6 +756,11 @@ private:
     float sectionDownX = 0.0f;
     int sectionResizeStart = 0, sectionResizeBars = 0;   // (0.284.0) a dragged edge's block as it would be let go
     bool isSectionResizing() const noexcept { return drag == Drag::sectionStart || drag == Drag::sectionEnd; }
+    int keepId = 0, keepBars = 0, keepFrom = 0, keepGrab = 0;   // (0.286.0) the block being shortened (by id)
+    juce::TextButton keepKey { "KEEP" }, keepCancelKey { "CANCEL" };
+    int keepIndex() const;
+    void placeKeepKeys();
+    void paintKeepShade (juce::Graphics&);
     int sectionBarLineAt (float x) const;               // the bar line nearest x
     std::vector<int> shownSectionStarts() const;    // (0.283.0) each block's first bar as drawn (a drag's on the way)
     void paintSections (juce::Graphics&, const Timeline::Row&);

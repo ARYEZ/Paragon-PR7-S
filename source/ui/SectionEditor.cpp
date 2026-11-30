@@ -363,7 +363,24 @@ void SectionEditor::setType (const juce::String& type)
 
 void SectionEditor::setBars (int bars)
 {
-    studio.setSongSectionBars (getIndex(), bars);
+    const auto index = getIndex();
+    if (index < 0)
+        return;
+    if (onShorten && bars < studio.getSongSections().blocks[(size_t) index].bars)
+    {
+        // (0.286.0) Shorter: the box closes and the arrangement shows the bars to keep, dragged into place.
+        auto hook = onShorten;
+        juce::Component::SafePointer<juce::Component> box (findParentComponentOfClass<juce::CallOutBox>());
+        juce::MessageManager::callAsync ([hook, index, bars, box]
+        {
+            if (auto* b = dynamic_cast<juce::CallOutBox*> (box.getComponent()))
+                b->dismiss();
+            hook (index, bars);
+        });
+        refresh();
+        return;
+    }
+    studio.setSongSectionBars (index, bars);
     refresh();
 }
 

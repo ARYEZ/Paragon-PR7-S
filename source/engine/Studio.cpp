@@ -15764,7 +15764,7 @@ namespace pr7s
         return relayoutSections (moves);
     }
 
-    bool Studio::setSongSectionBars (int index, int bars)
+    bool Studio::setSongSectionBars (int index, int bars, int keepFrom)
     {
         const auto& blocks = project.songSections.blocks;
         if (! juce::isPositiveAndBelow (index, (int) blocks.size()))
@@ -15782,9 +15782,13 @@ namespace pr7s
         {
             auto b = blocks[(size_t) i];
             b.firstBar += shift;
+            auto keep = 0;
             if (std::find (linked.begin(), linked.end(), i) != linked.end())
+            {
+                keep = juce::jlimit (0, juce::jmax (0, b.bars - bars), keepFrom);   // (0.286.0: a shorter block keeps the bars chosen)
                 b.bars = bars;
-            moves.push_back ({ i, b });
+            }
+            moves.push_back ({ i, b, keep });
             const auto end = b.firstBar + b.bars;
             if (i + 1 < (int) blocks.size())
             {
@@ -16194,7 +16198,7 @@ namespace pr7s
                         {
                             const auto& p = oldPlaces[(size_t) m.from];
                             const auto usable = juce::jmax (1, p.bars - (oldBlocks[(size_t) m.from].shortBeats() > 0 ? 1 : 0));
-                            const auto e = sigAt (p.firstBar + juce::jmin (offset, usable - 1));
+                            const auto e = sigAt (p.firstBar + juce::jmin (juce::jlimit (0, p.bars - 1, m.keepFrom) + offset, usable - 1));
                             here = std::make_pair (e.numerator, e.denominator);
                         }
                         else
@@ -16240,9 +16244,11 @@ namespace pr7s
             if (const auto from = moves[i].from; from >= 0)
             {
                 const auto& p = oldPlaces[(size_t) from];
-                const auto kept = juce::jmin (moves[i].block.bars, p.bars);
-                const auto keptEnd = juce::jmin (oldMap.beatOfBar (p.firstBar + kept), p.start + newPlaces[i].end - newPlaces[i].start);   // (0.104.0: a shortened last bar)
-                carries.push_back ({ p.start, keptEnd, newPlaces[i].start - p.start });
+                const auto keepFrom = juce::jlimit (0, p.bars - 1, moves[i].keepFrom);   // (0.286.0: the bars chosen to keep)
+                const auto keptStart = oldMap.beatOfBar (p.firstBar + keepFrom);
+                const auto kept = juce::jmin (moves[i].block.bars, p.bars - keepFrom);
+                const auto keptEnd = juce::jmin (oldMap.beatOfBar (p.firstBar + keepFrom + kept), keptStart + newPlaces[i].end - newPlaces[i].start);   // (0.104.0: a shortened last bar)
+                carries.push_back ({ keptStart, keptEnd, newPlaces[i].start - keptStart });
             }
         for (const auto& g : gaps)
         {

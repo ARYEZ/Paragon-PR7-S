@@ -28,6 +28,15 @@ ArrangeView::ArrangeView (pr7s::Studio& studioToUse, Timeline& timelineToUse)
     }
     studio.addChangeListener (this);
     startTimerHz (30);
+    for (auto* key : { &keepKey, &keepCancelKey })   // (0.286.0) shown while a shorter block's bars are chosen
+    {
+        addChildComponent (*key);
+        key->setWantsKeyboardFocus (false);
+    }
+    keepKey.setTooltip ("Keep these bars (Enter): they move to the section's start, the rest of its music goes");
+    keepCancelKey.setTooltip ("Leave the section as it was (Escape)");
+    keepKey.onClick = [this] { applyKeep(); };
+    keepCancelKey.onClick = [this] { cancelKeep(); };
 }
 
 ArrangeView::~ArrangeView()
@@ -206,6 +215,13 @@ void ArrangeView::timerCallback()
         chordWarning.clear();
         const auto area = getChordArea();
         repaint (area.withHeight (area.getHeight() * 2.0f + 10.0f).getSmallestIntegerContainer().expanded (2));   // (the key strip under it too)
+    }
+    if (isChoosingKeep())   // (0.286.0) the block gone (undo, another song): no choice left to make
+    {
+        if (keepIndex() < 0)
+            cancelKeep();
+        else
+            placeKeepKeys();
     }
     followPlayhead();
     advancePlayhead();
@@ -970,6 +986,7 @@ void ArrangeView::paintContent (juce::Graphics& g)
     paintFolders (g);   // (0.50.0) folders' blocks
 
     // The cycle range over the lanes, faintly: since 0.174.0 drawn solid in the rows' own fills above.
+    paintKeepShade (g);   // (0.286.0) the bars a shortened block would let go, veiled down the arrangement
 
     // The parts (the one being dragged drawn where it's going; several selected: all of them).
     // (0.173.0) The take being recorded: only when its row is in what's being drawn (it walked every recorded
@@ -2218,7 +2235,7 @@ void ArrangeView::mouseDrag (const juce::MouseEvent& event)
         markerDrag (event);
         return;
     }
-    if (drag == Drag::sectionMove || isSectionResizing())
+    if (drag == Drag::sectionMove || isSectionResizing() || drag == Drag::sectionKeep)
     {
         sectionDrag (event);
         return;
@@ -2578,7 +2595,7 @@ void ArrangeView::mouseUp (const juce::MouseEvent& event)
         markerUp();
         return;
     }
-    if (drag == Drag::sectionMove || isSectionResizing())
+    if (drag == Drag::sectionMove || isSectionResizing() || drag == Drag::sectionKeep)
     {
         sectionUp();
         return;
