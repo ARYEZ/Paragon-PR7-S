@@ -33,7 +33,7 @@ jobs:
           git clone https://github.com/xavriley/ADTOF-pytorch work/adtof
           git -C work/adtof checkout 85c192e78f716ea0b111cc8a5ee4a8f6a3a4f8a9
           python -m pip install --index-url https://download.pytorch.org/whl/cpu torch
-          python -m pip install onnx==1.23.2 onnxruntime==1.24.4 numpy librosa
+          python -m pip install onnx==1.23.2 onnxruntime==1.24.4 numpy librosa pretty_midi
 
       - name: Convert (checked against PyTorch)
         run: python tools/stem-models/convert_drums.py models work/adtof
