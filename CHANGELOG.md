@@ -2,6 +2,10 @@
 
 Each version's notes appear on its GitHub Release page.
 
+## 0.281.0
+
+- **The BOOSTER's fader matches the mixer's** (you asked). The Inspector's BOOSTER level fader had kept PR7-C's chrome channel-fader cap. It now has the mixer faders' look: the groove lit in the family gradient from the bottom up to the cap, and the black cap with the neon-lit stripe. Its scale, range and behaviour are unchanged.
+
 ## 0.280.0
 
 **STEMS TO MIDI, part three: the drums, onto PR7-D's map.** That finishes the plan: separate a song, and every stem comes out as MIDI.

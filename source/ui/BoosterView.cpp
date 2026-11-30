@@ -47,7 +47,10 @@ BoosterView::BoosterView (pr7s::Studio& s) : studio (s)
     fader.setSliderStyle (juce::Slider::LinearVertical);
     fader.setTextBoxStyle (juce::Slider::NoTextBox, false, 0, 0);
     fader.setRange (0.0, 1.0);
-    fader.getProperties().set (ParagonLookAndFeel::channelFaderProperty, true);
+    // (0.281.0, the owner: as the mixer's faders) the lit groove from the bottom and the neon-lit black cap.
+    fader.getProperties().set (ParagonLookAndFeel::eqFaderProperty, true);
+    fader.getProperties().set (ParagonLookAndFeel::faderFromBottomProperty, true);
+    fader.setColour (juce::Slider::trackColourId, ParagonColours::accent);
     fader.setDoubleClickReturnValue (true, faderProportion (0.0f), juce::ModifierKeys::commandModifier);
     fader.setVelocityModeParameters (0.25, 1, 0.0, true, juce::ModifierKeys::shiftModifier);   // Shift-drag: fine
     fader.textFromValueFunction = [] (double v) { return dbText (faderDb ((float) v), false); };
@@ -133,7 +136,7 @@ void BoosterView::resized()
     r.removeFromBottom (4);
     scaleArea = r.removeFromLeft (28);
     faderArea = r.reduced (0, 12);
-    const auto radius = ParagonLookAndFeel::channelFaderThumbRadius;
+    const auto radius = ParagonLookAndFeel::eqFaderThumbRadius;
     fader.setBounds (faderArea.getX(), faderArea.getY() - radius, faderArea.getWidth(), faderArea.getHeight() + radius * 2);
 }
 
