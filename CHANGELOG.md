@@ -2,6 +2,40 @@
 
 Each version's notes appear on its GitHub Release page.
 
+## 0.288.0
+
+**Round thirteen, part one: 27 new verse types** from the owner's newest songs. They were read for their shapes only, never copied; the names are our own. Each type has its own guitar, bass and drums options (keys, lead or acoustic parts where the song had them), and everything is in 4/4 (the one triplet feel is written on the triplet grid).
+
+- **THREE LATE CHORDS, A RUNG NOTE ANSWERS.** The first half of every bar left empty: three late chords tied over, then one rung note answers; the kick with the chords, no snare.
+- **SIDESTICK ON THREE AND THREE-A, FIFTH-UNDER DYADS.** A dyad of the fifth under and the root on a few hits, the bass on 1 and 2, the sidestick on 3 and 3-a in place of a snare.
+- **BASS AND KICK COME IN ON THE AND OF ONE.** A low sixteenth guitar line; the bass and kick never play beat 1, a shaker carpet and a plain backbeat hold the time.
+- **TRITONE STABS OVER A SIXTEENTH ROOT.** A high flat-two and flat-five dyad and the root's chord in turn over root sixteenths that rest on 4; a tom-heavy kit with a tambourine.
+- **OCTAVES ON THE BACKBEAT, KICK ON THE ANDS.** Low root eighths jumping an octave on 2 and 4, the kick on every and against a plain backbeat.
+- **ROOT AND A STEP ON EVERY BEAT.** One three-sixteenth cell a beat: the low root, the note a step over it twice, a rest; the bass doubles it one bar and syncopates the next.
+- **OCTAVE PULSE, DOTTED PICKING ABOVE.** Keys hammer the key's tonic in octaves on every eighth, a clean guitar picks chord tones on the dotted eighths, two roots a bar.
+- **BASS GROOVE, GUITAR PINGS IN TURN.** The guitars leave the groove to the bass and drums: a low flat seven one bar, a high root the next; a china on 1, 2 and 4.
+- **BELL BURSTS AFTER ONE, A HIGH TRITONE SEESAW.** Kick and cymbal on 1 only, the ride bell in three-sixteenth bursts after it, a high root and flat five seesawing in a few bars.
+- **LOW CHORD HELD, SOFT HIGH SHAPE WITH A MOVING TOP.** One low chord a bar over soft hand percussion, a very soft high shape on the lead lane whose top moves late in the bar.
+- **CHORDS A SIXTEENTH AHEAD OF THREE AND ONE.** No snare or cymbals: chords struck just before 3 and 1 and held across, the bass locked to a kick ahead of the beats.
+- **RUNG TRIADS OVER A NEIGHBOUR-NOTE BASS GROOVE.** Rung middle triads, a step down every other bar, the bass on the lowest root and the half step over it; the snare on 2, 3-e and 4.
+- **WAH STABS OVER MUTED SCRATCHES.** A low two-bar bass groove, short two-note stabs and a second guitar's dead-string scratches; nothing sustains.
+- **UNISON OFF-BEATS OVER A FRONT-LOADED KICK.** Guitar and bass in low unison on the ands with a run up them, the kick filling the first half of the bar.
+- **A CHORD BAR, THEN THE LOW STRING ANSWERS.** The chord picked in eighths for a bar, then the low root in eighths after a beat and a half of rest.
+- **THE CRASH WALKS TO THREE AND FOUR.** A backbeat with the crash on 1, then a bar where kick and crash land on 3 and 4 with a riff that stops after 3.
+- **HIGH STABS OVER A SECOND-HALF CHUG.** High octave stabs on 2, 3 and 4-and, a low chug through beats 3 and 4, the bass filling beat 2.
+- **3+3 RIFF WITH CRASHES ON ONE AND TWO-AND.** A low riff in 3+3+4 with a muted tail, crashes on its two pushes, high guitars trading a two-note call on the lead lane.
+- **OPEN-STRING EIGHTHS, A SECOND GUITAR IN THREES AND A GAP.** Chord tones on every eighth over the key's low root ringing, a second guitar's three eighths and a rest.
+- **SHELL CHORDS ROCKING A HALF STEP, BASS LATE AND ON THE ANDS.** Eighths on a root, third and flat-seven shell sliding down a half step every other bar.
+- **GALLOP CHORDS, HOME BAR BETWEEN.** Gallop power chords on every beat over four on the floor: two chords a bar, then a bar back on the first chord.
+- **THREE HITS, A HOLD, THREE ANSWER.** Stop time: three hits, a chord rung a bar, then hits on 2, 3 and 4 answering; the band only marks the hits.
+- **STEEL SIXTEENTHS WITH A BREATH AFTER ONE AND THREE.** A ballad verse on an acoustic strumming sixteenths with no stroke just after 1 and 3, a busy bass, tambourine on the backbeat.
+- **EIGHTHS THAT LEAVE OUT ONE AND THREE.** Power-chord eighths that never land on 1 (and in odd bars skip 3 too), no hats at all, tom runs in bars seven and eight.
+- **PAIRS ON THE DOTTED GRID, FOOT ON THE EIGHTHS.** Kick, bass and keys pairs on the dotted eighths, the pedal hat on the eighths and the hand between, a pickup into each bar.
+- **A PAIR ON ONE, A DIFFERENT TAIL EACH BAR.** The same two eighths open every bar, then a different tail in a four-bar plan; a second guitar sneaks the next chord in on 4.
+- **FIVE AND A BREATH, IN TRIPLETS.** A triplet feel: five triplet eighths on the low root and a rest twice a bar, kick and snare on the middle triplet of each beat.
+
+Can't be checked here: how they sound. Next: round thirteen's verses, part two.
+
 ## 0.287.0
 
 - **A song saved as a blueprint keeps the gaps between its sections.** Since 0.283.0 sections can sit anywhere on the SECTIONS row with empty bars between them, but SAVE... in BLUEPRINTS laid them end to end. Now each section is saved at its own bar, the blueprint's strip shows the gaps, and using it in another song puts every section (and its chords) back in the same place. Our own blueprints still lie end to end.

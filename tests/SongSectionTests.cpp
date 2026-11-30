@@ -3660,7 +3660,7 @@ TEST_CASE ("0.118.0: the verse types, every lane's options a different part", "[
     const std::vector<juce::String> names { "PICKED LINE, KICK IN THREES", "PICKED OSTINATO", "SKANK LINE", "LINE OVER HITS", "THREE BARS AND A STOP",
                                             "SIDESTICK PULSE", "OFF-BEAT SNARE", "CHUGS, THEN DOTTED HITS", "PEDAL RIFF IN SIXTEENTHS", "TRESILLO RIFF" };
     const auto verse = sectionTypesFor ("Verse");
-    REQUIRE (verse.size() == 4 + names.size() + 12 + 5 + 11 + 6 + 14 + 18 + 15 + 10 + 2 + 2 + 13 + 17 + 22 + 9);   // (0.168.0: six more; 0.181.0: fourteen more; 0.194.0: eighteen more; 0.213.0: fifteen more)   // (0.139.0: twelve more after them; 0.146.0: five more)
+    REQUIRE (verse.size() == 4 + names.size() + 12 + 5 + 11 + 6 + 14 + 18 + 15 + 10 + 2 + 2 + 13 + 17 + 22 + 9 + 27);   // (0.168.0: six more; 0.181.0: fourteen more; 0.194.0: eighteen more; 0.213.0: fifteen more)   // (0.139.0: twelve more after them; 0.146.0: five more)
     CHECK (verse[3].name == "MUTED DRIVE");
     for (size_t i = 0; i < names.size(); ++i)
     {
@@ -4196,7 +4196,7 @@ TEST_CASE ("0.139.0: the twelve verse types from the 61 songs, every lane's opti
                                             "TOM FIGURE VERSE", "SIX-SIXTEENTH CELLS", "HOLED SIXTEENTH PEDAL", "GUITAR CALLS, BASS ANSWERS",
                                             "THREE-BAR CYCLE", "THREE-BAR RIFF, KICK AND BASS ON THE BEATS", "KICK AND BASS IN UNISON", "BASS GROOVE, GUITAR SQUEALS" };
     const auto verse = sectionTypesFor ("Verse");
-    REQUIRE (verse.size() == 170u);   // (0.146.0: five more after them; 0.168.0: six more; 0.181.0: fourteen more; 0.194.0: eighteen more; 0.213.0: fifteen more)
+    REQUIRE (verse.size() == 197u);   // (0.146.0: five more after them; 0.168.0: six more; 0.181.0: fourteen more; 0.194.0: eighteen more; 0.213.0: fifteen more)
     for (size_t i = 0; i < names.size(); ++i)
     {
         CHECK (verse[14 + i].name == names[i]);
@@ -5288,7 +5288,7 @@ TEST_CASE ("0.146.0: the guitar ideas as verse types, every lane's options a dif
     const auto spans = cleanSpans();   // (A minor: Am F C G, a bar each, 8 bars; the guitar's low A 33)
     const std::vector<juce::String> names { "OCTAVE-JUMP PEDAL", "PEDAL 7+3+3+3", "DRIVEN ARPEGGIO", "CHUG PAIRS, HIGH PINGS", "MUTED PEDAL, ACCENTS IN THREES" };
     const auto verse = sectionTypesFor ("Verse");
-    REQUIRE (verse.size() == 170u);   // (0.168.0: six more; 0.181.0: fourteen more; 0.194.0: eighteen more; 0.213.0: fifteen more)
+    REQUIRE (verse.size() == 197u);   // (0.168.0: six more; 0.181.0: fourteen more; 0.194.0: eighteen more; 0.213.0: fifteen more)
     const auto key = [] (const LineIdea& idea)
     {
         juce::String k;
@@ -5434,7 +5434,7 @@ TEST_CASE ("0.147.0: round four's verse types, every lane's options a different 
                                             "TRILL HOOK OVER HATS", "HELD CHORD A BAR, TWO HITS EVERY FOURTH", "STRINGS ALONE VERSE",
                                             "TREMOLO LINE IN GROUPS", "RIFF BARS AND THIN BARS IN TURN" };
     const auto verse = sectionTypesFor ("Verse");
-    REQUIRE (verse.size() == 170u);   // (0.168.0: six more; 0.181.0: fourteen more; 0.194.0: eighteen more; 0.213.0: fifteen more)
+    REQUIRE (verse.size() == 197u);   // (0.168.0: six more; 0.181.0: fourteen more; 0.194.0: eighteen more; 0.213.0: fifteen more)
     const auto key = [] (const LineIdea& idea)
     {
         juce::String k;
@@ -6466,7 +6466,7 @@ TEST_CASE ("0.168.0: round five's verse types, every lane's options a different 
     const std::vector<juce::String> names { "PEDAL STUTTER UNDER OCTAVE THIRDS", "CHOKED EIGHTHS, HIGH COLOUR TONE HELD", "BASS RUNS UNDER HELD CHORDS",
                                             "ONE RIFF, THE KIT CHANGES", "OPEN OCTAVE BAR, FALLING TRITONE ANSWER", "PEDAL CELL WITH A HIGH ANSWER" };
     const auto verse = sectionTypesFor ("Verse");
-    REQUIRE (verse.size() == 170u);   // (0.181.0: fourteen more; 0.194.0: eighteen more; 0.213.0: fifteen more)
+    REQUIRE (verse.size() == 197u);   // (0.181.0: fourteen more; 0.194.0: eighteen more; 0.213.0: fifteen more)
     const auto key = [] (const LineIdea& idea)
     {
         juce::String k;
@@ -6949,7 +6949,7 @@ TEST_CASE ("0.181.0: round six's verse types, every lane's options a different p
                                             "CLEAN TWO-NOTE SIXTEENTHS OVER A BASS RIFF", "HIGH OPEN-PEDAL RIFF OVER A SIXTEENTH ROOT", "KICK AND HAT EIGHTHS, BASS ALONE",
                                             "CLIPPED EIGHTH CHORDS UNDER A SINGLE-NOTE LINE", "FIVE PICKS AND A GAP" };
     const auto verse = sectionTypesFor ("Verse");
-    REQUIRE (verse.size() == 170u);   // (0.194.0: eighteen more; 0.213.0: fifteen more)
+    REQUIRE (verse.size() == 197u);   // (0.194.0: eighteen more; 0.213.0: fifteen more)
     const auto key = [] (const LineIdea& idea)
     {
         juce::String k;
@@ -7668,7 +7668,7 @@ TEST_CASE ("0.194.0: round seven's verse types, every lane's options a different
     std::vector<juce::String> names (acousticLed);
     names.insert (names.end(), electric.begin(), electric.end());
     const auto verse = sectionTypesFor ("Verse");
-    REQUIRE (verse.size() == 170u);   // (0.213.0: fifteen more after them)
+    REQUIRE (verse.size() == 197u);   // (0.213.0: fifteen more after them)
     CHECK (verse[verse.size() - 2].name == "DRONING");
     const auto key = [] (const LineIdea& idea)
     {
@@ -9329,7 +9329,7 @@ TEST_CASE ("0.213.0: round eight's verse types, every lane's options a different
                                             "OCTAVE GUITAR DOUBLES THE WALKING BASS RIFF", "SHORT, SHORT, LONG UNISON, EIGHTHS TO END", "LINE BAR, CHORDS FROM ONE-AND",
                                             "BASS ALONE, A HALF-STEP TOUCH, QUARTER HATS", "PEDAL TRIAD WITH CLIMBING INNER VOICES", "UNISON LOW SIXTEENTHS OVER A TOM GROOVE" };
     const auto verse = sectionTypesFor ("Verse");
-    REQUIRE (verse.size() == 170u);
+    REQUIRE (verse.size() == 197u);
     CHECK (verse[verse.size() - 2].name == "DRONING");
     const auto key = [] (const LineIdea& idea)
     {
@@ -10008,7 +10008,7 @@ TEST_CASE ("0.234.0: round nine's verse types, every lane's options a different 
                                             "HIGH GUITARS CARRY IT, BASS OUT", "SYNTH-BASS LOOP UNDER HALF TIME", "BASS AND ONE MUTED CHUG, DRUMS OUT",
                                             "SOFT CHORD BAR, DOTTED OCTAVE PINGS" };
     const auto verse = sectionTypesFor ("Verse");
-    REQUIRE (verse.size() == 170u);
+    REQUIRE (verse.size() == 197u);
     CHECK (verse[verse.size() - 2].name == "DRONING");
     const auto key = [] (const LineIdea& idea)
     {
@@ -10433,7 +10433,7 @@ TEST_CASE ("0.239.0: round nine's swung types, on a triplet grid in 4/4", "[sect
     const std::vector<juce::String> names { "TRIPLET STOMP, TRITONE CHUG", "SHUFFLE STOMP" };
     const auto verse = sectionTypesFor ("Verse");
     const auto chorus = sectionTypesFor ("Chorus");
-    REQUIRE (verse.size() == 170u);
+    REQUIRE (verse.size() == 197u);
     REQUIRE (chorus.size() == 147u);
     CHECK (verse[105].name == names[0]);
     CHECK (verse[106].name == names[1]);
@@ -10549,7 +10549,7 @@ TEST_CASE ("0.240.0: round ten's verse types, every lane's options a different p
                                             "CHUNK BAR, SINGLE-NOTE ANSWER BAR", "PEDAL EIGHTHS, A TRIAD PULSE IN THE SECOND HALF",
                                             "FOUR ON THE FLOOR, ONE CHIMING NOTE" };
     const auto verse = sectionTypesFor ("Verse");
-    REQUIRE (verse.size() == 170u);
+    REQUIRE (verse.size() == 197u);
     CHECK (verse[verse.size() - 2].name == "DRONING");
     const auto key = [] (const LineIdea& idea)
     {
@@ -11110,7 +11110,7 @@ TEST_CASE ("0.250.0: round eleven's verse types, part one, every lane's options 
                                             "3+3 GROUPS, BEAT FOUR LEFT OPEN", "STICK LOOP, BASS ROOT PAIRS", "CHORD ON ONE, THE NEXT PUSHED ON FOUR, DOTTED LINE OVER",
                                             "BASS GROOVE, GUITAR ONLY ON THE PICKUPS", "PIANO EIGHTHS AND PIZZICATO OCTAVES, NO BACKBEAT" };
     const auto verse = sectionTypesFor ("Verse");
-    REQUIRE (verse.size() == 170u);
+    REQUIRE (verse.size() == 197u);
     CHECK (verse[verse.size() - 2].name == "DRONING");
     const auto key = [] (const LineIdea& idea)
     {
@@ -11241,7 +11241,7 @@ TEST_CASE ("0.251.0: round eleven's verse types, part two, every lane's options 
                                             "SHAKER SIXTEENTHS, CHORDS UNDER ONE TOP NOTE",
                                             "HALF-NOTE CHORDS, KICK ON ONE AND TWO-AND" };
     const auto verse = sectionTypesFor ("Verse");
-    REQUIRE (verse.size() == 170u);
+    REQUIRE (verse.size() == 197u);
     CHECK (verse[verse.size() - 2].name == "DRONING");
     const auto key = [] (const LineIdea& idea)
     {
@@ -12094,7 +12094,7 @@ TEST_CASE ("0.264.0: round twelve's verse types, every lane's options a differen
                                             "CHORD, CHUGS, THEN A FALLING LINE IN THIRDS",
                                             "FIVE-HIT CLUSTER, THEN A PEDAL LEAD" };
     const auto verse = sectionTypesFor ("Verse");
-    REQUIRE (verse.size() == 170u);
+    REQUIRE (verse.size() == 197u);
     CHECK (verse[verse.size() - 2].name == "DRONING");
     const auto key = [] (const LineIdea& idea)
     {
@@ -12177,6 +12177,147 @@ TEST_CASE ("0.264.0: round twelve's verse types, every lane's options a differen
         const auto l = layersOf (names[2]);
         CHECK (! l[(size_t) ComposerLayer::acoustic].notes.empty());
         CHECK (l[(size_t) ComposerLayer::guitar].notes.empty());
+    }
+}
+
+TEST_CASE ("0.288.0: round thirteen's verse types, part one, every lane's options a different part", "[sections][types][verse288]")
+{
+    const ComposerContext c;
+    const auto spans = cleanSpans();   // (A minor: Am F C G, a bar each, 8 bars)
+    const std::vector<juce::String> names { "THREE LATE CHORDS, A RUNG NOTE ANSWERS",
+                                            "SIDESTICK ON THREE AND THREE-A, FIFTH-UNDER DYADS",
+                                            "BASS AND KICK COME IN ON THE AND OF ONE",
+                                            "TRITONE STABS OVER A SIXTEENTH ROOT",
+                                            "OCTAVES ON THE BACKBEAT, KICK ON THE ANDS",
+                                            "ROOT AND A STEP ON EVERY BEAT",
+                                            "OCTAVE PULSE, DOTTED PICKING ABOVE",
+                                            "BASS GROOVE, GUITAR PINGS IN TURN",
+                                            "BELL BURSTS AFTER ONE, A HIGH TRITONE SEESAW",
+                                            "LOW CHORD HELD, SOFT HIGH SHAPE WITH A MOVING TOP",
+                                            "CHORDS A SIXTEENTH AHEAD OF THREE AND ONE",
+                                            "RUNG TRIADS OVER A NEIGHBOUR-NOTE BASS GROOVE",
+                                            "WAH STABS OVER MUTED SCRATCHES",
+                                            "UNISON OFF-BEATS OVER A FRONT-LOADED KICK",
+                                            "A CHORD BAR, THEN THE LOW STRING ANSWERS",
+                                            "THE CRASH WALKS TO THREE AND FOUR",
+                                            "HIGH STABS OVER A SECOND-HALF CHUG",
+                                            "3+3 RIFF WITH CRASHES ON ONE AND TWO-AND",
+                                            "OPEN-STRING EIGHTHS, A SECOND GUITAR IN THREES AND A GAP",
+                                            "SHELL CHORDS ROCKING A HALF STEP, BASS LATE AND ON THE ANDS",
+                                            "GALLOP CHORDS, HOME BAR BETWEEN",
+                                            "THREE HITS, A HOLD, THREE ANSWER",
+                                            "STEEL SIXTEENTHS WITH A BREATH AFTER ONE AND THREE",
+                                            "EIGHTHS THAT LEAVE OUT ONE AND THREE",
+                                            "PAIRS ON THE DOTTED GRID, FOOT ON THE EIGHTHS",
+                                            "A PAIR ON ONE, A DIFFERENT TAIL EACH BAR",
+                                            "FIVE AND A BREATH, IN TRIPLETS" };
+    const auto verse = sectionTypesFor ("Verse");
+    REQUIRE (verse.size() == 197u);
+    CHECK (verse[verse.size() - 2].name == "DRONING");
+    const auto key = [] (const LineIdea& idea)
+    {
+        juce::String k;
+        for (const auto& n : idea.notes)
+            k << n.pitch << "@" << juce::roundToInt (n.beat * 96.0) << "/" << juce::roundToInt (n.length * 96.0) << (n.harmony ? "h" : "") << ";";
+        return k;
+    };
+    for (size_t i = 0; i < names.size(); ++i)
+    {
+        INFO (names[i]);
+        CHECK (verse[168 + i].name == names[i]);
+        REQUIRE (sectionTypeCalled (names[i]).has_value());
+        ComposerState s;
+        applySectionType (s, "Verse", names[i]);
+        REQUIRE (s.sectionType == names[i]);
+        for (const auto l : composerLayers())
+        {
+            const auto options = baseSectionApproaches (s, l);
+            if (options.isEmpty())
+                continue;
+            if (l == ComposerLayer::bass)
+                CHECK (options[options.size() - 1] == "LOCKED WITH THE KICK");
+            const auto choices = composerChoices (l, s, spans, c);
+            REQUIRE (choices.size() == (size_t) sectionApproaches (s, l).size());
+            std::set<juce::String> seen;
+            for (size_t o = 0; o < choices.size(); ++o)
+            {
+                const auto name = sectionApproaches (s, l)[(int) o];
+                INFO (composerLayerName (l) << " " << o << " " << name);
+                CHECK (seen.insert (key (choices[o])).second);
+                if (name != "OUT" && name != "SILENT")
+                    CHECK (! choices[o].notes.empty());
+                for (const auto& n : choices[o].notes)
+                {
+                    CHECK (n.beat < 32.0 - 1.0e-6);
+                    CHECK (n.pitch > 0);
+                }
+            }
+        }
+    }
+
+    const auto layersOf = [&] (const juce::String& type)
+    {
+        ComposerState s;
+        applySectionType (s, "Verse", type);
+        s.lane (ComposerLayer::lead).on = true;
+        for (const auto l : composerLayers())
+            s.lane (l).approach = 0;
+        return composeLayers (s, spans, c);
+    };
+    const auto count = [] (const LineIdea& idea, int note, double from, double to)
+    {
+        int n = 0;
+        for (const auto& x : idea.notes)
+            n += (note < 0 || x.pitch == note) && x.beat >= from - 1.0e-6 && x.beat < to - 1.0e-6 ? 1 : 0;
+        return n;
+    };
+    // The late call: nothing in the first half of the first bar, three chords after it.
+    {
+        const auto l = layersOf (names[0]);
+        const auto& g = l[(size_t) ComposerLayer::guitar];
+        CHECK (count (g, -1, 0.0, 2.0) == 0);
+        CHECK (count (g, -1, 2.0, 4.0) == 7);
+        CHECK (count (l[(size_t) ComposerLayer::drums], 38, 0.0, 32.0) == 0);   // (no snare)
+    }
+    // The bass and kick never on 1.
+    {
+        const auto l = layersOf (names[2]);
+        for (int bar = 0; bar < 8; ++bar)
+        {
+            CHECK (count (l[(size_t) ComposerLayer::bass], -1, bar * 4.0, bar * 4.0 + 0.25) == 0);
+            CHECK (count (l[(size_t) ComposerLayer::drums], 36, bar * 4.0, bar * 4.0 + 0.25) == 0);
+        }
+    }
+    // The cell on every beat: the root, then the note a whole step over it twice.
+    {
+        const auto l = layersOf (names[5]);
+        const auto& g = l[(size_t) ComposerLayer::guitar].notes;
+        REQUIRE (g.size() >= 3);
+        CHECK (g[1].pitch == g[0].pitch + 2);
+        CHECK (g[2].pitch == g[0].pitch + 2);
+        CHECK (g[1].beat == Catch::Approx (0.25));
+    }
+    // Gallops over four on the floor.
+    {
+        const auto l = layersOf (names[20]);
+        CHECK (count (l[(size_t) ComposerLayer::drums], 36, 0.0, 4.0) == 4);
+        CHECK (count (l[(size_t) ComposerLayer::drums], 46, 0.0, 4.0) == 12);
+    }
+    // The steel strum: an acoustic part, no stroke just after 1.
+    {
+        const auto l = layersOf (names[22]);
+        const auto& a = l[(size_t) ComposerLayer::acoustic];
+        REQUIRE (! a.notes.empty());
+        CHECK (count (a, -1, 0.2, 0.45) == 0);
+        CHECK (count (a, -1, 0.45, 0.55) > 0);
+    }
+    // Five and a breath: the kick on the middle triplet of each beat.
+    {
+        const auto l = layersOf (names[26]);
+        const auto& d = l[(size_t) ComposerLayer::drums];
+        CHECK (count (d, 36, 0.0, 4.0) == 4);
+        CHECK (count (d, 36, 1.0 / 3.0 - 0.01, 1.0 / 3.0 + 0.01) == 1);
+        CHECK (count (l[(size_t) ComposerLayer::guitar], -1, 5.0 / 3.0 - 0.01, 2.0 - 0.01) == 0);   // (the breath)
     }
 }
 

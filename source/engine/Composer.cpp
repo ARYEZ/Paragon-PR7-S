@@ -11145,6 +11145,8 @@ namespace pr7s
                     out.style = n.toLowerCase();
                     return out;
                 };
+                if (auto round13 = acoustic288 (n))   // (0.288.0: round thirteen's verses, part one)
+                    return *round13;
                 if (auto round12 = acoustic264 (n))   // (0.264.0: round twelve's verses)
                     return *round12;
                 // (0.255.0) Round eleven's bridges.
@@ -21868,6 +21870,1559 @@ namespace pr7s
                 if (out.notes.size() > before)
                     out.notes.back().harmony = true;
             }
+            //------------------------------------------------------------------
+            // (0.288.0) Round thirteen's verses, part one (the owner's songs; shapes only, our names): each lane's options,
+            // tried first.
+            // A twelve-place (triplet eighth) pattern: each hit's place.
+            template <typename F> void each12_288 (const char* p, double o, F&& f) const
+            {
+                for (int k = 0; k < 12; ++k)
+                    if (p[k] == 'x')
+                        f (o + k * t3(), k);
+            }
+            // The flat seven under a low note (an octave up when that's under the lowest string).
+            int sevenUnder288 (int pitch, int lowest) const { return pitch - 2 >= lowest ? pitch - 2 : pitch + 10; }
+            int halfUnder288 (int pitch, int lowest) const { return pitch - 1 >= lowest ? pitch - 1 : pitch + 11; }
+            // THREE HITS, A HOLD, THREE ANSWER: the four-bar plan.
+            static constexpr const char* stopTime288[4] { "x-------x---x---", "x---------------", "x-------x---x---", "----x---x---x---" };
+            // The stop-time hit's root: a fourth up in the held bar and the answer's first, a step under for its second.
+            int stopTimeRoot288 (int bar, int k, int root, int lowest, bool moves) const
+            {
+                if (! moves)
+                    return root;
+                if (bar % 4 == 1 || (bar % 4 == 3 && k == 4))
+                    return root + 5;
+                if (bar % 4 == 3 && k == 8)
+                {
+                    const auto under = scaleStep (key, root, -1);
+                    return under < lowest ? under + 12 : under;
+                }
+                return root;
+            }
+            // A PAIR ON ONE, A DIFFERENT TAIL EACH BAR: the four-bar plan.
+            static constexpr const char* pairTail288[4] { "x-x---x---x-----", "x-x-------------", "x-x---x---x---x-", "x-x---------x---" };
+            // WAH STABS OVER MUTED SCRATCHES: the bass's (and the kick's) two-bar groove.
+            static const char* wahGroove288 (int bar) { return bar % 4 == 3 ? "-xx-x--xx-x-x-xx" : (bar % 2 == 0 ? "--x-x--xx-x-----" : "-xx-x--xx-x-----"); }
+            // THE BAND COMES IN ON THE AND OF ONE: the guitar line's semitones over the root, one per hit.
+            static constexpr int lateLine288[12] { 0, 0, 3, 0, 1, 0, 0, 11, 0, 3, 1, 0 };
+            // THE CRASH WALKS TO THREE AND FOUR: the riff bar's semitones, one per sixteenth.
+            static constexpr int crashRiff288[16] { 0, 0, 3, 0, 5, 0, 3, 0, 7, 0, 5, 3, 0, 0, 3, 5 };
+
+            std::optional<LineIdea> guitar288 (const juce::String& n) const
+            {
+                auto out = idea (LineIdea::Part::rhythm, n.toLowerCase(), {});
+                auto text = [&] (const char* t) { out.description = t; };
+                const auto lowest = tuning().lowest();
+                auto harmonyFrom = [&] (size_t from) { for (auto j = from; j < out.notes.size(); ++j) out.notes[j].harmony = true; };
+                if (n == "LATE THREE-CHORD CALL, A RUNG FIFTH ANSWERS" || n == "LATE THREE-CHORD CALL IN EVERY BAR")
+                {
+                    const auto answer = n == "LATE THREE-CHORD CALL, A RUNG FIFTH ANSWERS";
+                    text (answer ? "The first half of the bar empty: the root's chord on 3, the flat three's on 3-a, a sus2 on 4-and tied over; the next bar one rung fifth on 3"
+                                 : "Every bar the late call: the root's chord on 3, the flat three's on 3-a, a sus2 on 4-and");
+                    for (int bar = 0; bar < bars; ++bar)
+                    {
+                        const auto r = barRoot (bar) + 12;
+                        const auto o = bar * bpb;
+                        if (answer && bar % 2 == 1)
+                        {
+                            add (out, o + 8 * s16, 8 * s16 * 0.95, r + 7, soft());
+                            continue;
+                        }
+                        power (out, o + 8 * s16, 3 * s16 * 0.9, r, open(), false);
+                        power (out, o + 11 * s16, 3 * s16 * 0.9, r + 3, open(), false);
+                        const auto len = (answer ? 8 : 2) * s16 * 0.95;
+                        for (const auto p : { r, r + 2, r + 7 })
+                            add (out, o + 14 * s16, len, p, hard());
+                    }
+                    return out;
+                }
+                if (n == "FIFTH-UNDER DYAD STABS, A TURN EVERY FOURTH BAR" || n == "FIFTH-UNDER DYAD STABS, NO TURN")
+                {
+                    const auto turn = n == "FIFTH-UNDER DYAD STABS, A TURN EVERY FOURTH BAR";
+                    text (turn ? "The fifth under the root and the root as a dyad on 1, 3 and 3-and, then 2, 3 and 3-and; every fourth bar a little single-note turn"
+                               : "The fifth under the root and the root as a dyad on 1, 3 and 3-and, then 2, 3 and 3-and");
+                    for (int bar = 0; bar < bars; ++bar)
+                    {
+                        const auto r = barRoot (bar) + 12;
+                        if (turn && bar % 4 == 3)
+                        {
+                            const int line[4] { scaleStep (key, r, -1), scaleStep (key, r, -2), scaleStep (key, r, -1), scaleStep (key, r, -1) };
+                            for (int i = 0; i < 4; ++i)
+                                add (out, bar * bpb + (4 + 2 * i) * s16, 2 * s16 * 0.9, line[i], open());
+                            continue;
+                        }
+                        each16 (bar % 2 == 0 ? "x-------x-x-----" : "----x---x-x-----", bar * bpb, [&] (double t, int k)
+                        {
+                            const auto len = (k == 0 ? 1.2 : 1.8) * s16;
+                            add (out, t, len, r - 5, open());
+                            add (out, t, len, r, open());
+                        });
+                    }
+                    return out;
+                }
+                if (n == "LOW SIXTEENTH LINE WITH THE THIRD AND HALF STEPS" || n == "LOW SIXTEENTH LINE ON THE ROOT ALONE")
+                {
+                    const auto line = n == "LOW SIXTEENTH LINE WITH THE THIRD AND HALF STEPS";
+                    text (line ? "Single notes on the low string in sixteenths with two holes: the root with a minor third, a half step over and a half step under its octave"
+                               : "The low root in sixteenths with two holes in each half bar");
+                    for (int bar = 0; bar < bars; ++bar)
+                    {
+                        const auto r = barRoot (bar);
+                        auto i = 0;
+                        each16 ("xxxxxx-x-xxx-xxx", bar * bpb, [&] (double t, int k) { add (out, t, s16 * 0.85, r + (line ? lateLine288[i++] : 0), k % 4 == 0 ? open() : muted()); });
+                    }
+                    return out;
+                }
+                if (n == "TRITONE DYAD AND ROOT CHORD IN TURN, A TREMOLO LATER" || n == "TRITONE DYAD AND ROOT CHORD IN TURN")
+                {
+                    const auto tremolo = n == "TRITONE DYAD AND ROOT CHORD IN TURN, A TREMOLO LATER";
+                    text (tremolo ? "A high flat-two and flat-five dyad on 1 and 2-and, the root's chord on 2 and 3-and; from halfway a second guitar holds the flat two and tremolos the fifth over it"
+                                  : "A high flat-two and flat-five dyad on 1 and 2-and, the root's chord on 2 and 3-and");
+                    for (int bar = 0; bar < bars; ++bar)
+                    {
+                        const auto r = barRoot (bar);
+                        toNext213 ("x---x-x---x-----", bar, [&] (double t, double len, int k)
+                        {
+                            if (k == 0 || k == 6)
+                            {
+                                add (out, t, len * 0.92, r + 25, hard());
+                                add (out, t, len * 0.92, r + 30, hard());
+                            }
+                            else
+                                power (out, t, len * 0.92, r, open());
+                        });
+                        if (tremolo && bar >= half240())
+                        {
+                            const auto from = out.notes.size();
+                            add (out, bar * bpb, 12 * s16 * 0.95, r + 25, soft());
+                            for (int k = 0; k < 12; ++k)
+                                add (out, bar * bpb + k * s16, s16 * 0.85, r + 31, soft());
+                            harmonyFrom (from);
+                        }
+                    }
+                    return out;
+                }
+                if (n == "LOW ROOT EIGHTHS, THE OCTAVE ON TWO AND FOUR" || n == "LOW ROOT EIGHTHS, A HIGH FIFTH STAB IN THE SECOND BAR")
+                {
+                    const auto stab = n != "LOW ROOT EIGHTHS, THE OCTAVE ON TWO AND FOUR";
+                    text (stab ? "Low root eighths, the octave on 2 and 4 and beat 3 left empty; the second bar ends on the fifth's octave held from 4 with a high fifth stabbed over it"
+                               : "Low root eighths, the octave on 2 and 4 and beat 3 left empty; the second bar starts late and ends on the fifth's octave held from 4");
+                    for (int bar = 0; bar < bars; ++bar)
+                    {
+                        const auto r = barRoot (bar);
+                        if (bar % 2 == 0)
+                        {
+                            each16 ("x-x-x-x---x-x-x-", bar * bpb, [&] (double t, int k) { add (out, t, e * 0.85, k == 4 || k == 12 ? r + 12 : r, open()); });
+                            continue;
+                        }
+                        each16 ("--x-x-x---x-x---", bar * bpb, [&] (double t, int k)
+                        {
+                            const auto p = k == 4 ? r + 12 : (k == 10 ? r + 7 : (k == 12 ? r + 19 : r));
+                            add (out, t, k == 12 ? 4 * s16 * 0.95 : e * 0.85, p, open());
+                            if (stab && k == 12)
+                                harmony250 (out, t, 2 * s16 * 0.9, r + 31, hard());
+                        });
+                    }
+                    return out;
+                }
+                if (n == "ROOT, STEP, STEP, REST" || n == "ROOT, WHOLE STEP, WHOLE STEP, REST")
+                {
+                    const auto turns = n == "ROOT, STEP, STEP, REST";
+                    text (turns ? "Every beat the low root and the note a whole step over it struck twice, a sixteenth rest; every other bar a minor third over it"
+                                : "Every beat the low root and the note a whole step over it struck twice, a sixteenth rest");
+                    for (int bar = 0; bar < bars; ++bar)
+                    {
+                        const auto r = barRoot (bar);
+                        const auto step = turns && bar % 2 == 1 ? 3 : 2;
+                        each16 (bar % 8 == 7 ? "xxx-xxx-xxx-x---" : "xxx-xxx-xxx-xxx-", bar * bpb, [&] (double t, int k) { add (out, t, s16 * 0.85, k % 4 == 0 ? r : r + step, muted()); });
+                    }
+                    return out;
+                }
+                if (n == "DOTTED SINGLE CHORD TONES, OCTAVE LEAPS" || n == "DOTTED ROOTS AND FIFTHS, LOW")
+                {
+                    const auto high = n == "DOTTED SINGLE CHORD TONES, OCTAVE LEAPS";
+                    text (high ? "A clean guitar picking single chord tones on the dotted-eighth grid, leaping by octaves between them"
+                               : "The root and fifth on the low strings on the dotted-eighth grid");
+                    for (int bar = 0; bar < bars; ++bar)
+                    {
+                        const auto& chord = chordOfBar (bar);
+                        const auto r = high ? pitchOfClassIn (chord.root, 52, 63) : barRoot (bar);
+                        const int tones[6] { r + 12, r + 7, r + 19, r + 12 + chordThird (chord), r, r + 19 };
+                        auto i = 0;
+                        toNext213 (bar % 2 == 0 ? "xx-x--x--x--x---" : "x--x--x--x------", bar, [&] (double t, double len, int)
+                        {
+                            add (out, t, len * 0.95, high ? tones[i % 6] : (i % 2 == 0 ? r : r + 7), soft());
+                            ++i;
+                        });
+                    }
+                    return out;
+                }
+                if (n == "LOW FLAT SEVEN, THEN A HIGH ROOT, BARS IN TURN" || n == "A HIGH ROOT ON FOUR EVERY OTHER BAR")
+                {
+                    const auto both = n == "LOW FLAT SEVEN, THEN A HIGH ROOT, BARS IN TURN";
+                    text (both ? "One guitar rings the chord's flat seven on the low string on 1 of one bar, the other a high root on 4 of the next"
+                               : "A high root struck on 4 of every other bar and left ringing");
+                    for (int bar = 0; bar < bars; ++bar)
+                    {
+                        const auto r = barRoot (bar);
+                        if (bar % 2 == 0)
+                        {
+                            if (both)
+                                add (out, bar * bpb, bpb * 0.96, sevenUnder288 (r, lowest), open());
+                            continue;
+                        }
+                        if (both)
+                            harmony250 (out, bar * bpb + 12 * s16, 4 * s16 * 0.95, r + 24, open());
+                        else
+                            add (out, bar * bpb + 12 * s16, 4 * s16 * 0.95, r + 24, open());
+                    }
+                    return out;
+                }
+                if (n == "HIGH ROOT AND FLAT FIVE IN TURN, BARS FIVE AND SEVEN" || n == "HIGH ROOT AND FLAT FIVE EVERY OTHER BAR")
+                {
+                    const auto late = n == "HIGH ROOT AND FLAT FIVE IN TURN, BARS FIVE AND SEVEN";
+                    text (late ? "Out but for bars five and seven of every eight: a high root and the flat five under it in turn on the top strings"
+                               : "Every other bar a high root and the flat five under it in turn on the top strings");
+                    for (int bar = 0; bar < bars; ++bar)
+                    {
+                        const auto plays = late ? (bar % 8 == 4 || bar % 8 == 6 || (bars < 5 && bar % 2 == 1)) : bar % 2 == 1;
+                        if (! plays)
+                            continue;
+                        const auto r = barRoot (bar) + 24;
+                        auto i = 0;
+                        toNext213 ("x---x-x---x-x-x-", bar, [&] (double t, double len, int) { add (out, t, len * 0.9, i++ % 2 == 0 ? r : r - 6, open()); });
+                    }
+                    return out;
+                }
+                if (n == "LOW CHORD ON ONE, A PICKUP ON FOUR" || n == "LOW CHORD ON ONE, HELD")
+                {
+                    const auto pickup = n == "LOW CHORD ON ONE, A PICKUP ON FOUR";
+                    text (pickup ? "The root and fifth on 1, held softly; every other bar a pickup on 4 into the next chord, three in the fourth bar"
+                                 : "The root and fifth on 1 of every bar, held softly");
+                    for (int bar = 0; bar < bars; ++bar)
+                    {
+                        const auto r = barRoot (bar);
+                        const auto o = bar * bpb;
+                        const auto picks = pickup && bar % 2 == 1;
+                        power (out, o, (picks ? 12 * s16 : bpb) * 0.95, r, 0.5f, false);
+                        if (! picks)
+                            continue;
+                        const auto next = nextRoot (bar);
+                        if (bar % 4 == 3)
+                            for (int k = 12; k < 15; ++k)
+                                power (out, o + k * s16, s16 * 0.9, next, 0.5f, false);
+                        else
+                            power (out, o + 12 * s16, 4 * s16 * 0.9, next, 0.5f, false);
+                    }
+                    return out;
+                }
+                if (n == "OPEN FIFTHS ON THE PUSHES")
+                {
+                    text ("The root and fifth in the middle struck a sixteenth before 3 and before the next 1, each held across the beat");
+                    for (int bar = 0; bar < bars; ++bar)
+                    {
+                        add (out, bar * bpb + 7 * s16, 8 * s16 * 0.95, lowRoot (bar * bpb + 8 * s16) + 12, soft());
+                        add (out, bar * bpb + 7 * s16, 8 * s16 * 0.95, lowRoot (bar * bpb + 8 * s16) + 19, soft());
+                        add (out, bar * bpb + 15 * s16, 8 * s16 * 0.95, nextRoot (bar) + 12, soft());
+                        add (out, bar * bpb + 15 * s16, 8 * s16 * 0.95, nextRoot (bar) + 19, soft());
+                    }
+                    return out;
+                }
+                if (n == "RUNG TRIADS, ONE HELD, ONE STRUCK" || n == "RUNG TRIADS HELD A BAR")
+                {
+                    const auto struck = n == "RUNG TRIADS, ONE HELD, ONE STRUCK";
+                    text (struck ? "One guitar rings a middle triad from 1, the other strikes it on 1, 1-and, 2-and and 3-and; every other bar the chord a step under"
+                                 : "A middle triad rung a bar; every other bar the chord a step under");
+                    for (int bar = 0; bar < bars; ++bar)
+                    {
+                        const auto& chord = chordOfBar (bar);
+                        const auto r = pitchOfClassIn (chord.root, 55, 66);
+                        std::vector<int> triad { r, r + chordThird (chord), r + chordFifth (chord) };
+                        if (bar % 2 == 1)
+                        {
+                            const auto under = scaleStep (key, r, -1);
+                            triad = { under, scaleStep (key, under, 2), scaleStep (key, under, 4) };
+                        }
+                        for (const auto p : triad)
+                            add (out, bar * bpb, bpb * 0.96, p, soft());
+                        if (struck)
+                            toNext213 ("x-x---x---x-----", bar, [&] (double t, double len, int)
+                            {
+                                for (const auto p : triad)
+                                    harmony250 (out, t, len * 0.95, p + 12, open());
+                            });
+                    }
+                    return out;
+                }
+                if (n == "TWO-NOTE STABS AND DEAD-STRING SCRATCHES" || n == "TWO-NOTE STABS ALONE")
+                {
+                    const auto scratch = n == "TWO-NOTE STABS AND DEAD-STRING SCRATCHES";
+                    text (scratch ? "Short root and fifth stabs on 1-and, 2, 3 and 3-and, a second guitar's dead-string scratches on a fixed grid; nothing sustains"
+                                  : "Short root and fifth stabs on 1-and, 2, 3 and 3-and; nothing sustains");
+                    for (int bar = 0; bar < bars; ++bar)
+                    {
+                        const auto r = barRoot (bar) + 12;
+                        each16 ("--x-x---x-x-----", bar * bpb, [&] (double t, int)
+                        {
+                            add (out, t, s16 * 0.8, r, open());
+                            add (out, t, s16 * 0.8, r + 7, open());
+                        });
+                        if (scratch)
+                            each16 (bar == 0 ? "------xx----xxxx" : "xx----xx----xxxx", bar * bpb, [&] (double t, int) { harmony250 (out, t, s16 * 0.4, barRoot (bar), tight()); });
+                    }
+                    return out;
+                }
+                if (n == "LOW OFF-BEATS, A RUN UP THE ANDS" || n == "LOW OFF-BEATS ONLY")
+                {
+                    const auto run = n == "LOW OFF-BEATS, A RUN UP THE ANDS";
+                    text (run ? "The low root on the ands; every other bar a run up the ands to the flat seven, the second two bars led by the fifth"
+                              : "The low root on the ands of every bar");
+                    for (int bar = 0; bar < bars; ++bar)
+                    {
+                        const auto base = run && bar % 4 >= 2 ? barRoot (bar) + 7 : barRoot (bar);
+                        if (! run || bar % 2 == 0)
+                        {
+                            each16 (offEighths, bar * bpb, [&] (double t, int) { add (out, t, e * 0.85, base, open()); });
+                            continue;
+                        }
+                        const int line[6] { base, scaleStep (key, base, 1), scaleStep (key, base, 2), scaleStep (key, base, 3), scaleStep (key, base, 2), sevenUnder288 (base, lowest) };
+                        auto i = 0;
+                        each16 ("--x-x-x-x-x---x-", bar * bpb, [&] (double t, int) { add (out, t, e * 0.85, line[i++], open()); });
+                    }
+                    return out;
+                }
+                if (n == "PICKED CHORD BAR, A LOW ROOT ANSWER" || n == "PICKED CHORD BAR, A LOW ROOT ANSWER, A SECOND GUITAR STABS")
+                {
+                    const auto stabs = n != "PICKED CHORD BAR, A LOW ROOT ANSWER";
+                    text (stabs ? "A bar of the chord picked in eighths, then a beat and a half of rest and the low root in eighths; a second guitar stabs the chord and a high fifth shape"
+                                : "A bar of the chord picked in eighths, then a beat and a half of rest and the low root in eighths");
+                    for (int bar = 0; bar < bars; ++bar)
+                    {
+                        const auto r = barRoot (bar);
+                        const auto third = chordThird (chordOfBar (bar));
+                        if (bar % 2 == 0)
+                        {
+                            const int tones[4] { r, r + 7, r + 12, r + 12 + third };
+                            for (int i = 0; i < 8; ++i)
+                                add (out, bar * bpb + i * e, (8 - i) * e * 0.95, tones[i % 4], open());
+                            if (stabs)
+                                each16 ("----x-----x---x-", bar * bpb, [&] (double t, int)
+                                {
+                                    for (const auto p : { r + 12, r + 19, r + 24, r + 24 + third })
+                                        harmony250 (out, t, 2 * s16 * 0.9, p, hard());
+                                });
+                            continue;
+                        }
+                        each16 ("------x-x-x-x-x-", bar * bpb, [&] (double t, int) { add (out, t, e * 0.85, r, open()); });
+                        if (stabs)
+                            each16 ("------x---x-x-x-", bar * bpb, [&] (double t, int)
+                            {
+                                harmony250 (out, t, s16 * 1.6, r + 19, open());
+                                harmony250 (out, t, s16 * 1.6, r + 24, open());
+                            });
+                    }
+                    return out;
+                }
+                if (n == "SIXTEENTH RIFF BAR, THEN A STOP AND A RUNG CHORD" || n == "POWER CHORD BAR, THEN A STOP AND A RUNG CHORD")
+                {
+                    const auto riff = n == "SIXTEENTH RIFF BAR, THEN A STOP AND A RUNG CHORD";
+                    text (riff ? "A bar of a low single-note sixteenth riff, then the riff stopping after 3 and the chord rung on 4"
+                               : "A bar of power-chord eighths, then a low riff stopping after 3 and the chord rung on 4");
+                    for (int bar = 0; bar < bars; ++bar)
+                    {
+                        const auto r = barRoot (bar);
+                        if (bar % 2 == 0)
+                        {
+                            if (riff)
+                                for (int k = 0; k < 16; ++k)
+                                    add (out, bar * bpb + k * s16, s16 * 0.85, r + crashRiff288[k], k % 4 == 0 ? open() : muted());
+                            else
+                                each16 (eighths, bar * bpb, [&] (double t, int) { power (out, t, e * 0.85, r, open()); });
+                            continue;
+                        }
+                        each16 ("x-xxxxxxx-------", bar * bpb, [&] (double t, int k) { add (out, t, s16 * 0.85, r + crashRiff288[k], k % 4 == 0 ? open() : muted()); });
+                        power (out, bar * bpb + 12 * s16, 4 * s16 * 0.95, r, hard());
+                    }
+                    return out;
+                }
+                if (n == "HIGH OCTAVE STABS OVER A LOW SECOND-HALF CHUG" || n == "LOW SECOND-HALF CHUG ALONE")
+                {
+                    const auto stabs = n == "HIGH OCTAVE STABS OVER A LOW SECOND-HALF CHUG";
+                    text (stabs ? "A low muted chug through beats 3 and 4 climbing to the second and the minor third, high root-and-octave stabs on 2, 3 and 4-and"
+                                : "A low muted chug through beats 3 and 4 climbing to the second and the minor third");
+                    for (int bar = 0; bar < bars; ++bar)
+                    {
+                        const auto r = barRoot (bar);
+                        for (int k = 8; k < 16; ++k)
+                            add (out, bar * bpb + k * s16, s16 * 0.85, k >= 14 ? r + 3 : (k >= 12 ? r + 2 : r), k == 8 ? open() : muted());
+                        if (stabs)
+                            each16 ("----x---x-----x-", bar * bpb, [&] (double t, int)
+                            {
+                                harmony250 (out, t, s16 * 1.5, r + 12, hard());
+                                harmony250 (out, t, s16 * 1.5, r + 24, hard());
+                            });
+                    }
+                    return out;
+                }
+                if (n == "3+3 POWER CHORDS, A MUTED TAIL" || n == "3+3 POWER CHORDS, NO TAIL")
+                {
+                    const auto tail = n == "3+3 POWER CHORDS, A MUTED TAIL";
+                    text (tail ? "Low power chords on 3+3+4 with a muted sixteenth tail of the flat three, the fourth and the root"
+                               : "Low power chords on 3+3+4, the last one held");
+                    for (int bar = 0; bar < bars; ++bar)
+                    {
+                        const auto r = barRoot (bar);
+                        const auto o = bar * bpb;
+                        power (out, o, 3 * s16 * 0.9, r, hard());
+                        power (out, o + 3 * s16, 3 * s16 * 0.9, r, open());
+                        power (out, o + 6 * s16, (tail ? 3 : 4) * s16 * 0.9, r, open());
+                        if (! tail)
+                            continue;
+                        const auto* p = bar % 2 == 0 ? "----------x-xxx-" : "---------xx-xxxx";
+                        static constexpr int a[4] { 3, 5, 3, 0 }, b[6] { 3, 3, 5, 3, 0, 0 };
+                        auto i = 0;
+                        each16 (p, o, [&] (double t, int) { add (out, t, s16 * 0.85, r + (bar % 2 == 0 ? a[i] : b[i]), muted()); ++i; });
+                    }
+                    return out;
+                }
+                if (n == "DRONE EIGHTHS, A SECOND GUITAR IN THREES" || n == "DRONE EIGHTHS OVER THE OPEN LOW STRING")
+                {
+                    const auto threes = n == "DRONE EIGHTHS, A SECOND GUITAR IN THREES";
+                    text (threes ? "Chord tones on every eighth over the key's low root left ringing, a second guitar's power chords in three eighths and a rest"
+                                 : "Chord tones on every eighth over the key's low root left ringing");
+                    const auto drone = lowTonic213();
+                    for (int bar = 0; bar < bars; ++bar)
+                    {
+                        const auto& chord = chordOfBar (bar);
+                        const auto r = pitchOfClassIn (chord.root, 52, 63);
+                        const int tones[3] { r, r + chordThird (chord), r + chordFifth (chord) };
+                        for (int b = 0; b < 4; ++b)
+                            add (out, bar * bpb + b * q, q * 0.95, drone, soft());
+                        for (int i = 0; i < 8; ++i)
+                            add (out, bar * bpb + i * e, e * 0.9, tones[i % 3], soft());
+                        if (threes)
+                            each16 ("x-x-x---x-x-x---", bar * bpb, [&] (double t, int)
+                            {
+                                for (const auto p : { barRoot (bar) + 12, barRoot (bar) + 19 })
+                                    harmony250 (out, t, e * 0.85, p, open());
+                            });
+                    }
+                    return out;
+                }
+                if (n == "SHELL EIGHTHS, A HALF STEP DOWN EVERY OTHER BAR" || n == "SHELL EIGHTHS ON THE CHORD")
+                {
+                    const auto slides = n == "SHELL EIGHTHS, A HALF STEP DOWN EVERY OTHER BAR";
+                    text (slides ? "Eighths on a shell of the root, third and flat seven, the whole shape a half step down every other bar"
+                                 : "Eighths on a shell of the root, third and flat seven");
+                    for (int bar = 0; bar < bars; ++bar)
+                    {
+                        const auto& chord = chordOfBar (bar);
+                        const auto r = pitchOfClassIn (chord.root, 48, 59) - (slides && bar % 2 == 1 ? 1 : 0);
+                        each16 (bar % 8 == 7 ? "x-x-x-----------" : eighths, bar * bpb, [&] (double t, int)
+                        {
+                            for (const auto p : { r, r + chordThird (chord), r + 10 })
+                                add (out, t, e * 0.85, p, soft());
+                        });
+                    }
+                    return out;
+                }
+                if (n == "LOW GALLOP POWER CHORDS, A HOME BAR BETWEEN" || n == "LOW GALLOP POWER CHORDS ON EACH CHORD")
+                {
+                    const auto home = n == "LOW GALLOP POWER CHORDS, A HOME BAR BETWEEN";
+                    text (home ? "Gallop power chords on every beat: two chords half a bar each in the odd bars, the section's first chord in the even ones; every other eight bars an octave up"
+                               : "Gallop power chords on every beat, on each bar's chord");
+                    for (int bar = 0; bar < bars; ++bar)
+                    {
+                        const auto up = home && (bar / 8) % 2 == 1 ? 12 : 0;
+                        toNext213 ("x-xxx-xxx-xxx-xx", bar, [&] (double t, double len, int k)
+                        {
+                            auto r = barRoot (bar);
+                            if (home)
+                                r = bar % 2 == 1 ? barRoot (0) : (k >= 8 ? nextRoot (bar) : barRoot (bar));
+                            power (out, t, len * 0.85, r + up, k % 4 == 0 ? open() : muted());
+                        });
+                    }
+                    return out;
+                }
+                if (n == "STOP-TIME HITS, A FOURTH UP AND A STEP UNDER" || n == "STOP-TIME HITS ON THE CHORD")
+                {
+                    const auto moves = n == "STOP-TIME HITS, A FOURTH UP AND A STEP UNDER";
+                    text (moves ? "Three hits on 1, 3 and 4, a chord a fourth up rung a bar, the hits again, then the fourth up, a step under and the root on 2, 3 and 4"
+                                : "Three hits on 1, 3 and 4, a chord rung a bar, the hits again, then hits on 2, 3 and 4, all on the bar's chord");
+                    for (int bar = 0; bar < bars; ++bar)
+                        toNext213 (stopTime288[bar % 4], bar, [&] (double t, double len, int k) { power (out, t, len * 0.95, stopTimeRoot288 (bar, k, barRoot (bar), lowest, moves), hard()); });
+                    return out;
+                }
+                if (n == "ROOT AND FIFTH HELD UNDER THE STRUM")
+                {
+                    text ("The root and fifth held a bar under the acoustic's strum");
+                    for (int bar = 0; bar < bars; ++bar)
+                        power (out, bar * bpb, bpb * 0.96, barRoot (bar) + 12, soft(), false);
+                    return out;
+                }
+                if (n == "EIGHTHS AFTER THE DOWNBEAT, A NEW CHORD IN BARS SEVEN AND EIGHT" || n == "EIGHTHS AFTER THE DOWNBEAT ON THE ROOT")
+                {
+                    const auto plan = n == "EIGHTHS AFTER THE DOWNBEAT, A NEW CHORD IN BARS SEVEN AND EIGHT";
+                    text (plan ? "Power-chord eighths that never land on 1 and in odd bars skip 3 too, the even bars a fourth up; bars seven and eight a new chord a step under"
+                               : "Power-chord eighths on the root that never land on 1, and in odd bars skip 3 too");
+                    for (int bar = 0; bar < bars; ++bar)
+                    {
+                        const auto r = barRoot (bar);
+                        const char* p = bar % 2 == 0 ? "--x-x-x---x-x-x-" : "--x-x-x-x-x-x-x-";
+                        auto root = r;
+                        if (plan && bar % 8 >= 6)
+                        {
+                            p = bar % 8 == 6 ? "x---x---x-x---x-" : "x---x-x-x-x-x-x-";
+                            root = scaleStep (key, r, -1);
+                            if (root < lowest)
+                                root += 12;
+                        }
+                        else if (plan && bar % 2 == 1)
+                            root = r + 5;
+                        each16 (p, bar * bpb, [&] (double t, int) { power (out, t, e * 0.85, root, open(), false); });
+                    }
+                    return out;
+                }
+                if (n == "POWER CHORDS ON THE DOTTED GRID")
+                {
+                    text ("Power chords on the dotted eighths with the kick and bass: 1, 1-a, 2-and, 3-e and 4");
+                    for (int bar = 0; bar < bars; ++bar)
+                        toNext213 ("x--x--x--x--x---", bar, [&] (double t, double len, int k) { power (out, t, len * 0.9, barRoot (bar), k == 0 ? hard() : open()); });
+                    return out;
+                }
+                if (n == "PAIR AND TAIL, THE NEXT CHORD SNEAKED IN ON FOUR" || n == "PAIR AND TAIL")
+                {
+                    const auto sneak = n != "PAIR AND TAIL";
+                    text (sneak ? "Every bar the same two eighths on 1, then a different tail in a four-bar plan; a second guitar puts the next chord on 4 in the first two bars"
+                                : "Every bar the same two eighths on 1, then a different tail in a four-bar plan, leaving holes");
+                    for (int bar = 0; bar < bars; ++bar)
+                    {
+                        toNext213 (pairTail288[bar % 4], bar, [&] (double t, double len, int k) { power (out, t, len * 0.9, barRoot (bar), k < 4 ? hard() : open()); });
+                        if (sneak && bar % 4 < 2)
+                            for (const auto p : { nextRoot (bar) + 12, nextRoot (bar) + 19 })
+                                harmony250 (out, bar * bpb + 12 * s16, 4 * s16 * 0.9, p, open());
+                    }
+                    return out;
+                }
+                if (n == "FIVE TRIPLETS AND A BREATH, ROOT AND OCTAVE" || n == "FIVE TRIPLETS AND A BREATH ON THE ROOT")
+                {
+                    const auto moves = n == "FIVE TRIPLETS AND A BREATH, ROOT AND OCTAVE";
+                    text (moves ? "A triplet feel: five triplet eighths and a rest twice a bar on the root and its octave, the fourth and fifth inside; every third bar the last rest filled"
+                                : "A triplet feel: five triplet eighths on the low root and a rest, twice a bar; every third bar the last rest filled");
+                    for (int bar = 0; bar < bars; ++bar)
+                    {
+                        const auto r = barRoot (bar);
+                        each12_288 (bar % 3 == 2 ? "xxxxx-xxxxxx" : "xxxxx-xxxxx-", bar * bpb, [&] (double t, int k)
+                        {
+                            static constexpr int five[6] { 0, 12, 5, 7, 0, 0 };
+                            add (out, t, t3() * 0.85, r + (moves ? five[k % 6] : 0), k % 6 == 0 ? open() : muted());
+                        });
+                    }
+                    return out;
+                }
+                return std::nullopt;
+            }
+            std::optional<LineIdea> bass288 (const juce::String& n) const
+            {
+                auto out = idea (LineIdea::Part::bass, n.toLowerCase(), {});
+                auto text = [&] (const char* t) { out.description = t; };
+                const auto v = 0.84f;
+                const auto low = bassLowest();
+                auto pattern = [&] (const char* t, auto&& pick)
+                {
+                    text (t);
+                    for (int bar = 0; bar < bars; ++bar)
+                    {
+                        const auto r = bassRoot (bar * bpb);
+                        pick (bar, r);
+                    }
+                    return std::optional<LineIdea> (out);
+                };
+                if (n == "WALKS THE LATE CALL")
+                    return pattern ("The bass walks the late call: a pickup and the root, the minor third, the second held; the next bar the flat seven, then the root on 3, 3-a and 4-and", [&] (int bar, int r)
+                    {
+                        if (bar % 2 == 0)
+                        {
+                            const int ps[4] { r, r, r + 3, r + 2 };
+                            auto i = 0;
+                            toNext213 ("------x-x--x--x-", bar, [&] (double t, double len, int) { add (out, t, len * 0.9, ps[i++], v); });
+                            return;
+                        }
+                        const int ps[4] { r + 10, r, r, r };
+                        auto i = 0;
+                        toNext213 ("----x---x--x--x-", bar, [&] (double t, double len, int) { add (out, t, len * 0.9, ps[i++], v); });
+                    });
+                if (n == "ROOT ON ONE AND TWO, A PUSH ON FOUR-AND")
+                    return pattern ("The root on 1 and on 2 held, a push on 4-and every other bar; every fourth bar only the root on 2 held to the end", [&] (int bar, int r)
+                    {
+                        held213 (bar % 4 == 3 ? "----x===========" : (bar % 2 == 0 ? "x---x=====----x-" : "x---x=====------"), bar, [&] (double t, double len, int) { add (out, t, len * 0.92, r, v); });
+                    });
+                if (n == "LATE FIGURE FROM ONE-AND")
+                    return pattern ("Never on 1: the root on 1-and, its fifth on 2, the root, a half step under held, that note's fifth on 4 held; every fourth bar a pickup run", [&] (int bar, int r)
+                    {
+                        const auto under = halfUnder288 (r, low);
+                        held213 (bar % 4 == 3 ? "--x-xx-x===xx-xx" : "--x-xx-x====x===", bar, [&] (double t, double len, int k)
+                        {
+                            auto p = r;
+                            if (k == 4) p = r + 7;
+                            else if (k == 7) p = under;
+                            else if (k == 11) p = r + 3;
+                            else if (k == 12) p = bar % 4 == 3 ? r : under + 7;
+                            else if (k == 14) p = r + 7;
+                            else if (k == 15) p = r + 5;
+                            add (out, t, len * 0.92, p, v);
+                        });
+                    });
+                if (n == "SIXTEENTH ROOT THAT RESTS ON FOUR")
+                    return pattern ("The root in sixteenths, accented on the beats, resting on 4; from halfway the root, its fifth pushed and the root held", [&] (int bar, int r)
+                    {
+                        if (bar < half240())
+                        {
+                            each16 ("xxxxxxxxxxxxx---", bar * bpb, [&] (double t, int k) { add (out, t, s16 * 0.85, r, k % 4 == 0 ? v : v * 0.8f); });
+                            return;
+                        }
+                        held213 ("x===x==-x-x-x===", bar, [&] (double t, double len, int k) { add (out, t, len * 0.92, k == 4 ? r + 7 : r, v); });
+                    });
+                if (n == "ROOT HELD, A HALF STEP UNDER ON THE ANDS")
+                    return pattern ("The root held with the half step under it on 2-and and 4-and; the next bar the root, a walk up and back down to the half step", [&] (int bar, int r)
+                    {
+                        const auto under = halfUnder288 (r, low);
+                        if (bar % 2 == 0)
+                        {
+                            held213 ("x=====x-x=====x-", bar, [&] (double t, double len, int k) { add (out, t, len * 0.92, k == 6 || k == 14 ? under : r, v); });
+                            return;
+                        }
+                        held213 ("x=====xx--x-x-x-", bar, [&] (double t, double len, int k)
+                        {
+                            const auto p = k == 6 ? r + 2 : (k == 7 ? r + 3 : (k == 10 ? r + 2 : (k == 14 ? under : r)));
+                            add (out, t, len * 0.92, p, v);
+                        });
+                    });
+                if (n == "CELL BAR, THEN A SYNCOPATED BAR")
+                    return pattern ("One bar doubling the guitar's cell on the root, the next a syncopated figure", [&] (int bar, int r)
+                    {
+                        each16 (bar % 2 == 0 ? "xxx-xxx-xxx-xxx-" : (bar % 4 == 3 ? "x--xx-x-xx--xx--" : "x--xx-x-xxx-x-xx"), bar * bpb, [&] (double t, int k) { add (out, t, s16 * 0.85, r, k % 4 == 0 ? v : v * 0.82f); });
+                    });
+                if (n == "TWO ROOTS A BAR, THE NEXT ON TWO-A")
+                    return pattern ("Two long notes a bar: the root on 1 and the next chord's root on 2-a (the fifth when it doesn't change)", [&] (int bar, int r)
+                    {
+                        const auto next = nextBass240 (bar);
+                        add (out, bar * bpb, 6 * s16 * 0.95, r, v);
+                        add (out, bar * bpb + 6 * s16, 10 * s16 * 0.95, pc12 (next) == pc12 (r) ? r + 7 : next, v * 0.9f);
+                    });
+                if (n == "ROOT GROOVE, THE FLAT SEVEN UNDER")
+                    return pattern ("A root groove with the flat seven under it on 2-a and 3-and", [&] (int bar, int r)
+                    {
+                        toNext213 ("x-x-x--x-xx-x---", bar, [&] (double t, double len, int k) { add (out, t, len * 0.85, k == 7 || k == 10 ? sevenUnder288 (r, low) : r, k % 4 == 0 ? v : v * 0.85f); });
+                    });
+                if (n == "ROOT WITH CHROMATIC NEIGHBOURS")
+                    return pattern ("Short low notes round the root: the flat six, the fifth, the octave, the flat two", [&] (int bar, int r)
+                    {
+                        const int a[6] { r, r + 8, r + 7, r + 12, r + 1, r }, b[4] { r, r + 8, r + 7, r + 12 };
+                        auto i = 0;
+                        toNext213 (bar % 2 == 0 ? "x---x-x---x-x-x-" : "x---x-x-----x---", bar, [&] (double t, double len, int) { add (out, t, len * 0.85, bar % 2 == 0 ? a[i] : b[i], v); ++i; });
+                    });
+                if (n == "LOCKED TO THE KICK AHEAD OF THE BEATS")
+                    return pattern ("Low and locked to a kick that comes before the beats: the root on 1-and, 1-a, 3-and and 3-a, the fifth before 3 and the next root before 1", [&] (int bar, int r)
+                    {
+                        toNext213 (bar % 4 == 3 ? "--xx---x--x-x-xx" : "--xx---x--xx---x", bar, [&] (double t, double len, int k)
+                        {
+                            const auto p = k == 7 ? r + 7 : (k == 15 ? nextBass240 (bar) : r);
+                            add (out, t, len * 0.9, p, v);
+                        });
+                    });
+                if (n == "NEIGHBOUR-NOTE GROOVE ON THE LOW ROOT")
+                    return pattern ("Short notes on the lowest root, every third one the half step over it", [&] (int bar, int r)
+                    {
+                        auto i = 0;
+                        each16 (bar % 2 == 0 ? "xxx-x-xx-xx-x-x-" : "--x-x-xx--x-x-x-", bar * bpb, [&] (double t, int k) { add (out, t, s16 * 0.8, i++ % 3 == 2 ? r + 1 : r, k % 4 == 0 ? v : v * 0.85f); });
+                    });
+                if (n == "LOW TWO-BAR GROOVE WITH THE FLAT SEVEN")
+                    return pattern ("A low two-bar groove on the root with the flat seven under it, a pickup in the fourth bar", [&] (int bar, int r)
+                    {
+                        auto i = 0;
+                        toNext213 (wahGroove288 (bar), bar, [&] (double t, double len, int) { add (out, t, len * 0.8, i++ % 4 == 2 ? sevenUnder288 (r, low) : r, v); });
+                    });
+                if (n == "ROOT AND OCTAVE EIGHTHS, A STEP UP AT THE END")
+                    return pattern ("Root and octave eighths in the chord bar; in the answer the root, then a step and a minor third up at the end", [&] (int bar, int r)
+                    {
+                        if (bar % 2 == 0)
+                        {
+                            each16 (eighths, bar * bpb, [&] (double t, int k) { add (out, t, e * 0.85, k % 4 == 0 ? r : r + 12, v); });
+                            return;
+                        }
+                        each16 ("x-x-x-x-x-x---x-", bar * bpb, [&] (double t, int k)
+                        {
+                            const auto p = k == 10 ? scaleStep (key, r, 1) : (k == 14 ? scaleStep (key, r, 2) : r);
+                            add (out, t, e * 0.85, p, v);
+                        });
+                    });
+                if (n == "ROOT AND A RUN ON TWO")
+                    return pattern ("The root on 1, a five-note run on 2 (root, minor third, fourth and back), a pickup on 4-a", [&] (int bar, int r)
+                    {
+                        const int run[5] { r, r + 3, r + 5, r + 3, r };
+                        add (out, bar * bpb, 4 * s16 * 0.9, r, v);
+                        for (int i = 0; i < 5; ++i)
+                            add (out, bar * bpb + (4 + i) * s16, s16 * 0.9, run[i], v * 0.86f);
+                        add (out, bar * bpb + 15 * s16, s16 * 0.9, r, v * 0.86f);
+                    });
+                if (n == "ROOTS ON THE 3+3, A REST ON ONE")
+                    return pattern ("The root on the 3+3 pushes with a passing step; the next bar resting on 1", [&] (int bar, int r)
+                    {
+                        const int a[3] { r, r, scaleStep (key, r, 1) }, b[4] { r, r, scaleStep (key, r, 1), r };
+                        auto i = 0;
+                        toNext213 (bar % 2 == 0 ? "x--x--x---------" : "---x--x-----x-x-", bar, [&] (double t, double len, int) { add (out, t, juce::jmin (len, 3 * s16) * 0.9, bar % 2 == 0 ? a[i] : b[i], v); ++i; });
+                    });
+                if (n == "PAIRS ON ONE AND THREE")
+                    return pattern ("Two eighths on 1 and two on 3: the root, then the root and fifth", [&] (int bar, int r)
+                    {
+                        auto i = 0;
+                        each16 ("x-x-----x-x-----", bar * bpb, [&] (double t, int) { add (out, t, e * 0.9, i++ == 3 ? r + 7 : r, v); });
+                    });
+                if (n == "LATE ON THREE, THEN ON THE ANDS")
+                    return pattern ("One bar the bass waits for 3 (the root, the flat seven, the root), the next it plays only the ands", [&] (int bar, int r)
+                    {
+                        if (bar % 2 == 0)
+                        {
+                            auto i = 0;
+                            toNext213 ("--------x--xx---", bar, [&] (double t, double len, int) { add (out, t, len * 0.85, i++ == 1 ? sevenUnder288 (r, low) : r, v); });
+                            return;
+                        }
+                        each16 (offEighths, bar * bpb, [&] (double t, int) { add (out, t, e * 0.9, r, v); });
+                    });
+                if (n == "DOTTED SEQUENCER CELL EVERY HALF BAR")
+                    return pattern ("A dotted cell every half bar on the root, the octave once in the moving bars; the bars between on the home root", [&] (int bar, int r)
+                    {
+                        const auto home = bassRoot (0);
+                        toNext213 ("x--xx-x-x--xx-x-", bar, [&] (double t, double len, int k)
+                        {
+                            auto p = bar % 2 == 1 ? home : (k >= 8 ? nextBass240 (bar) : r);
+                            if (bar % 2 == 0 && k == 4)
+                                p += 12;
+                            add (out, t, len * 0.9, p, v);
+                        });
+                    });
+                if (n == "HELD ROOT UNDER EVERY HIT")
+                    return pattern ("A held root under every stop-time hit, moving with the guitar's chords", [&] (int bar, int r)
+                    {
+                        toNext213 (stopTime288[bar % 4], bar, [&] (double t, double len, int k)
+                        {
+                            auto p = stopTimeRoot288 (bar, k, r, low, true);
+                            if (p > bassHighest())
+                                p -= 12;
+                            add (out, t, len * 0.95, p, v);
+                        });
+                    });
+                if (n == "SIXTEENTH-PUSHED ROOTS, FIFTH AND OCTAVE INSIDE")
+                    return pattern ("Busy fingered roots pushed a sixteenth, the fifth and octave on the inner hits", [&] (int bar, int r)
+                    {
+                        auto i = 0;
+                        toNext213 (bar % 4 == 3 ? "x--x-xx-x--x-xxx" : "x--xxxx-x--x-x-x", bar, [&] (double t, double len, int k)
+                        {
+                            const auto p = k % 4 == 0 ? r : (i++ % 2 == 0 ? r + 7 : r + 12);
+                            add (out, t, len * 0.85, p, k % 4 == 0 ? v : v * 0.82f);
+                        });
+                    });
+                if (n == "ROOT ON ONE, THREE AND FOUR-AND")
+                    return pattern ("The bar's root low on 1, 3 and 4-and; every fourth bar without the last", [&] (int bar, int r)
+                    {
+                        toNext213 (bar % 4 == 3 ? "x-------x-------" : "x-------x-----x-", bar, [&] (double t, double len, int) { add (out, t, len * 0.95, r, v); });
+                    });
+                if (n == "DOTTED ROOTS")
+                    return pattern ("The root on the dotted eighths with the kick: 1, 1-a, 2-and, 3-e and 4", [&] (int bar, int r)
+                    {
+                        toNext213 ("x--x--x--x--x---", bar, [&] (double t, double len, int) { add (out, t, len * 0.9, r, v); });
+                    });
+                if (n == "THE ROOT WITH THE PAIR AND TAIL")
+                    return pattern ("The root in the guitar's rhythm: the pair on 1, then the bar's tail", [&] (int bar, int r)
+                    {
+                        toNext213 (pairTail288[bar % 4], bar, [&] (double t, double len, int) { add (out, t, len * 0.9, r, v); });
+                    });
+                if (n == "FIVE TRIPLETS AND A BREATH ON THE LOW ROOT")
+                    return pattern ("Five triplet eighths on the low root and a rest, twice a bar; the first two bars thinner", [&] (int bar, int r)
+                    {
+                        each12_288 (bar < 2 ? "xxx-x-xxx-x-" : "xxxxx-xxxxx-", bar * bpb, [&] (double t, int k) { add (out, t, t3() * 0.85, r, k % 6 == 0 ? v : v * 0.82f); });
+                    });
+                return std::nullopt;
+            }
+            std::optional<LineIdea> keys288 (const juce::String& n) const
+            {
+                auto out = idea (LineIdea::Part::chords, n.toLowerCase(), {});
+                auto text = [&] (const char* t) { out.description = t; };
+                if (n == "TONIC OCTAVE EIGHTHS, ACCENTS ON TWO AND FOUR" || n == "TONIC OCTAVES, A FIFTH ROCKING OVER")
+                {
+                    const auto steps = n == "TONIC OCTAVE EIGHTHS, ACCENTS ON TWO AND FOUR";
+                    text (steps ? "The key's tonic in octaves on every eighth whatever the chords do, accented on 2 and 4; every other bar the last two eighths step up"
+                                : "The key's tonic in octaves on every eighth, a second voice rocking between the chord's fifth and the note over it");
+                    const auto t = tonicIn (48, 59);
+                    for (int bar = 0; bar < bars; ++bar)
+                    {
+                        const auto& chord = chordOfBar (bar);
+                        const auto f = pitchOfClassIn (pc12 (chord.root + chordFifth (chord)), 67, 78);
+                        for (int i = 0; i < 8; ++i)
+                        {
+                            auto p = t;
+                            if (steps && bar % 2 == 1 && i >= 6)
+                                p = scaleStep (key, t, i - 5);
+                            const auto vel = i == 2 || i == 6 ? 0.82f : 0.62f;
+                            add (out, bar * bpb + i * e, e * 0.85, p, vel);
+                            add (out, bar * bpb + i * e, e * 0.85, p + 12, vel);
+                            if (! steps)
+                                add (out, bar * bpb + i * e, e * 0.85, i % 2 == 0 ? f : scaleStep (key, f, 1), 0.42f);
+                        }
+                    }
+                    return out;
+                }
+                if (n == "BRASSY CHORDS PUSHED A SIXTEENTH" || n == "PAD TRIADS PUSHED A SIXTEENTH")
+                {
+                    const auto brass = n == "BRASSY CHORDS PUSHED A SIXTEENTH";
+                    text (brass ? "Chords with an added second struck a sixteenth before 3 and before the next 1, held across; every fourth bar a hit on 1-a too"
+                                : "Soft triads struck a sixteenth before 3 and before the next 1, held across");
+                    for (int bar = 0; bar < bars; ++bar)
+                    {
+                        auto chordHit = [&] (int k, int steps, const Chord& chord)
+                        {
+                            const auto r = pitchOfClassIn (chord.root, 55, 66);
+                            std::vector<int> ps { r, r + chordThird (chord), r + chordFifth (chord) };
+                            if (brass)
+                                ps.push_back (r + 14);
+                            for (const auto p : ps)
+                                add (out, bar * bpb + k * s16, steps * s16 * 0.95, p, brass ? 0.6f : 0.42f);
+                        };
+                        if (brass && bar % 4 == 3)
+                            chordHit (3, 4, chordOfBar (bar));
+                        chordHit (7, 8, chordAt (bar * bpb + 8 * s16));
+                        chordHit (15, 8, chordOfBar (bar + 1 < bars ? bar + 1 : bar));
+                    }
+                    return out;
+                }
+                if (n == "SYNTH EIGHTHS, CHORD TONES, THE HOME ROOT ALONE")
+                {
+                    text ("Synth eighths on low chord tones (root, third, fifth, flat seven) in the moving bars, the home root alone in the bars between");
+                    const auto home = pitchOfClassIn (chordAt (0).root, 48, 59);
+                    for (int bar = 0; bar < bars; ++bar)
+                        for (int i = 0; i < 8; ++i)
+                        {
+                            auto p = home;
+                            if (bar % 2 == 0)
+                            {
+                                const auto& chord = i >= 4 ? chordOfBar (bar + 1 < bars ? bar + 1 : bar) : chordOfBar (bar);
+                                const auto r = pitchOfClassIn (chord.root, 48, 59);
+                                const int tones[4] { r, r + chordThird (chord), r + chordFifth (chord), r + 10 };
+                                p = tones[i % 4];
+                            }
+                            add (out, bar * bpb + i * e, e * 0.85, p, 0.55f);
+                        }
+                    return out;
+                }
+                if (n == "PIANO CHORD ON ONE, HELD THE BAR")
+                {
+                    text ("A piano chord on 1 of every bar, held");
+                    for (int bar = 0; bar < bars; ++bar)
+                    {
+                        const auto& chord = chordOfBar (bar);
+                        const auto r = pitchOfClassIn (chord.root, 48, 59);
+                        for (const auto p : { r, r + 7, r + 12, r + 12 + chordThird (chord) })
+                            add (out, bar * bpb, bpb * 0.96, p, 0.44f);
+                    }
+                    return out;
+                }
+                if (n == "HIGH STAB ANSWER ON THE EVEN BARS")
+                {
+                    text ("Every other bar a high stab of the root, fifth and ninth on 3, 3-and, 4 and 4-and");
+                    for (int bar = 1; bar < bars; bar += 2)
+                    {
+                        const auto r = pitchOfClassIn (chordOfBar (bar).root, 60, 71);
+                        each16 ("--------x-x-x-x-", bar * bpb, [&] (double t, int)
+                        {
+                            for (const auto p : { r, r + 7, r + 14 })
+                                add (out, t, e * 0.6, p, 0.6f);
+                        });
+                    }
+                    return out;
+                }
+                if (n == "DOTTED PAIRS INTO A RUN" || n == "DOTTED PAIRS ALONE")
+                {
+                    const auto run = n == "DOTTED PAIRS INTO A RUN";
+                    text (run ? "Close triads in sixteenth pairs on the dotted eighths, rolling into a short run through the chord's third, fourth and fifth"
+                              : "Close triads in sixteenth pairs on the dotted eighths");
+                    for (int bar = 0; bar < bars; ++bar)
+                    {
+                        const auto& chord = chordOfBar (bar);
+                        const auto r = pitchOfClassIn (chord.root, 55, 66), third = r + chordThird (chord);
+                        const int line[6] { third, r + 5, r + 7, r + 5, third, r };
+                        each16 (run ? (bar % 4 == 3 ? "xx-xx-xx-xxxx-x-" : "xx-xx-xx-xxxxx--") : "xx-xx-xx-xx-----", bar * bpb, [&] (double t, int k)
+                        {
+                            if (run && k >= 9)
+                            {
+                                add (out, t, s16 * 0.85, line[k - 9] + 12, 0.56f);
+                                return;
+                            }
+                            for (const auto p : { r, third, r + chordFifth (chord) })
+                                add (out, t, s16 * 0.8, p, k % 3 == 0 ? 0.58f : 0.48f);
+                        });
+                    }
+                    return out;
+                }
+                return std::nullopt;
+            }
+            std::optional<LineIdea> lead288 (const juce::String& n) const
+            {
+                auto out = idea (LineIdea::Part::lead, n.toLowerCase(), {});
+                auto text = [&] (const char* t) { out.description = t; };
+                if (n == "SOFT HIGH SHAPE, THE TOP MOVES LATE" || n == "SOFT HIGH SHAPE ON ONE AND THREE")
+                {
+                    const auto moves = n == "SOFT HIGH SHAPE, THE TOP MOVES LATE";
+                    text (moves ? "A very soft high chord shape in a short rhythm, its top moving late in the bar: the fourth for the third in one bar, the ninth on top in the next"
+                                : "A very soft high chord shape on 1 and 3");
+                    for (int bar = 0; bar < bars; ++bar)
+                    {
+                        const auto& chord = chordOfBar (bar);
+                        const auto r = pitchOfClassIn (chord.root, 64, 75), third = chordThird (chord);
+                        if (! moves)
+                        {
+                            for (const auto k : { 0, 8 })
+                                for (const auto p : { r, r + third, r + 7, r + 12 })
+                                    add (out, bar * bpb + k * s16, 8 * s16 * 0.95, p, 0.2f);
+                            continue;
+                        }
+                        toNext213 (bar % 2 == 0 ? "x---x---xx--xx--" : "x---x---xxxxxxxx", bar, [&] (double t, double len, int k)
+                        {
+                            const auto mid = bar % 2 == 0 && (k == 9 || k == 12) ? r + 5 : r + third;
+                            const auto top = bar % 2 == 1 && k >= 9 && k <= 12 ? r + 14 : r + 12;
+                            for (const auto p : { r, mid, r + 7, top })
+                                add (out, t, len * 0.95, p, 0.22f);
+                        });
+                    }
+                    return out;
+                }
+                if (n == "TWO-BAR HIGH CALL, A THIRD GUITAR ANSWERS" || n == "TWO-BAR HIGH CALL ALONE")
+                {
+                    const auto answers = n == "TWO-BAR HIGH CALL, A THIRD GUITAR ANSWERS";
+                    text (answers ? "Two high notes, the flat seven then the root, short in one bar and held in the next; a third guitar answers with a high fifth in the gaps"
+                                  : "Two high notes, the flat seven then the root, short in one bar and held in the next");
+                    for (int bar = 0; bar < bars; ++bar)
+                    {
+                        const auto r = pitchOfClassIn (chordOfBar (bar).root, 72, 83);
+                        const auto o = bar * bpb;
+                        if (bar % 2 == 0)
+                        {
+                            add (out, o + 3 * s16, 2 * s16 * 0.9, r - 2, 0.62f);
+                            add (out, o + 5 * s16, 6 * s16 * 0.95, r, 0.62f);
+                            if (answers)
+                            {
+                                harmony250 (out, o, 3 * s16 * 0.9, r - 5, 0.54f);
+                                harmony250 (out, o + 6 * s16, 3 * s16 * 0.9, r - 5, 0.54f);
+                            }
+                            continue;
+                        }
+                        add (out, o, 6 * s16 * 0.95, r - 2, 0.62f);
+                        add (out, o + 6 * s16, 10 * s16 * 0.95, r, 0.62f);
+                        if (answers)
+                            harmony250 (out, o + 3 * s16, 3 * s16 * 0.9, r - 5, 0.54f);
+                    }
+                    return out;
+                }
+                if (n == "LATE SINGLE NOTES AND PAIRS")
+                {
+                    text ("A second guitar's single high root on 4-e every other bar, a sixteenth pair late in the bars between");
+                    for (int bar = 0; bar < bars; ++bar)
+                    {
+                        const auto r = pitchOfClassIn (chordOfBar (bar).root, 67, 78);
+                        if (bar % 2 == 1)
+                            add (out, bar * bpb + 13 * s16, 3 * s16 * 0.9, r, 0.6f);
+                        else
+                        {
+                            add (out, bar * bpb + 10 * s16, s16 * 0.9, r, 0.58f);
+                            add (out, bar * bpb + 11 * s16, s16 * 0.9, scaleStep (key, r, -1), 0.54f);
+                        }
+                    }
+                    return out;
+                }
+                if (n == "THREE-NOTE PICKUP INTO EACH BAR")
+                {
+                    text ("A three-note pickup on the next chord's root into each bar; every fourth bar a note held from 1 instead");
+                    for (int bar = 0; bar < bars; ++bar)
+                    {
+                        if (bar % 4 == 3)
+                        {
+                            add (out, bar * bpb, bpb * 0.95, pitchOfClassIn (chordOfBar (bar).root, 60, 71), 0.6f);
+                            continue;
+                        }
+                        const auto p = pitchOfClassIn (chordOfBar (bar + 1 < bars ? bar + 1 : 0).root, 60, 71);
+                        each16 ("------------xx-x", bar * bpb, [&] (double t, int k) { add (out, t, s16 * 0.9, k == 13 ? scaleStep (key, p, -1) : p, 0.6f); });
+                    }
+                    return out;
+                }
+                return std::nullopt;
+            }
+            std::optional<LineIdea> acoustic288 (const juce::String& n) const
+            {
+                if (n != "BROKEN SIXTEENTH STRUM, THE LAST BAR OF EIGHT THINNED" && n != "BROKEN SIXTEENTH STRUM, EVERY FOURTH BAR THINNED")
+                    return std::nullopt;
+                const auto everyFour = n == "BROKEN SIXTEENTH STRUM, EVERY FOURTH BAR THINNED";
+                auto out = idea (LineIdea::Part::acoustic, n.toLowerCase(),
+                                 everyFour ? "A steel-string strum on the sixteenths with no stroke just after 1 and 3, accented on the beats; every fourth bar thinned"
+                                           : "A steel-string strum on the sixteenths with no stroke just after 1 and 3, accented on the beats; the last bar of every eight thinned");
+                for (int bar = 0; bar < bars; ++bar)
+                {
+                    const auto shape = openShape198 (chordOfBar (bar));
+                    const auto thin = everyFour ? bar % 4 == 3 : bar % 8 == 7;
+                    toNext213 (thin ? "x-xxxxxxx---x---" : "x-xxxxxx-xxxxxx-", bar, [&] (double t, double len, int k)
+                    {
+                        const auto down = k % 2 == 0;
+                        std::vector<int> strum (shape);
+                        if (! down && strum.size() > 4)
+                            strum.erase (strum.begin(), strum.end() - 4);
+                        strumNotes (out, t, strum, k % 4 == 0 ? 0.72f : 0.48f, len * 0.95, down);
+                    });
+                }
+                return out;
+            }
+            std::optional<LineIdea> drums288 (const juce::String& n) const
+            {
+                auto out = idea (LineIdea::Part::drums, n.toLowerCase(), {});
+                auto every = [&] (const char* t, auto&& bar)
+                {
+                    out.description = t;
+                    for (int b = 0; b < bars; ++b)
+                        bar (b);
+                    return std::optional<LineIdea> (out);
+                };
+                auto play = [&] (int b, const char* p, int note, float v) { each16 (p, b * bpb, [&] (double t, int k) { hit (out, t, note, k % 4 == 0 ? v : v * 0.82f); }); };
+                auto play12 = [&] (int b, const char* p, int note, float v) { each12_288 (p, b * bpb, [&] (double t, int) { hit (out, t, note, v); }); };
+                constexpr int tambourine = 54, splash = 55, cowbell = 56, highConga = 62, openConga = 63, lowConga = 64, cabasa = 69, shaker = 82;
+                constexpr const char* all16 = "xxxxxxxxxxxxxxxx";
+                if (n == "KICK WITH THE LATE CALL, HAT PAIRS, NO SNARE" || n == "KICK WITH THE LATE CALL, PEDAL HAT EIGHTHS")
+                {
+                    const auto pairs = n == "KICK WITH THE LATE CALL, HAT PAIRS, NO SNARE";
+                    return every (pairs ? "No snare: the kick with the late call on 3, 3-a and 4-and, pedal hat pairs, the open hat on the ands, a crash on 3 in the last two bars"
+                                        : "No snare: the kick with the late call on 3, 3-a and 4-and, the pedal hat on the eighths", [&] (int b)
+                    {
+                        play (b, "--------x--x--x-", GmDrum::kick, 0.8f);
+                        play (b, pairs ? "xx--xx--xx--xx--" : eighths, GmDrum::pedalHat, 0.44f);
+                        if (pairs)
+                        {
+                            play (b, offEighths, GmDrum::openHat, 0.46f);
+                            if (b >= bars - 2)
+                                hit (out, b * bpb + 8 * s16, GmDrum::crash, 0.76f);
+                        }
+                    });
+                }
+                if (n == "SIDESTICK ON THREE AND THREE-A, OPEN HAT BEATS" || n == "SIDESTICK ON THREE AND THREE-A, RIDE BEATS")
+                {
+                    const auto hats = n == "SIDESTICK ON THREE AND THREE-A, OPEN HAT BEATS";
+                    return every (hats ? "No snare: the sidestick on 3 and 3-a (4-and too every other bar), the kick on 1 and 2, the open hat on the beats and the pedal hat on the ands"
+                                       : "No snare: the sidestick on 3 and 3-a (4-and too every other bar), the kick on 1 and 2, the ride on the beats", [&] (int b)
+                    {
+                        play (b, b % 2 == 0 ? "x---x---------x-" : "x---x-----------", GmDrum::kick, 0.8f);
+                        play (b, b % 2 == 0 ? "--------x--x----" : "--------x--x--x-", GmDrum::sideStick, 0.78f);
+                        play (b, quarters, hats ? GmDrum::openHat : GmDrum::ride, 0.46f);
+                        if (hats)
+                            play (b, offEighths, GmDrum::pedalHat, 0.4f);
+                        if (b % 8 == 0)
+                            hit (out, b * bpb, GmDrum::crash, 0.8f);
+                    });
+                }
+                if (n == "SHAKER SIXTEENTHS, KICK FROM ONE-AND" || n == "CABASA SIXTEENTHS, KICK FROM ONE-AND, QUARTER HATS")
+                {
+                    const auto shaking = n == "SHAKER SIXTEENTHS, KICK FROM ONE-AND";
+                    return every (shaking ? "A shaker on every sixteenth, the kick never on 1 (1-and, 2-e, 2-a), a plain backbeat, no hats; a crash and open hat on 4-and every fourth bar"
+                                          : "A cabasa on every sixteenth, the kick from 1-and, a plain backbeat and closed hats on the beats", [&] (int b)
+                    {
+                        play (b, all16, shaking ? shaker : cabasa, 0.34f);
+                        play (b, shaking && b % 8 == 7 ? "--x--x-x--x-x---" : "--x--x-x--------", GmDrum::kick, 0.82f);
+                        play (b, backbeat, GmDrum::snare, 0.86f);
+                        if (! shaking)
+                            play (b, quarters, GmDrum::closedHat, 0.44f);
+                        else if (b % 4 == 3)
+                        {
+                            hit (out, b * bpb + 14 * s16, GmDrum::crash, 0.74f);
+                            hit (out, b * bpb + 14 * s16, GmDrum::openHat, 0.6f);
+                        }
+                    });
+                }
+                if (n == "FLOOR TOM WITH THE KICK, TAMBOURINE ON THREE-E AND THREE-AND" || n == "KICK ON ONE AND TWO-AND, HIGH TOM AND RIDE ON THE BACKBEAT")
+                {
+                    const auto toms = n == "FLOOR TOM WITH THE KICK, TAMBOURINE ON THREE-E AND THREE-AND";
+                    return every (toms ? "A tom-heavy kit: the floor tom with the kick on 1 and 2-and, the high tom, ride and open hat with the backbeat, a tambourine on 3-e and 3-and"
+                                       : "The kick on 1 and 2-and, the high tom and ride with the backbeat", [&] (int b)
+                    {
+                        play (b, "x-----x---------", GmDrum::kick, 0.84f);
+                        const auto* snares = toms && b % 4 == 3 ? "----x-------xxxx" : backbeat;
+                        play (b, snares, GmDrum::snare, 0.84f);
+                        play (b, backbeat, GmDrum::tomHigh, 0.7f);
+                        play (b, backbeat, GmDrum::ride, 0.5f);
+                        if (! toms)
+                            return;
+                        play (b, "x-----x---------", GmDrum::tomFloor, 0.76f);
+                        play (b, snares, GmDrum::openHat, 0.5f);
+                        play (b, "---------xx-----", GmDrum::tomHigh, 0.66f);
+                        play (b, "---------xx-----", tambourine, 0.5f);
+                    });
+                }
+                if (n == "KICK ON EVERY AND, CLOSED HAT EIGHTHS" || n == "KICK ON EVERY AND, RIDE EIGHTHS")
+                {
+                    const auto hats = n == "KICK ON EVERY AND, CLOSED HAT EIGHTHS";
+                    return every (hats ? "The kick on every and (and 1 of every other bar) against a plain backbeat, closed hat eighths, a crash every four bars"
+                                       : "The kick on every and (and 1 of every other bar) against a plain backbeat, the ride on the eighths", [&] (int b)
+                    {
+                        play (b, b % 2 == 0 ? "x-x---x---x---x-" : "--x---x---x---x-", GmDrum::kick, 0.84f);
+                        play (b, backbeat, GmDrum::snare, 0.88f);
+                        play (b, eighths, hats ? GmDrum::closedHat : GmDrum::ride, 0.44f);
+                        if (b % (hats ? 4 : 8) == 0)
+                            hit (out, b * bpb, GmDrum::crash, 0.8f);
+                    });
+                }
+                if (n == "SPARSE KICK UNDER PEDAL HAT EIGHTHS" || n == "SPARSE KICK UNDER CLOSED HAT EIGHTHS")
+                {
+                    const auto pedal = n == "SPARSE KICK UNDER PEDAL HAT EIGHTHS";
+                    return every (pedal ? "A sparse kick under pedal hat eighths, the backbeat; every fourth bar a pushed kick and an open hat, every eighth three toms into the next"
+                                        : "A sparse kick (1, 1-a, 3, 3-a), the backbeat and closed hat eighths", [&] (int b)
+                    {
+                        if (! pedal)
+                        {
+                            play (b, "x--x----x--x----", GmDrum::kick, 0.84f);
+                            play (b, backbeat, GmDrum::snare, 0.86f);
+                            play (b, eighths, GmDrum::closedHat, 0.44f);
+                            return;
+                        }
+                        play (b, "x-x-x-x-x-x-x---", GmDrum::pedalHat, 0.42f);
+                        if (b % 8 == 7)
+                        {
+                            play (b, "xx------x-x-----", GmDrum::kick, 0.84f);
+                            play (b, backbeat, GmDrum::snare, 0.86f);
+                            hit (out, b * bpb + 13 * s16, GmDrum::tomHigh, 0.78f);
+                            hit (out, b * bpb + 14 * s16, GmDrum::tomMid, 0.78f);
+                            hit (out, b * bpb + 15 * s16, GmDrum::tomFloor, 0.8f);
+                            return;
+                        }
+                        if (b % 4 == 3)
+                        {
+                            play (b, "xx-------x---x--", GmDrum::kick, 0.84f);
+                            play (b, "----x---x---x---", GmDrum::snare, 0.86f);
+                            play (b, "---------x---x--", GmDrum::openHat, 0.5f);
+                            return;
+                        }
+                        play (b, b % 2 == 1 ? "xx------x--x----" : "x--x----x--x----", GmDrum::kick, 0.84f);
+                        play (b, backbeat, GmDrum::snare, 0.86f);
+                        play (b, "--------------x-", GmDrum::openHat, 0.5f);
+                    });
+                }
+                if (n == "KICK ONE, ONE-AND, TWO-AND, THREE-AND, BROKEN HATS" || n == "KICK ONE, ONE-AND, TWO-AND, THREE-AND, RIDE EIGHTHS")
+                {
+                    const auto hats = n == "KICK ONE, ONE-AND, TWO-AND, THREE-AND, BROKEN HATS";
+                    return every (hats ? "The kick on 1, 1-and, 2-and and 3-and, the backbeat, broken closed hats; every fourth bar a kick and two low toms on 4"
+                                       : "The kick on 1, 1-and, 2-and and 3-and, the backbeat, the ride on the eighths", [&] (int b)
+                    {
+                        play (b, hats && b % 4 == 3 ? "x-x---x---x-x---" : "x-x---x---x-----", GmDrum::kick, 0.84f);
+                        play (b, backbeat, GmDrum::snare, 0.88f);
+                        play (b, hats ? "x-x-x-xx-x--x-x-" : eighths, hats ? GmDrum::closedHat : GmDrum::ride, 0.44f);
+                        if (hats && b % 4 == 3)
+                            play (b, "------------x-x-", GmDrum::tomLow, 0.74f);
+                    });
+                }
+                if (n == "CHINA ON ONE, TWO AND FOUR, A SNARE ROLL TO END" || n == "CHINA ON ONE, CLOSED HAT EIGHTHS")
+                {
+                    const auto china = n == "CHINA ON ONE, TWO AND FOUR, A SNARE ROLL TO END";
+                    return every (china ? "The china on 1, 2 and 4, the snare and sidestick on the backbeat, pedal hat eighths; the last bar a snare roll with chinas into the next"
+                                        : "The china on 1, the backbeat, closed hat eighths", [&] (int b)
+                    {
+                        if (china && b == bars - 1)
+                        {
+                            play (b, "x-----x---------", GmDrum::kick, 0.84f);
+                            play (b, "----x---x-xxxxx-", GmDrum::snare, 0.84f);
+                            play (b, "----------x-x-x-", GmDrum::china, 0.7f);
+                            return;
+                        }
+                        play (b, "x-x----x--x-----", GmDrum::kick, 0.84f);
+                        play (b, backbeat, GmDrum::snare, 0.86f);
+                        if (china)
+                        {
+                            play (b, backbeat, GmDrum::sideStick, 0.5f);
+                            play (b, "x---x-------x---", GmDrum::china, 0.66f);
+                            play (b, eighths, GmDrum::pedalHat, 0.4f);
+                        }
+                        else
+                        {
+                            hit (out, b * bpb, GmDrum::china, 0.66f);
+                            play (b, eighths, GmDrum::closedHat, 0.44f);
+                        }
+                    });
+                }
+                if (n == "RIDE BELL IN THREES AFTER ONE" || n == "RIDE BELL EIGHTHS AFTER ONE")
+                {
+                    const auto threes = n == "RIDE BELL IN THREES AFTER ONE";
+                    return every (threes ? "Kick and crash on 1 only, the backbeat, the ride bell in three-sixteenth bursts on 2, 3 and 4 every other bar; a splash in every fourth"
+                                         : "Kick and crash on 1 only, the backbeat, the ride bell on the eighths from 2", [&] (int b)
+                    {
+                        hit (out, b * bpb, GmDrum::crash, 0.76f);
+                        if (threes && b % 8 == 7)
+                        {
+                            play (b, "x-----x-----x---", GmDrum::kick, 0.84f);
+                            play (b, "----x-----x---x-", GmDrum::snare, 0.86f);
+                            play (b, "----x---x---x---", GmDrum::rideBell, 0.56f);
+                            return;
+                        }
+                        if (threes && b % 4 == 3)
+                        {
+                            play (b, "x-------x-x-----", GmDrum::kick, 0.84f);
+                            play (b, backbeat, GmDrum::snare, 0.86f);
+                            play (b, "----xxx---------", GmDrum::rideBell, 0.56f);
+                            hit (out, b * bpb + 12 * s16, splash, 0.7f);
+                            return;
+                        }
+                        hit (out, b * bpb, GmDrum::kick, 0.86f);
+                        play (b, backbeat, GmDrum::snare, 0.86f);
+                        play (b, threes && b % 2 == 1 ? "----xxx-xxx-xxx-" : "----x-x-x-x-x-x-", GmDrum::rideBell, 0.54f);
+                    });
+                }
+                if (n == "SOFT HAND PERCUSSION, LOW MID HIGH HIGH" || n == "SOFT HAND PERCUSSION ON THE EIGHTHS")
+                {
+                    const auto sixteenths = n == "SOFT HAND PERCUSSION, LOW MID HIGH HIGH";
+                    return every (sixteenths ? "Soft congas on every sixteenth, low, mid, high, high, swelling in the bar before every fourth"
+                                             : "Soft congas on the eighths, low and mid in turn", [&] (int b)
+                    {
+                        static constexpr int turn[4] { lowConga, openConga, highConga, highConga };
+                        const auto swell = sixteenths && b % 4 == 2;
+                        for (int k = 0; k < 16; k += sixteenths ? 1 : 2)
+                        {
+                            const auto v = swell ? 0.28f + 0.22f * (float) k / 15.0f : 0.3f;
+                            hit (out, b * bpb + k * s16, sixteenths ? turn[k % 4] : (k % 4 == 0 ? lowConga : openConga), k % 4 == 0 ? v + 0.05f : v);
+                        }
+                    });
+                }
+                if (n == "PEDAL-HAT SIXTEENTHS, CONGAS AND COWBELL, NO BACKBEAT" || n == "PEDAL-HAT SIXTEENTHS, KICK WITH THE BASS, NO BACKBEAT")
+                {
+                    const auto congas = n == "PEDAL-HAT SIXTEENTHS, CONGAS AND COWBELL, NO BACKBEAT";
+                    return every (congas ? "No snare or cymbals: pedal hat sixteenths, the kick on 1-and and 3-and, a conga loop and a cowbell on the beats"
+                                         : "No snare or cymbals: pedal hat sixteenths and the kick with the bass ahead of the beats", [&] (int b)
+                    {
+                        play (b, all16, GmDrum::pedalHat, 0.34f);
+                        if (! congas)
+                        {
+                            play (b, b % 4 == 3 ? "--xx---x--x-x-xx" : "--xx---x--xx---x", GmDrum::kick, 0.82f);
+                            return;
+                        }
+                        play (b, "--x-------x-----", GmDrum::kick, 0.82f);
+                        auto i = 0;
+                        each16 ("x--x--x-x--x--x-", b * bpb, [&] (double t, int) { hit (out, t, i++ % 2 == 0 ? openConga : lowConga, 0.5f); });
+                        play (b, quarters, cowbell, 0.38f);
+                    });
+                }
+                if (n == "SNARE ON TWO, THREE-E AND FOUR" || n == "SNARE ON TWO, THREE-E AND FOUR, CLOSED HATS")
+                {
+                    const auto pairs = n == "SNARE ON TWO, THREE-E AND FOUR";
+                    return every (pairs ? "The snare on 2, 3-e and 4, open hats on 1, 2-and and 3-e; the second bar of each pair a ride bell and tambourine, every fourth four toms"
+                                        : "The snare on 2, 3-e and 4, the kick on 1, 1-and, 2-and and 3-and, closed hat eighths", [&] (int b)
+                    {
+                        play (b, "x-x---x---x-----", GmDrum::kick, 0.84f);
+                        if (! pairs)
+                        {
+                            play (b, "----x----x--x---", GmDrum::snare, 0.86f);
+                            play (b, eighths, GmDrum::closedHat, 0.44f);
+                            return;
+                        }
+                        play (b, "x-----x--x------", GmDrum::openHat, 0.48f);
+                        if (b % 4 == 3)
+                        {
+                            play (b, "----x----x--xxxx", GmDrum::snare, 0.86f);
+                            const int toms[4] { GmDrum::tomHigh, GmDrum::tomMid, GmDrum::tomLow, GmDrum::tomFloor };
+                            for (int k = 12; k < 16; ++k)
+                                hit (out, b * bpb + k * s16, toms[k - 12], 0.78f);
+                            return;
+                        }
+                        if (b % 2 == 0)
+                        {
+                            play (b, "----x----x--x---", GmDrum::snare, 0.86f);
+                            return;
+                        }
+                        play (b, "----x----x------", GmDrum::snare, 0.86f);
+                        play (b, "-----------x-x--", GmDrum::rideBell, 0.54f);
+                        hit (out, b * bpb + 13 * s16, GmDrum::closedHat, 0.44f);
+                        hit (out, b * bpb + 15 * s16, tambourine, 0.5f);
+                    });
+                }
+                if (n == "BACKBEAT, THE KICK ON THE BASS'S HITS" || n == "BACKBEAT, THE KICK ON THE BASS'S HITS, SIXTEENTH HATS")
+                {
+                    const auto eighthHats = n == "BACKBEAT, THE KICK ON THE BASS'S HITS";
+                    return every (eighthHats ? "A plain backbeat with the kick on the bass's two-bar groove, closed hat eighths"
+                                             : "A plain backbeat with the kick on the bass's two-bar groove, closed hats on every sixteenth", [&] (int b)
+                    {
+                        play (b, wahGroove288 (b), GmDrum::kick, 0.84f);
+                        play (b, backbeat, GmDrum::snare, 0.88f);
+                        play (b, eighthHats ? eighths : all16, GmDrum::closedHat, eighthHats ? 0.44f : 0.34f);
+                    });
+                }
+                if (n == "FRONT-LOADED KICK, A GHOST AFTER ONE" || n == "FRONT-LOADED KICK, CLOSED HAT EIGHTHS")
+                {
+                    const auto ghost = n == "FRONT-LOADED KICK, A GHOST AFTER ONE";
+                    return every (ghost ? "The kick filling the first half of every other bar, a ghost snare just after 1, open hat quarters, a crash on 3 every fourth bar"
+                                        : "The kick filling the first half of the bar, the backbeat, closed hat eighths", [&] (int b)
+                    {
+                        const auto front = ! ghost || b % 2 == 0;
+                        play (b, front ? "x--x--x-x-------" : "x-------x-------", GmDrum::kick, 0.84f);
+                        play (b, backbeat, GmDrum::snare, 0.88f);
+                        if (! ghost)
+                        {
+                            play (b, eighths, GmDrum::closedHat, 0.44f);
+                            return;
+                        }
+                        if (front)
+                            hit (out, b * bpb + s16, GmDrum::snare, 0.3f);
+                        play (b, quarters, GmDrum::openHat, 0.46f);
+                        if (b % 4 == 3)
+                            hit (out, b * bpb + 8 * s16, GmDrum::crash, 0.76f);
+                    });
+                }
+                if (n == "BACKBEAT, CLOSED EIGHTHS, THEN OPEN QUARTERS" || n == "KICK ONE AND THREE, CLOSED EIGHTHS, A PUSH IN BAR SIX")
+                {
+                    const auto opens = n == "BACKBEAT, CLOSED EIGHTHS, THEN OPEN QUARTERS";
+                    return every (opens ? "A backbeat with closed hat eighths, then from halfway open hats on the beats and a crash every other bar; a kick push in the sixth bar of eight"
+                                        : "The kick on 1 and 3, the backbeat, closed hat eighths all the way; a kick push in the sixth bar of eight", [&] (int b)
+                    {
+                        play (b, b % 8 == 5 ? "x-------x-x---x-" : "x-------x-------", GmDrum::kick, 0.84f);
+                        play (b, backbeat, GmDrum::snare, 0.88f);
+                        if (opens && b >= half240())
+                        {
+                            play (b, quarters, GmDrum::openHat, 0.48f);
+                            if (b % 2 == 0)
+                                hit (out, b * bpb, GmDrum::crash, 0.78f);
+                        }
+                        else
+                            play (b, eighths, GmDrum::closedHat, 0.44f);
+                    });
+                }
+                if (n == "CRASH ON ONE, THEN CRASHES ON THREE AND FOUR" || n == "CRASH ON ONE, THEN A CRASH ON THREE")
+                {
+                    const auto both = n == "CRASH ON ONE, THEN CRASHES ON THREE AND FOUR";
+                    return every (both ? "A backbeat with the crash on 1, then a bar without the snare on 4: kick and crash on 3 and 4; every eighth bar a snare roll"
+                                       : "A backbeat with the crash on 1, then a bar without the snare on 4 and kick and crash on 3", [&] (int b)
+                    {
+                        if (b % 2 == 0)
+                        {
+                            play (b, "x-------x-------", GmDrum::kick, 0.84f);
+                            hit (out, b * bpb, GmDrum::crash, 0.8f);
+                            play (b, backbeat, GmDrum::snare, 0.88f);
+                            play (b, "----x---x---x---", GmDrum::closedHat, 0.44f);
+                            return;
+                        }
+                        play (b, both ? "x-------x---x---" : "x-------x-------", GmDrum::kick, 0.84f);
+                        play (b, both ? "--------x---x---" : "--------x-------", GmDrum::crash, 0.8f);
+                        play (b, both && b % 8 == 7 ? "----x-----xxxxxx" : "----x-----------", GmDrum::snare, 0.88f);
+                        play (b, "x---x-----------", GmDrum::closedHat, 0.44f);
+                    });
+                }
+                if (n == "KICK PUSHES INTO THREE, HAT EIGHTHS" || n == "KICK PUSHES INTO THREE, RIDE QUARTERS")
+                {
+                    const auto hats = n == "KICK PUSHES INTO THREE, HAT EIGHTHS";
+                    return every (hats ? "The kick on 1, 2-a, 3 and 4-a, the backbeat, closed hat eighths; every fourth bar a pushed kick and a crash on 3"
+                                       : "The kick on 1, 2-a, 3 and 4-a, the backbeat, the ride on the quarters", [&] (int b)
+                    {
+                        const auto push = hats && b % 4 == 3;
+                        play (b, push ? "--xx--x-x------x" : "x------xx------x", GmDrum::kick, 0.84f);
+                        play (b, backbeat, GmDrum::snare, 0.88f);
+                        if (! hats)
+                        {
+                            play (b, quarters, GmDrum::ride, 0.48f);
+                            return;
+                        }
+                        play (b, push ? "x-x-x-x---x-x-x-" : eighths, GmDrum::closedHat, 0.44f);
+                        if (push)
+                            hit (out, b * bpb + 8 * s16, GmDrum::crash, 0.8f);
+                    });
+                }
+                if (n == "CRASHES ON ONE AND TWO-AND, RIDE BETWEEN" || n == "KICK ON THE 3+3, A CRASH ON ONE")
+                {
+                    const auto crashes = n == "CRASHES ON ONE AND TWO-AND, RIDE BETWEEN";
+                    return every (crashes ? "Crashes on the riff's two pushes (1 and 2-and) every bar, the ride between, a china on 4 every other bar; every eighth bar crashes on all three"
+                                          : "The kick on the riff's 3+3, the backbeat, a crash on 1, closed hat eighths", [&] (int b)
+                    {
+                        if (! crashes)
+                        {
+                            play (b, "x--x--x---------", GmDrum::kick, 0.84f);
+                            play (b, backbeat, GmDrum::snare, 0.88f);
+                            hit (out, b * bpb, GmDrum::crash, 0.78f);
+                            play (b, eighths, GmDrum::closedHat, 0.44f);
+                            return;
+                        }
+                        if (b % 8 == 7)
+                        {
+                            play (b, "x--x--x----x----", GmDrum::kick, 0.84f);
+                            play (b, "x--x--x---------", GmDrum::crash, 0.8f);
+                            play (b, "----x-----------", GmDrum::snare, 0.88f);
+                            return;
+                        }
+                        play (b, b % 2 == 1 ? "x--x--x---xx----" : "x--x--x---xx--x-", GmDrum::kick, 0.84f);
+                        play (b, "x-----x---------", GmDrum::crash, 0.8f);
+                        play (b, backbeat, GmDrum::snare, 0.88f);
+                        play (b, "--x-x---x-x---x-", GmDrum::ride, 0.46f);
+                        if (b % 2 == 1)
+                            hit (out, b * bpb + 12 * s16, GmDrum::china, 0.7f);
+                    });
+                }
+                if (n == "KICK ON ONE-AND AND THREE-AND TOO, HAT EIGHTHS" || n == "KICK ON ONE-AND AND THREE-AND TOO, RIDE")
+                {
+                    const auto hats = n == "KICK ON ONE-AND AND THREE-AND TOO, HAT EIGHTHS";
+                    return every (hats ? "The kick on 1, 1-and, 2-and, 3 and 3-and, the backbeat with a pickup every other bar, hat eighths; every eighth bar a snare fill"
+                                       : "The kick on 1, 1-and, 2-and, 3 and 3-and, the backbeat, the ride on the eighths", [&] (int b)
+                    {
+                        play (b, "x-x---x-x-x-----", GmDrum::kick, 0.84f);
+                        if (! hats)
+                        {
+                            play (b, backbeat, GmDrum::snare, 0.88f);
+                            play (b, eighths, GmDrum::ride, 0.44f);
+                            return;
+                        }
+                        play (b, b % 8 == 7 ? "----x-------xxxx" : (b % 2 == 1 ? "----x-------x--x" : backbeat), GmDrum::snare, 0.88f);
+                        play (b, b % 8 == 7 ? "x-x-x-x-x-x-----" : eighths, GmDrum::closedHat, 0.44f);
+                    });
+                }
+                if (n == "LIGHT BACKBEAT UNDER THE SHELLS")
+                    return every ("A light beat: the kick on 1, 3 and 3-and, a soft backbeat, soft closed hat eighths", [&] (int b)
+                    {
+                        play (b, "x-------x-x-----", GmDrum::kick, 0.7f);
+                        play (b, backbeat, GmDrum::snare, 0.6f);
+                        play (b, eighths, GmDrum::closedHat, 0.34f);
+                    });
+                if (n == "FOUR ON THE FLOOR, OPEN HAT GALLOPS" || n == "FOUR ON THE FLOOR, CLOSED HAT GALLOPS")
+                {
+                    const auto openHats = n == "FOUR ON THE FLOOR, OPEN HAT GALLOPS";
+                    return every (openHats ? "Four on the floor, the backbeat, open hats playing the gallop on every beat, a crash only every sixteen bars"
+                                           : "Four on the floor, the backbeat, closed hats playing the gallop on every beat, a crash only every sixteen bars", [&] (int b)
+                    {
+                        play (b, quarters, GmDrum::kick, 0.86f);
+                        play (b, backbeat, GmDrum::snare, 0.88f);
+                        play (b, "x-xxx-xxx-xxx-xx", openHats ? GmDrum::openHat : GmDrum::closedHat, 0.44f);
+                        if (b % 16 == 0)
+                            hit (out, b * bpb, GmDrum::crash, 0.8f);
+                    });
+                }
+                if (n == "KICK AND CRASH ON THE STOP-TIME HITS" || n == "KICK ON THE STOP-TIME HITS, CLOSED QUARTERS")
+                {
+                    const auto crash = n == "KICK AND CRASH ON THE STOP-TIME HITS";
+                    return every (crash ? "Kick and crash on every stop-time hit, the snare on the third hit, closed hat quarters through the held bar"
+                                        : "The kick on every stop-time hit, closed hats on the quarters", [&] (int b)
+                    {
+                        const auto* p = stopTime288[b % 4];
+                        play (b, p, GmDrum::kick, 0.88f);
+                        if (! crash)
+                        {
+                            play (b, quarters, GmDrum::closedHat, 0.44f);
+                            return;
+                        }
+                        play (b, p, GmDrum::crash, 0.8f);
+                        if (b % 4 == 0 || b % 4 == 2)
+                            hit (out, b * bpb + 12 * s16, GmDrum::snare, 0.88f);
+                        if (b % 4 == 1)
+                            play (b, "----x---x---x---", GmDrum::closedHat, 0.44f);
+                    });
+                }
+                if (n == "KICK ONE, TWO-A, THREE, TAMBOURINE ON THE BACKBEAT" || n == "KICK ONE, TWO-A, THREE, SIDESTICK BACKBEAT")
+                {
+                    const auto tamb = n == "KICK ONE, TWO-A, THREE, TAMBOURINE ON THE BACKBEAT";
+                    return every (tamb ? "A light ballad kit: the kick on 1, 2-a and 3, the backbeat with a tambourine, closed hat eighths; a snare pickup every eighth bar"
+                                       : "A light ballad kit: the kick on 1, 2-a and 3, the sidestick on the backbeat, closed hat eighths", [&] (int b)
+                    {
+                        play (b, "x------xx-------", GmDrum::kick, 0.78f);
+                        if (tamb)
+                        {
+                            play (b, b % 8 == 7 ? "----x-------x-xx" : backbeat, GmDrum::snare, 0.8f);
+                            play (b, backbeat, tambourine, 0.5f);
+                        }
+                        else
+                            play (b, backbeat, GmDrum::sideStick, 0.7f);
+                        play (b, eighths, GmDrum::closedHat, 0.4f);
+                    });
+                }
+                if (n == "NO HATS, TOM RUNS IN BARS SEVEN AND EIGHT" || n == "NO HATS, A LOW TOM ON FOUR-AND")
+                {
+                    const auto runs = n == "NO HATS, TOM RUNS IN BARS SEVEN AND EIGHT";
+                    return every (runs ? "No hats at all: the kick on the beats and 4-and, the backbeat and a low tom carry it; bars seven and eight tom runs"
+                                       : "No hats: the kick on the beats, the backbeat, a low tom on 4-and", [&] (int b)
+                    {
+                        if (! runs)
+                        {
+                            play (b, quarters, GmDrum::kick, 0.84f);
+                            play (b, backbeat, GmDrum::snare, 0.88f);
+                            hit (out, b * bpb + 14 * s16, GmDrum::tomLow, 0.76f);
+                            return;
+                        }
+                        if (b % 8 >= 6)
+                        {
+                            play (b, "x---x-----x-----", GmDrum::kick, 0.84f);
+                            play (b, "----x----x--x---", GmDrum::snare, 0.88f);
+                            const int toms[6] { GmDrum::tomHigh, GmDrum::tomHigh, GmDrum::tomMid, GmDrum::tomMid, GmDrum::tomLow, GmDrum::tomFloor };
+                            auto i = 0;
+                            each16 ("------xxxxx-x---", b * bpb, [&] (double t, int) { hit (out, t, toms[i++], 0.76f); });
+                            return;
+                        }
+                        play (b, b % 4 == 3 ? "x---x---x-x-x-x-" : "x---x---x---x-x-", GmDrum::kick, 0.84f);
+                        play (b, b % 4 == 3 ? "----x-----x-x-x-" : "----x-------x-x-", GmDrum::snare, 0.88f);
+                        if (b % 4 != 3)
+                            hit (out, b * bpb + 14 * s16, GmDrum::tomLow, 0.76f);
+                    });
+                }
+                if (n == "FOOT ON THE EIGHTHS, HAND BETWEEN" || n == "FOOT ON THE EIGHTHS, RIDE ON THE BEATS")
+                {
+                    const auto hand = n == "FOOT ON THE EIGHTHS, HAND BETWEEN";
+                    return every (hand ? "The kick on the dotted eighths, the pedal hat on every eighth and the hand's hat on every sixteenth between; every eighth bar a snare pickup and a crash after"
+                                       : "The kick on the dotted eighths, the pedal hat on every eighth, the ride on the beats", [&] (int b)
+                    {
+                        play (b, "x--x--x--x------", GmDrum::kick, 0.84f);
+                        play (b, hand && b % 8 == 7 ? "----x-------x-xx" : backbeat, GmDrum::snare, 0.88f);
+                        play (b, eighths, GmDrum::pedalHat, 0.4f);
+                        if (! hand)
+                        {
+                            play (b, quarters, GmDrum::ride, 0.46f);
+                            return;
+                        }
+                        play (b, "-x-x-x-x-x-x-xxx", GmDrum::closedHat, 0.38f);
+                        if (b % 8 == 0 && b > 0)
+                            hit (out, b * bpb, GmDrum::crash, 0.8f);
+                    });
+                }
+                if (n == "KICK WITH THE PAIR AND TAIL, HAT EIGHTHS" || n == "KICK WITH THE PAIR AND TAIL, RIDE QUARTERS")
+                {
+                    const auto hats = n == "KICK WITH THE PAIR AND TAIL, HAT EIGHTHS";
+                    return every (hats ? "The kick on every guitar hit of the pair and tail, the backbeat, closed hat eighths"
+                                       : "The kick on every guitar hit of the pair and tail, the backbeat, the ride on the quarters", [&] (int b)
+                    {
+                        play (b, pairTail288[b % 4], GmDrum::kick, 0.84f);
+                        play (b, backbeat, GmDrum::snare, 0.88f);
+                        play (b, hats ? eighths : quarters, hats ? GmDrum::closedHat : GmDrum::ride, 0.44f);
+                    });
+                }
+                if (n == "KICK AND SNARE ON THE MIDDLE TRIPLET" || n == "KICK ON THE BEATS, SNARE ON THE MIDDLE TRIPLET")
+                {
+                    const auto middle = n == "KICK AND SNARE ON THE MIDDLE TRIPLET";
+                    return every (middle ? "A triplet feel: kick and snare together on the middle triplet of each beat, soft extra snares, closed hats with a gap, a tom run every fourth bar"
+                                         : "A triplet feel: the kick on the beats, the snare on the middle triplet, the ride on the beats", [&] (int b)
+                    {
+                        if (! middle)
+                        {
+                            play12 (b, "x--x--x--x--", GmDrum::kick, 0.84f);
+                            play12 (b, "-x--x--x--x-", GmDrum::snare, 0.8f);
+                            play12 (b, "x--x--x--x--", GmDrum::ride, 0.46f);
+                            return;
+                        }
+                        play12 (b, "-x--x--x--x-", GmDrum::kick, 0.84f);
+                        play12 (b, "-x--x--x--x-", GmDrum::snare, 0.84f);
+                        play12 (b, "--x---x-x--x", GmDrum::snare, 0.34f);
+                        if (b % 4 == 3)
+                        {
+                            play12 (b, "xxx-xxxx----", GmDrum::closedHat, 0.42f);
+                            const int toms[3] { GmDrum::tomHigh, GmDrum::tomMid, GmDrum::tomLow };
+                            for (int k = 8; k < 11; ++k)
+                                hit (out, b * bpb + k * t3(), toms[k - 8], 0.78f);
+                            return;
+                        }
+                        play12 (b, "xxx-xxxx-xxx", GmDrum::closedHat, 0.42f);
+                        play12 (b, "---x----x---", GmDrum::openHat, 0.5f);
+                    });
+                }
+                return std::nullopt;
+            }
             // (0.267.0) Round twelve's intros and outros (shapes only, our names).
             std::optional<LineIdea> guitar267 (const juce::String& n) const
             {
@@ -28366,6 +29921,8 @@ namespace pr7s
                 auto text = [&] (const char* t) { out.description = t; };
                 if (n == "OUT")
                     return silent (r, "guitar");
+                if (auto round13 = guitar288 (n))   // (0.288.0: round thirteen's verses, part one)
+                    return *round13;
                 if (auto round12 = guitar267 (n))   // (0.267.0: round twelve's intros and outros)
                     return *round12;
                 if (auto round12 = guitar266 (n))   // (0.266.0: round twelve's other sections)
@@ -33020,6 +34577,8 @@ namespace pr7s
                     return out;
                 };
                 if (n == "OUT") return silent (b, "bass");
+                if (auto round13 = bass288 (n))   // (0.288.0: round thirteen's verses, part one)
+                    return *round13;
                 if (auto round12 = bass267 (n))   // (0.267.0: round twelve's intros and outros)
                     return *round12;
                 if (auto round12 = bass266 (n))   // (0.266.0: round twelve's other sections)
@@ -34449,6 +36008,8 @@ namespace pr7s
                 const auto k = LineIdea::Part::chords;
                 if (n == "SILENT")
                     return silent (k, "keys");
+                if (auto round13 = keys288 (n))   // (0.288.0: round thirteen's verses, part one)
+                    return *round13;
                 if (auto round12 = keys267 (n))   // (0.267.0: round twelve's intros and outros)
                     return *round12;
                 if (auto round12 = keys266 (n))   // (0.266.0: round twelve's other sections)
@@ -35374,6 +36935,8 @@ namespace pr7s
                 const auto r = LineIdea::Part::lead;
                 if (n == "SILENT")
                     return silent (r, "lead");
+                if (auto round13 = lead288 (n))   // (0.288.0: round thirteen's verses, part one)
+                    return *round13;
                 if (auto round12 = lead267 (n))   // (0.267.0: round twelve's intros and outros)
                     return *round12;
                 if (auto round12 = lead266 (n))   // (0.266.0: round twelve's other sections)
@@ -35452,6 +37015,8 @@ namespace pr7s
                         bar (b);
                     return out;
                 };
+                if (auto round13 = drums288 (n))   // (0.288.0: round thirteen's verses, part one)
+                    return *round13;
                 if (auto round12 = drums267 (n))   // (0.267.0: round twelve's intros and outros)
                     return *round12;
                 if (auto round12 = drums266 (n))   // (0.266.0: round twelve's other sections)
