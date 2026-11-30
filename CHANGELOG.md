@@ -2,6 +2,19 @@
 
 Each version's notes appear on its GitHub Release page.
 
+## 0.280.0
+
+**STEMS TO MIDI, part three: the drums, onto PR7-D's map.** That finishes the plan: separate a song, and every stem comes out as MIDI.
+
+- **Notes to MIDI: Drums (onto PR7-D's Map)** in any audio clip's menu. It reads kick, snare, toms, hi-hat and cymbals and writes them onto a new drum track "<track> MIDI" under the clip, which plays PR7-D on its own map (General MIDI notes if PR7-D isn't there).
+- **Separate Stems'** box is now THEN EVERY STEM TO MIDI: vocals and bass through ORACLE, the other stem through Basic Pitch, the drums through this.
+- **The reader is ADTOF** (Zehren, Alunno and Bientinesi), trained on 359 hours of real songs. It's the most accurate drum reader we could find. **Its licence is non-commercial (CC BY-NC-SA 4.0):** fine for your personal use, not for selling, as agreed. So it isn't in the zip: DOWNLOAD THE MODELS on the Separate Stems page fetches it (1.8 MB) with the stem models. If you already have those, it downloads just this one.
+- **How exact the port is:** our C++ gives exactly the hits ADTOF-pytorch's own Python gives, on a test groove (23 of 23) and on the drum stems of two real songs (180 of 180, 140 of 140).
+- **How much separation costs:** on the first song, the hits read from our separated drum stem matched those from its real drum stem with a score of 0.89 (kicks and hats all there, a third of the snares and the few toms lost). On the second song they matched exactly.
+- **Velocities are ours:** ADTOF says only where each drum is hit, not how hard. Each hit's velocity is its drum's own frequencies' level at the hit, against that drum's loudest (30 dB quieter: velocity 38).
+- **Not yet:** ride against crash (ADTOF has one cymbal class, written as a crash), open against closed hi-hat, and ghost-note detail.
+- **DOWNLOAD THE MODELS** now checks each file against the size the server reports, not one written into the studio (0.278.0's stale size refused the right file).
+
 ## 0.279.0
 
 **STEMS TO MIDI, part two: chords, guitars and keys.** ORACLE reads one note at a time, which suits a voice or a bass but not chords. This adds a reader for several notes at once.
