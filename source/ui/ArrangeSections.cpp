@@ -15,6 +15,9 @@ namespace
 {
     const juce::Colour pearl { 0xfff4eeea };
     constexpr float dragStart = 6.0f;   // px before a press becomes a drag
+    // (0.297.1) The block menu's Type items: STANDARD, then each type from + 1. They were 4000 / 4001 + i and
+    // read only below 4100, so a type past the 99th couldn't be picked (and past the 199th ran into Into the Next's 4200).
+    constexpr int typeItems = 10000;
     const int lengthChoices[] { 1, 2, 4, 6, 8, 12, 16, 24, 32 };
 
     // A block's colour by its kind (the family's tints only): verses orange, choruses pink, bridges and breakdowns
@@ -644,7 +647,7 @@ void ArrangeView::showSectionMenu (int index)
         menu.addItem (1, "Open in the Architect (double-click)", onOpenSection != nullptr);
         // (0.94.0, the owner's section types) What kind of section it is: sets what every instrument does.
         juce::PopupMenu types;
-        types.addItem (4000, juce::String (pr7s::standardSectionType) + "  (every lane its own styles)", true, b.type.isEmpty());
+        types.addItem (typeItems, juce::String (pr7s::standardSectionType) + "  (every lane its own styles)", true, b.type.isEmpty());
         const auto kinds = pr7s::sectionTypesFor (b.name);
         // (0.157.0) In groups, a submenu each (the lists had grown past fifty).
         for (const auto& group : pr7s::typeGroupOrder())
@@ -655,7 +658,7 @@ void ArrangeView::showSectionMenu (int index)
             for (int i = 0; i < (int) kinds.size(); ++i)
                 if (pr7s::typeGroupOf (kinds[(size_t) i]) == group)
                 {
-                    sub.addItem (4001 + i, kinds[(size_t) i].name + "  (" + kinds[(size_t) i].description + ")", true, kinds[(size_t) i].name == b.type);
+                    sub.addItem (typeItems + 1 + i, kinds[(size_t) i].name + "  (" + kinds[(size_t) i].description + ")", true, kinds[(size_t) i].name == b.type);
                     ++count;
                     holds = holds || kinds[(size_t) i].name == b.type;
                 }
@@ -778,10 +781,10 @@ void ArrangeView::showSectionMenu (int index)
         }
         else if (chosen >= 3000 && chosen < 3000 + names.size())
             safe->selectSection (studio.appendSongSection (names[chosen - 3000], 8));
-        else if (chosen >= 4000 && chosen < 4100 && juce::isPositiveAndBelow (index, (int) studio.getSongSections().blocks.size()))
+        else if (chosen >= typeItems && chosen < typeItems + 10000 && juce::isPositiveAndBelow (index, (int) studio.getSongSections().blocks.size()))
         {
             const auto kinds = pr7s::sectionTypesFor (studio.getSongSections().blocks[(size_t) index].name);
-            const auto pick = chosen - 4001;
+            const auto pick = chosen - (typeItems + 1);
             safe->changeSectionType (index, juce::isPositiveAndBelow (pick, (int) kinds.size()) ? kinds[(size_t) pick].name : juce::String());
         }
         else if (chosen >= 4200 && chosen < 4200 + (int) pr7s::sectionTransitions().size())

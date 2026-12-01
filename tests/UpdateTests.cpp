@@ -128,6 +128,7 @@ TEST_CASE ("0.296.0: the helper scripts quote every path and wait for the proces
     CHECK (windows.contains (">> \"C:\\Users\\Me\\Documents\\Paragon PR7-S\\Updates\\update log.txt\""));
     CHECK (windows.contains ("GEQ 60"));
    #endif
+   #if ! JUCE_WINDOWS   // (0.297.1: juce::File turns these paths into Windows ones there, so the text can't match)
     // Linux, with Linux paths (a quote in one).
     HelperPlan linux;
     linux.copies.push_back ({ juce::File ("/home/me/Paragon PR7-S/Updates/0.298.0"), juce::File ("/opt/it's here") });
@@ -140,6 +141,7 @@ TEST_CASE ("0.296.0: the helper scripts quote every path and wait for the proces
     CHECK (sh.contains ("cp -a '/home/me/Paragon PR7-S/Updates/0.298.0'/. '/opt/it'\\''s here'/"));
     CHECK (sh.contains ("nohup '/opt/it'\\''s here/Paragon PR7-S'"));
     CHECK (sh.contains (">> '/home/me/update log.txt'"));
+   #endif
     CHECK (helperScript ({}, Platform::linux).contains ("kill -0") == false);   // (no process: no wait; a plug-in's case)
 }
 

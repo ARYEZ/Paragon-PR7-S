@@ -2,6 +2,14 @@
 
 Each version's notes appear on its GitHub Release page.
 
+## 0.297.1
+
+**Two fixes, and the first release with CHECK FOR UPDATES.** 0.296.0 (the update button) and 0.297.0 (24 transitions) never got their own downloads: a test of the update helper's Linux script failed on Windows. Both are in this one.
+
+- **Fixed: a SECTIONS block's Type menu now picks any type.** Right-click a block, Type: only the first 99 types of a list could be chosen, and the verse and chorus lists are now well past 200. Every type in the menu can be picked again.
+- **Fixed: the update helper's Linux test runs only on Linux.** It checked the script's text with Linux paths, which Windows rewrites. The Windows script's own test was already Windows-only. Nothing changed in the update button itself.
+- **This is the one to download by hand.** From here on, the Hub's CHECK FOR UPDATES finds new versions and offers to install them.
+
 ## 0.297.0
 
 **Round thirteen's transitions: 24 new ones** (INTO THE NEXT on a SECTIONS block) from the owner's newest songs, shapes only, our own names. Each changes only the block's last bar or two (shapes that ran three or four bars in the songs are squeezed into two):
