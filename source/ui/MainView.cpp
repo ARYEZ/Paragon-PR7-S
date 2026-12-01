@@ -1,4 +1,6 @@
 #include "MainView.h"
+#include "engine/Updates.h"
+#include "engine/SessionLog.h"
 #include "ui/DrumMapPage.h"
 #include "ui/AutomationPanel.h"
 #include "ui/AudioAlignmentPanel.h"
@@ -3052,7 +3054,78 @@ void MainView::openHub()
     };
     hub.onSettings = [this] { openSettings(); };
     hub.onSaveTemplate = [this] { saveAsTemplate(); };   // (0.78.2)
+    // CHECK FOR UPDATES (0.296.0): after an update "UPDATED TO x" once; else a quiet check when it's due.
+    hub.onInstallUpdate = [this] (const juce::File& unpacked, const juce::String& version) { installUpdate (unpacked, version); };
     hubWindow = std::move (window);
+    hub.showJustInstalled();
+    if (! hub.isShowingUpdates())
+        hub.checkForUpdatesIfDue();
+}
+
+void MainView::checkForUpdates()
+{
+    openHub();
+    if (auto* window = dynamic_cast<HubWindow*> (hubWindow.get()))
+        window->getHub().checkForUpdates (false);
+}
+
+void MainView::installUpdate (const juce::File& unpacked, const juce::String& version)
+{
+    namespace up = paragon::updates;
+    const auto app = juce::File::getSpecialLocation (juce::File::currentExecutableFile);
+    const auto appFolder = app.getParentDirectory();
+    const auto found = up::findFileNamed (unpacked, app.getFileName());
+    if (! found.existsAsFile())
+    {
+        pr7s::SessionLog::note ("Update: " + unpacked.getFullPathName() + " has no " + app.getFileName());
+        juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, "The update can't be installed",
+                                                "The downloaded zip doesn't hold " + app.getFileName() + ". Nothing was changed.");
+        unpacked.revealToUser();
+        return;
+    }
+    if (! up::canWriteTo (appFolder))
+    {
+        // (Program Files, or another folder Windows guards: the studio can't change itself there.)
+        pr7s::SessionLog::note ("Update: can't write in " + appFolder.getFullPathName() + "; the files shown to copy by hand");
+        juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::InfoIcon, "Copy the new version by hand",
+            "The studio can't change files in its own folder (" + appFolder.getFullPathName() + "): Windows guards folders "
+            "like Program Files. The new version " + version + " is unpacked in the folder that opens now: quit the studio, "
+            "copy everything in it over the studio's folder, and start it again. (Unzipping it to your Desktop or Documents "
+            "instead lets UPDATE NOW do this for you next time.)");
+        found.getParentDirectory().revealToUser();
+        return;
+    }
+    whenSongCanGo ([safe = juce::Component::SafePointer<MainView> (this), app, appFolder, found, version]
+    {
+        if (safe == nullptr)
+            return;
+        const auto folder = Hub::studioUpdateSource().downloadFolder;
+        up::HelperPlan plan;
+        // The whole unpacked zip over the studio's folder: the program, the Backline's .vst3 folders, the
+        // libraries. They're free once we've quit (the helper waits for that); a DAW elsewhere holding PR7-K,
+        // PR7-D or PR7-G open would keep those files: the helper's log names what it couldn't copy.
+        plan.copies.push_back ({ found.getParentDirectory(), appFolder });
+        plan.waitForPid = up::currentProcessId();
+        plan.thenStart = app;
+        plan.log = folder.getChildFile ("update log.txt");
+        juce::String error;
+        juce::File script;
+        if (! up::startHelper (plan, folder, error, &script))
+        {
+            pr7s::SessionLog::note ("Update: the helper didn't start (" + error + ")");
+            juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, "The update can't be installed", error);
+            return;
+        }
+        pr7s::SessionLog::note ("Update: installing " + version + " from " + found.getParentDirectory().getFullPathName()
+                                + " into " + appFolder.getFullPathName() + " (" + script.getFullPathName() + "); quitting");
+        if (auto* settings = safe->studio.getSettings())
+        {
+            settings->setValue ("updateJustInstalled", version);
+            settings->saveIfNeeded();
+        }
+        if (safe->onQuit)
+            safe->onQuit();
+    });
 }
 
 void MainView::closeToHub()

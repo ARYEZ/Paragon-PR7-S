@@ -2,6 +2,9 @@
 
 #include "engine/Studio.h"
 #include "ui/KeyCommands.h"
+#include "ui/UpdatePanel.h"
+
+class ProgressBox;
 
 class InstrumentsPage;
 class TrackTypeColoursPage;
@@ -62,6 +65,30 @@ public:
     GrooveFoldersPage* getGrooveFoldersPage() noexcept { return grooveFolders.get(); }
     void refresh();
 
+    // CHECK FOR UPDATES (0.296.0, the owner asked; engine/Updates.h does the work). The key beside SETTINGS asks
+    // GitHub and shows the answer on its own page; a quiet check (the Hub opening, at most once a day, when
+    // HUB SETTINGS allows it) shows nothing unless it finds a newer version, and then only lights the key.
+    static paragon::updates::UpdateSource studioUpdateSource();
+    void checkForUpdates (bool quiet);
+    bool checkForUpdatesIfDue();                         // (MainView::openHub) true when a quiet check started
+    void showUpdateAnswer (const paragon::updates::Answer&, bool quiet);   // (the check's answer; tests inject one)
+    void showUpdatesPage();
+    bool isShowingUpdates() const noexcept { return updatesPage; }
+    UpdatePanel& getUpdatePanel() noexcept { return updatePanel; }
+    juce::TextButton& getCheckUpdatesKey() noexcept { return checkUpdates; }
+    juce::ToggleButton& getAutoUpdatesToggle() noexcept { return autoUpdates; }
+    bool isUpdateKeyLit() const noexcept { return updateKeyLit; }
+    bool isCheckingForUpdates() const noexcept { return checkJob != nullptr; }
+    // After a restart from UPDATE NOW: "UPDATED TO x" once (settings `updateJustInstalled`).
+    void showJustInstalled();
+    // UPDATE NOW's last step (MainView: unsaved changes, the helper, quitting): the unpacked folder and its version.
+    std::function<void (const juce::File& unpacked, const juce::String& version)> onInstallUpdate;
+    // The download (DOWNLOAD ONLY: the zip shown in its folder; UPDATE NOW: unpacked, then onInstallUpdate).
+    void downloadUpdate (bool install);
+    // Settings (the studio's file, else for this run only).
+    bool getAutoUpdates() const;
+    void setAutoUpdates (bool);
+
     void paint (juce::Graphics&) override;
     void resized() override;
 
@@ -79,6 +106,22 @@ private:
     std::unique_ptr<ComposerTracksPage> composerTracks;
     std::unique_ptr<GrooveFoldersPage> grooveFolders;
     juce::Image satin;
+
+    // CHECK FOR UPDATES (0.296.0)
+    juce::TextButton checkUpdates { "CHECK FOR UPDATES" };
+    juce::ToggleButton autoUpdates { "Check for updates when the Hub opens (once a day at most)" };
+    UpdatePanel updatePanel;
+    bool updatesPage = false, updateKeyLit = false, autoUpdatesHere = true;
+    std::optional<paragon::updates::Answer> lastAnswer;
+    std::unique_ptr<paragon::updates::Job<paragon::updates::Answer>> checkJob;
+    struct Downloaded { juce::File zip, unpacked; juce::String error; };
+    std::unique_ptr<paragon::updates::Job<Downloaded>> downloadJob;
+    std::shared_ptr<std::atomic<double>> downloadProgress;
+    std::unique_ptr<ProgressBox> progressBox;
+    struct ProgressTimer;
+    std::unique_ptr<juce::Timer> progressTimer;
+    void refreshUpdateKey();
+    void downloadFinished (const Downloaded&, bool install, const juce::String& version);
 
     juce::TextButton projectsTab { "PROJECTS" }, settingsTab { "HUB SETTINGS" }, instrumentsTab { "INSTRUMENTS" }, coloursTab { "TRACK COLOURS" }, composerTracksTab { "ARCHITECT TRACKS" }, grooveFoldersTab { "GROOVE FOLDERS" },
                      createEmpty { "+  CREATE EMPTY" }, chooseFile { "CHOOSE FILE..." }, open { "OPEN" },

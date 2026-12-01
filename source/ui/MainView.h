@@ -86,6 +86,12 @@ public:
     // studio back. `showHubAlone` is the same without closing the song (at start).
     void closeToHub();
     void showHubAlone();
+    // CHECK FOR UPDATES (0.296.0): the Hub opened (if need be) on its updates page, asking GitHub now.
+    void checkForUpdates();
+    // UPDATE NOW's last step: the unpacked version checked, the studio's folder checked writable, the
+    // unsaved-changes question, then a helper script started that swaps the files once we've quit,
+    // and the studio quits (onQuit). Not writable (Program Files): said, and the files shown to copy by hand.
+    void installUpdate (const juce::File& unpacked, const juce::String& version);
     bool isAtHub() const noexcept { return atHub; }
     std::function<void()> onQuit;   // (Main: the program ends)
     // The Tempo Track Editor (0.13.0, Ctrl+T as the manual has it): opened, or closed if it's open.

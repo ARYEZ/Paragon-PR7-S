@@ -1593,6 +1593,27 @@ TEST_CASE ("Snapshot: the Hub", "[.][snapshot-hub]")
             hub.showInstrumentsPage();
             hub.getInstrumentsPage()->setUse (pr7s::Studio::ProfileUse::bass, true);   // (Djinn Bass 2, the first time's)
         }
+        if (juce::SystemStats::getEnvironmentVariable ("PARAGON_SNAPSHOT_HUB", {}) == "updates")
+        {
+            // (0.296.0) A made-up answer: two versions newer than ours, the key lit as a quiet check leaves it.
+            paragon::updates::Release newest, next;
+            const auto version = paragon::updates::versionNumbers (PR7S_VERSION);
+            const auto ahead = [&] (int by) { return juce::String (version[0]) + "." + juce::String (version[1] + by) + ".0"; };
+            newest.version = ahead (2);
+            newest.notes = "\n**The MediaBay remembers your last search.** Typing waits until you stop, and the results keep their place.\n\n"
+                           "- **FIND A RIFF** reads three times faster on a big library.\n- The Hub's song list shows each song's tempo.\n\n"
+                           "Can't be checked here: how it feels on the owner's 120,000 files.\n\n## Installing\n\nDownload the zip.";
+            newest.assets.push_back ({ "ParagonPR7-S-v" + newest.version + "-Windows.zip", "https://example.com/w.zip", 108371478 });
+            newest.assets.push_back ({ "ParagonPR7-S-v" + newest.version + "-Linux.zip", "https://example.com/l.zip", 54139773 });
+            next.version = ahead (1);
+            next.notes = "**Round fourteen's verses: 14 more verse types** from the owner's newest songs, read for their shapes only.\n\n"
+                         "- **PEDAL UNDER A HIGH ANSWER.** A low muted pedal, a high note answering every other bar.\n"
+                         "- **HALF-TIME CHORDS, RIDE BELL.** Chords rung two beats over a ride bell.\n\n## Installing\nNot this.";
+            auto source = Hub::studioUpdateSource();
+            const auto answer = paragon::updates::answerFrom (source, { newest, next });
+            hub.showUpdateAnswer (answer, true);
+            hub.showUpdateAnswer (answer, false);
+        }
         const auto image = hub.createComponentSnapshot (hub.getLocalBounds(), true, 1.0f);
         juce::File (path).deleteFile();
         juce::FileOutputStream out { juce::File (path) };

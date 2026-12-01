@@ -2,6 +2,22 @@
 
 Each version's notes appear on its GitHub Release page.
 
+## 0.296.0
+
+**CHECK FOR UPDATES in the Hub** (the owner asked). A new key beside SETTINGS in the Hub's header asks GitHub whether a newer Paragon PR7-S is out and answers on a page of its own: "UP TO DATE: 0.296.0", or "0.297.0 IS READY" with the notes of every version since yours (newest first, in a scrolling view) and three keys:
+
+- **UPDATE NOW** downloads the zip for your computer into Documents/Paragon PR7-S/Updates (a progress bar with CANCEL; a download that fails or stops short is deleted and nothing changes), unpacks it, asks about unsaved changes the way closing does, then quits the studio. A small helper waits until the studio has really gone, copies the new files over the studio's folder (the program, PR7-K, PR7-D, PR7-G and the libraries beside it) and starts the new version, which shows "UPDATED TO 0.297.0" once. What the helper did is written in Updates/update log.txt.
+- **DOWNLOAD ONLY** downloads the zip and shows it in its folder: you unzip it yourself.
+- **LATER** does nothing now.
+
+On HUB SETTINGS, **Check for updates when the Hub opens** (on to start) asks once a day at most and quietly: it shows nothing unless there's a newer version, and then the key lights up as UPDATE READY instead of popping a box up. The check sends nothing about you or your computer, only the question.
+
+**One limit:** the studio can't change its own files in a folder Windows guards, such as Program Files. There UPDATE NOW says so and opens the unpacked new version for you to copy over by hand; keeping the studio on your Desktop or in Documents lets UPDATE NOW do it all. A DAW elsewhere holding PR7-K, PR7-D or PR7-G open keeps those files from being replaced; the log names them.
+
+Also: Check for Updates is in KEYS (File) with no key of its own, and the Linux build can now reach the internet (it uses libcurl).
+
+Can't be checked here: the swap and restart on Windows (the Windows helper is a .cmd file that waits for the studio to close, copies with robocopy and starts the new exe; its text is tested, but it couldn't be run). The Linux helper was run here, and the check really asked GitHub.
+
 ## 0.295.0
 
 **Round thirteen's intros and outros: 18 more intro types and 8 more outro types** from the owner's newest songs. They were read for their shapes only, never copied; the names are our own. Each type has its own options for the lanes the song had (guitar, bass, drums, and keys, a second guitar on the lead lane or the acoustic where it had them), everything in 4/4. Intros go in an intro's TYPE list before DRONING and OPEN CHORDS, outros in an outro's before DRONING and STABS.

@@ -5,7 +5,7 @@ cmake_minimum_required(VERSION 3.24)
 set(CMAKE_OSX_DEPLOYMENT_TARGET "11.0" CACHE STRING "Minimum macOS version")
 set(CMAKE_OSX_ARCHITECTURES "arm64;x86_64" CACHE STRING "macOS architectures")
 
-project(ParagonPR7S VERSION 0.295.0 LANGUAGES C CXX)
+project(ParagonPR7S VERSION 0.296.0 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -47,6 +47,7 @@ add_library(PR7SCore STATIC
     source/engine/SongSections.cpp
     source/engine/SectionTypes.cpp
     source/engine/InspiredBy.cpp
+    source/engine/Updates.cpp
     source/engine/LaneWorlds.cpp
     source/engine/EditHistory.cpp
     source/engine/MidiExport.cpp
@@ -149,6 +150,7 @@ add_library(PR7SCore STATIC
     source/ui/KeyCommandsPage.cpp
     source/ui/ProgressBox.cpp
     source/ui/Hub.cpp
+    source/ui/UpdatePanel.cpp
     source/ui/ChordPadsView.cpp
     source/ui/ChordEventEditor.cpp
     source/ui/LinkGroupPage.cpp
@@ -186,7 +188,7 @@ target_include_directories(PR7SCore PRIVATE "${rubberband_SOURCE_DIR}")
 target_compile_definitions(PR7SCore
     PUBLIC
         JUCE_WEB_BROWSER=0
-        JUCE_USE_CURL=0
+        JUCE_USE_CURL=$<IF:$<PLATFORM_ID:Linux>,1,0>   # (0.296.0) HTTPS on Linux for CHECK FOR UPDATES (WinINet on Windows)
         JUCE_PLUGINHOST_VST3=1      # it loads VST3 instruments and effects
         JUCE_PLUGINHOST_AU=0
         JUCE_MODAL_LOOPS_PERMITTED=1   # (0.12.1: the screen's thread carries on while Render in Place / Freeze render on a thread of their own)
@@ -203,6 +205,12 @@ target_link_libraries(PR7SCore
     PUBLIC
         juce::juce_recommended_config_flags
         juce::juce_recommended_lto_flags)
+
+# (0.296.0) CHECK FOR UPDATES: JUCE's web streams on Linux go through libcurl (libcurl4-openssl-dev).
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    find_package(CURL REQUIRED)
+    target_link_libraries(PR7SCore PUBLIC CURL::libcurl)
+endif()
 
 # ASIO on Windows (the lowest delay, through the interface's own ASIO driver):
 # needs Steinberg's ASIO SDK, used under its GPLv3 option (PR7-S is AGPLv3).
