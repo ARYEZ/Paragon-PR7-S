@@ -3121,14 +3121,14 @@ TEST_CASE ("0.111.0: intro and outro types, every lane's options a different par
                                              "FALLING OCTAVE PEDAL",   // (0.117.0)
                                              "EVERY OTHER BAR EMPTY", "SINGLE-NOTE BAR, CHORD BAR" };   // (0.124.0)
     const auto intro = sectionTypesFor ("Intro");
-    REQUIRE (intro.size() == intros.size() + 3 + 8 + 8 + 6 + 7 + 2 + 2 + 6 + 13 + 7);   // (0.143.0: eight more; 0.151.0: eight; 0.185.0: six; 0.198.0: seven)
+    REQUIRE (intro.size() == intros.size() + 3 + 8 + 8 + 6 + 7 + 2 + 2 + 6 + 13 + 7 + 18);   // (0.143.0: eight more; 0.151.0: eight; 0.185.0: six; 0.198.0: seven)
     for (size_t i = 0; i < intros.size(); ++i)
         CHECK (intro[i].name == intros[i]);
-    CHECK (intro[intros.size() + 3 + 8 + 8 + 6 + 7 + 2 + 6 + 13 + 7].name == "DRONING");
+    CHECK (intro[intros.size() + 3 + 8 + 8 + 6 + 7 + 2 + 6 + 13 + 7 + 18].name == "DRONING");
     for (const auto* name : { "Outro", "Ending", "Coda", "Tag" })
     {
         const auto outro = sectionTypesFor (name);
-        REQUIRE (outro.size() == outros.size() + 2 + 8 + 4 + 2 + 5 + 2 + 11 + 6 + 2);   // (0.143.0: eight more; 0.151.0: four; 0.185.0: two; 0.198.0: five)
+        REQUIRE (outro.size() == outros.size() + 2 + 8 + 4 + 2 + 5 + 2 + 11 + 6 + 2 + 8);   // (0.143.0: eight more; 0.151.0: four; 0.185.0: two; 0.198.0: five)
         for (size_t i = 0; i < outros.size(); ++i)
             CHECK (outro[i].name == outros[i]);
     }
@@ -5933,8 +5933,8 @@ TEST_CASE ("0.185.0: round six's intro and outro types, every lane's options a d
     const std::vector<juce::String> outros { "HORN LINE ALONE, CRASH ON ONE", "TWO ROOTS AND A RUNG CHORD" };
     const auto intro = sectionTypesFor ("Intro");
     const auto outro = sectionTypesFor ("Outro");
-    REQUIRE (intro.size() == 31 + 3 + 6 + 7 + 2 + 2 + 6 + 13 + 7);   // (0.198.0: seven more)
-    REQUIRE (outro.size() == 24 + 2 + 2 + 5 + 2 + 11 + 6 + 2);   // (0.198.0: five more)
+    REQUIRE (intro.size() == 31 + 3 + 6 + 7 + 2 + 2 + 6 + 13 + 7 + 18);   // (0.198.0: seven more)
+    REQUIRE (outro.size() == 24 + 2 + 2 + 5 + 2 + 11 + 6 + 2 + 8);   // (0.198.0: five more)
     for (size_t i = 0; i < intros.size(); ++i)
     {
         CHECK (intro[31 + i].name == intros[i]);   // (after 0.151.0's)
@@ -8715,9 +8715,9 @@ TEST_CASE ("0.198.0: round seven's intro and outro types, every lane's options a
     const std::set<juce::String> withLead { "NYLON DOUBLES THE INTRO, THEN LEAVES" };
     const auto intro = sectionTypesFor ("Intro");
     const auto outro = sectionTypesFor ("Outro");
-    CHECK (intro[intro.size() - 7 - 13 - 6 - 3 - 2 - 2 - intros.size() - 1].name == "TWO ROOTS AND A RUNG CHORD");
+    CHECK (intro[intro.size() - 18 - 7 - 13 - 6 - 3 - 2 - 2 - intros.size() - 1].name == "TWO ROOTS AND A RUNG CHORD");
     CHECK (intro[intro.size() - 2].name == "DRONING");
-    CHECK (outro[outro.size() - 2 - 6 - 11 - 2 - 2 - outros.size() - 1].name == "TWO ROOTS AND A RUNG CHORD");
+    CHECK (outro[outro.size() - 8 - 2 - 6 - 11 - 2 - 2 - outros.size() - 1].name == "TWO ROOTS AND A RUNG CHORD");
     CHECK (outro[outro.size() - 2].name == "DRONING");
     const auto key = [] (const LineIdea& idea)
     {
@@ -8729,12 +8729,12 @@ TEST_CASE ("0.198.0: round seven's intro and outro types, every lane's options a
     std::vector<std::pair<juce::String, juce::String>> all;   // (section, type)
     for (size_t i = 0; i < intros.size(); ++i)
     {
-        CHECK (intro[intro.size() - 7 - 13 - 6 - 3 - 2 - 2 - intros.size() + i].name == intros[i]);   // (before 0.216.0's two, DRONING, OPEN CHORDS)
+        CHECK (intro[intro.size() - 18 - 7 - 13 - 6 - 3 - 2 - 2 - intros.size() + i].name == intros[i]);   // (before 0.216.0's two, DRONING, OPEN CHORDS)
         all.push_back ({ "Intro", intros[i] });
     }
     for (size_t i = 0; i < outros.size(); ++i)
     {
-        CHECK (outro[outro.size() - 2 - 6 - 11 - 2 - 2 - outros.size() + i].name == outros[i]);   // (before DRONING, STABS)
+        CHECK (outro[outro.size() - 8 - 2 - 6 - 11 - 2 - 2 - outros.size() + i].name == outros[i]);   // (before DRONING, STABS)
         all.push_back ({ "Outro", outros[i] });
     }
     CHECK (sectionTypeNamed ("Ending", "STRUM OFF THE ONE TO THE END").has_value());
@@ -10875,9 +10875,9 @@ TEST_CASE ("0.243.0: round ten's intros and outros", "[sections][types][bookend2
     const auto intro = sectionTypesFor ("Intro");
     const auto outro = sectionTypesFor ("Outro");
     for (size_t i = 0; i < intros.size(); ++i)
-        CHECK (intro[intro.size() - 2 - 7 - 13 - intros.size() + i].name == intros[i]);
+        CHECK (intro[intro.size() - 2 - 18 - 7 - 13 - intros.size() + i].name == intros[i]);
     for (size_t i = 0; i < outros.size(); ++i)
-        CHECK (outro[outro.size() - 2 - 2 - 6 - outros.size() + i].name == outros[i]);
+        CHECK (outro[outro.size() - 2 - 8 - 2 - 6 - outros.size() + i].name == outros[i]);
 
     const auto key = [] (const LineIdea& idea)
     {
@@ -11871,9 +11871,9 @@ TEST_CASE ("0.257.0: round eleven's intros and outros, every lane's options a di
     const auto intro = sectionTypesFor ("Intro");
     const auto outro = sectionTypesFor ("Outro");
     for (size_t i = 0; i < intros.size(); ++i)
-        CHECK (intro[intro.size() - 2 - 7 - intros.size() + i].name == intros[i]);
+        CHECK (intro[intro.size() - 2 - 18 - 7 - intros.size() + i].name == intros[i]);
     for (size_t i = 0; i < outros.size(); ++i)
-        CHECK (outro[outro.size() - 2 - 2 - outros.size() + i].name == outros[i]);
+        CHECK (outro[outro.size() - 2 - 8 - 2 - outros.size() + i].name == outros[i]);
     CHECK (intro[intro.size() - 2].name == "DRONING");
     CHECK (outro[outro.size() - 2].name == "DRONING");
     const auto key = [] (const LineIdea& idea)
@@ -13482,4 +13482,171 @@ TEST_CASE ("0.294.0: round thirteen's breakdown types, every lane's options a di
     CHECK (starts (laneOf ("RUNG BARS, TWO LATE STRUMS, SIDESTICK ON TWO", ComposerLayer::acoustic, 0), 0.0, 4.0) == std::set<int> { 0, 13, 15 });
     // The broken answer bar.
     CHECK (starts (laneOf ("THREE DOTTED STABS, THEN SPACE", ComposerLayer::guitar, 0), 4.0, 8.0) == std::set<int> { 0, 3, 5, 11, 14 });
+}
+
+TEST_CASE ("0.295.0: round thirteen's intro and outro types, every lane's options a different part", "[sections][types][bookend295]")
+{
+    const ComposerContext c;
+    const auto spans = cleanSpans();   // (A minor: Am F C G, a bar each, 8 bars)
+    const std::vector<juce::String> intros {
+        "ROLLED CHORD BEFORE THE BAR, A PICKED CLIMB",
+        "OCTAVE RIFF WITH A STOP, SNARE ON THREE",
+        "RING ONE, THEN THREE CRASHING CHORD HITS",
+        "TRITONE HITS, THEN A FALL UNDER THE HELD TOP",
+        "SNARE SIXTEENTHS UNDER THE OPENING RIFF",
+        "SHIMMER BAR ANSWERS A LOW RIFF BAR",
+        "ONE GUITAR'S SIXTEENTH STREAM OVER A SYNCOPATED KIT",
+        "RIFF ALONE, KICK AND CRASH ON THE LAST TWO SIXTEENTHS",
+        "RIFF ON THE E OF EACH BEAT, TREMOLO CLUSTERS OVER",
+        "ONE-NOTE SYNTH IN PAIRS, THEN A WALL OF SIXTEENTHS",
+        "TOM GALLOPS ACROSS THE BAR LINE",
+        "BASS RIFF OVER KICK AND HATS, A FALLING NOTE EVERY TWO BARS",
+        "UNISON EIGHTHS OVER A SNARE-EIGHTH BUILD",
+        "PEDAL HAT ALONE, THEN A SNARE ON TWO-AND",
+        "LAYERS OVER A DOTTED-EIGHTH PULSE",
+        "ROOT, TWO AND FLAT THREE CHURNING",
+        "FIVE-EIGHTH CELL OVER FOUR-FOUR",
+        "MELODY ON THE BEATS, INNER STRINGS ALTERNATING" };
+    const std::vector<juce::String> outros {
+        "HALF-STEP PAIRS ON THE DOTTED EIGHTHS, TOMS ONLY",
+        "CHROMATIC QUARTER CLIMB, THE BAND ADDS ITSELF",
+        "KICK IN EVERY GAP, SNARE ON THE ANDS",
+        "DOTTED CHORDS OVER A BASS GALLOP, A BURST BAR EVERY FOURTH",
+        "KICK AND SNARE BURST, HALF BAR EMPTY, TO THE END",
+        "SIX EIGHTHS, THEN A TWO-HIT PICKUP",
+        "UNISON STREAM WITH HOLES, OPEN HAT SIXTEENTHS",
+        "KICK PAIRS, A PUSH BAR EVERY FOURTH" };
+    // Intros before DRONING and OPEN CHORDS, outros before DRONING and STABS.
+    const auto intro = sectionTypesFor ("Intro");
+    const auto outro = sectionTypesFor ("Outro");
+    for (size_t i = 0; i < intros.size(); ++i)
+        CHECK (intro[intro.size() - 2 - intros.size() + i].name == intros[i]);
+    for (size_t i = 0; i < outros.size(); ++i)
+        CHECK (outro[outro.size() - 2 - outros.size() + i].name == outros[i]);
+    CHECK (intro[intro.size() - 2].name == "DRONING");
+    CHECK (outro[outro.size() - 2].name == "DRONING");
+    CHECK (outro[outro.size() - 1].name == "STABS");
+
+    const auto key = [] (const LineIdea& idea)
+    {
+        juce::String k;
+        for (const auto& n : idea.notes)
+            k << n.pitch << "@" << juce::roundToInt (n.beat * 96.0) << "/" << juce::roundToInt (n.length * 96.0) << (n.harmony ? "h" : "") << ";";
+        return k;
+    };
+    std::vector<std::pair<juce::String, juce::String>> all;
+    for (const auto& n : intros)
+        all.push_back ({ "Intro", n });
+    for (const auto& n : outros)
+        all.push_back ({ "Outro", n });
+    for (const auto& [section, name] : all)
+    {
+        INFO (section << ": " << name);
+        REQUIRE (sectionTypeCalled (name).has_value());
+        CHECK (sectionTypeCalled (name)->band == SectionType::Band::bookend);
+        ComposerState s;
+        applySectionType (s, section, name);
+        REQUIRE (s.sectionType == name);
+        int lanes = 0;
+        for (const auto l : composerLayers())
+        {
+            const auto options = baseSectionApproaches (s, l);
+            if (options.isEmpty())
+                continue;
+            ++lanes;
+            if (l == ComposerLayer::bass)
+                CHECK (options[options.size() - 1] == "LOCKED WITH THE KICK");
+            const auto choices = composerChoices (l, s, spans, c);
+            REQUIRE (choices.size() == (size_t) sectionApproaches (s, l).size());
+            std::set<juce::String> seen;
+            for (size_t o = 0; o < choices.size(); ++o)
+            {
+                const auto option = sectionApproaches (s, l)[(int) o];
+                INFO (composerLayerName (l) << " " << o << " " << option);
+                CHECK (seen.insert (key (choices[o])).second);
+                if (option != "OUT" && option != "SILENT")
+                    CHECK (! choices[o].notes.empty());
+                for (const auto& n : choices[o].notes)
+                {
+                    CHECK (n.beat < 32.0 - 1.0e-6);
+                    CHECK (n.pitch > 0);
+                }
+            }
+        }
+        CHECK (lanes >= 4);
+    }
+
+    const auto laneOf = [&] (const juce::String& section, const juce::String& type, ComposerLayer l, int option)
+    {
+        ComposerState s;
+        applySectionType (s, section, type);
+        s.lane (l).approach = option;
+        return composeLayer (l, s, spans, c);
+    };
+    const auto starts = [] (const LineIdea& idea, double from, double to, int note = -1)
+    {
+        std::set<int> steps;
+        for (const auto& n : idea.notes)
+            if (n.beat >= from - 1.0e-6 && n.beat < to - 1.0e-6 && (note < 0 || n.pitch == note))
+                steps.insert (juce::roundToInt ((n.beat - from) * 4.0));
+        return steps;
+    };
+    // The octave riff: bar A's seven eighths (one held), the fourth bar stopping after 2.
+    {
+        const auto guitar = laneOf ("Intro", "OCTAVE RIFF WITH A STOP, SNARE ON THREE", ComposerLayer::guitar, 0);
+        CHECK (starts (guitar, 0.0, 4.0) == std::set<int> { 0, 2, 4, 6, 8, 12, 14 });
+        CHECK (starts (guitar, 4.0, 8.0) == std::set<int> { 0, 2, 4, 8, 12, 14 });
+        CHECK (starts (guitar, 12.0, 16.0) == std::set<int> { 0, 2, 4 });
+        CHECK (starts (laneOf ("Intro", "OCTAVE RIFF WITH A STOP, SNARE ON THREE", ComposerLayer::drums, 0), 0.0, 4.0, GmDrum::snare) == std::set<int> { 8 });
+    }
+    // The tritone: the hits bar, then the fall bar's sixteenths.
+    {
+        const auto guitar = laneOf ("Intro", "TRITONE HITS, THEN A FALL UNDER THE HELD TOP", ComposerLayer::guitar, 0);
+        CHECK (starts (guitar, 0.0, 4.0) == std::set<int> { 0, 4, 7, 10, 14 });
+        CHECK (starts (guitar, 4.0, 8.0).size() == 16);
+    }
+    // The half-step riff in sixteenths with its gap before 4.
+    CHECK (starts (laneOf ("Intro", "SNARE SIXTEENTHS UNDER THE OPENING RIFF", ComposerLayer::guitar, 0), 0.0, 4.0)
+           == std::set<int> { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 13, 14 });
+    // The five-eighth cell runs across the bar line.
+    {
+        const auto guitar = laneOf ("Intro", "FIVE-EIGHTH CELL OVER FOUR-FOUR", ComposerLayer::guitar, 0);
+        CHECK (starts (guitar, 0.0, 4.0) == std::set<int> { 0, 2, 4, 6, 10, 12, 14 });
+        CHECK (starts (guitar, 4.0, 8.0) == std::set<int> { 0, 4, 6, 8, 10, 14 });
+    }
+    // The churn: a quarter then eighths.
+    CHECK (starts (laneOf ("Intro", "ROOT, TWO AND FLAT THREE CHURNING", ComposerLayer::bass, 0), 0.0, 4.0) == std::set<int> { 0, 4, 6, 8, 10, 12, 14 });
+    // The pulse every three sixteenths across the bars.
+    {
+        const auto guitar = laneOf ("Intro", "LAYERS OVER A DOTTED-EIGHTH PULSE", ComposerLayer::guitar, 0);
+        CHECK (starts (guitar, 0.0, 4.0) == std::set<int> { 0, 3, 6, 9, 12, 15 });
+        CHECK (starts (guitar, 4.0, 8.0) == std::set<int> { 2, 5, 8, 11, 14 });
+    }
+    // The tom gallops: the high toms on 3, the low on 4 and over the bar line.
+    {
+        const auto drums = laneOf ("Intro", "TOM GALLOPS ACROSS THE BAR LINE", ComposerLayer::drums, 0);
+        CHECK (starts (drums, 0.0, 4.0, GmDrum::tomHigh) == std::set<int> { 8, 10, 11 });
+        CHECK (starts (drums, 0.0, 4.0, GmDrum::tomLow) == std::set<int> { 12, 14, 15 });
+        CHECK (starts (drums, 4.0, 8.0, GmDrum::tomLow) == std::set<int> { 0, 2, 3 });
+    }
+    // The acoustic: a chord rolled before every second bar; picked notes on every sixteenth under the melody.
+    CHECK (starts (laneOf ("Intro", "ROLLED CHORD BEFORE THE BAR, A PICKED CLIMB", ComposerLayer::acoustic, 0), 4.0, 8.0).count (15) == 1);
+    CHECK (starts (laneOf ("Intro", "MELODY ON THE BEATS, INNER STRINGS ALTERNATING", ComposerLayer::acoustic, 0), 0.0, 4.0).size() == 16);
+    // The stream with holes.
+    CHECK (starts (laneOf ("Outro", "UNISON STREAM WITH HOLES, OPEN HAT SIXTEENTHS", ComposerLayer::guitar, 0), 0.0, 4.0)
+           == std::set<int> { 0, 1, 2, 3, 4, 5, 6, 8, 10, 11, 12, 14, 15 });
+    // The burst: nothing from 3-e to the end of any bar.
+    for (const auto& n : laneOf ("Outro", "KICK AND SNARE BURST, HALF BAR EMPTY, TO THE END", ComposerLayer::drums, 0).notes)
+        CHECK (std::fmod (n.beat, 4.0) < 2.75 - 1.0e-6);
+    // Six eighths, then the two-hit pickup.
+    {
+        const auto guitar = laneOf ("Outro", "SIX EIGHTHS, THEN A TWO-HIT PICKUP", ComposerLayer::guitar, 0);
+        CHECK (starts (guitar, 0.0, 4.0) == std::set<int> { 0, 2, 4, 6, 8, 10 });
+        CHECK (starts (guitar, 4.0, 8.0) == std::set<int> { 12, 14 });
+    }
+    // The dotted chords' burst bar.
+    CHECK (starts (laneOf ("Outro", "DOTTED CHORDS OVER A BASS GALLOP, A BURST BAR EVERY FOURTH", ComposerLayer::guitar, 0), 12.0, 16.0)
+           == std::set<int> { 0, 1, 2, 3, 6, 7, 8, 9, 12, 13, 14, 15 });
+    // The last bar one hit.
+    CHECK (starts (laneOf ("Outro", "KICK PAIRS, A PUSH BAR EVERY FOURTH", ComposerLayer::drums, 0), 28.0, 32.0) == std::set<int> { 0 });
 }

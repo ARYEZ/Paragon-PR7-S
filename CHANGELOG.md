@@ -2,6 +2,44 @@
 
 Each version's notes appear on its GitHub Release page.
 
+## 0.295.0
+
+**Round thirteen's intros and outros: 18 more intro types and 8 more outro types** from the owner's newest songs. They were read for their shapes only, never copied; the names are our own. Each type has its own options for the lanes the song had (guitar, bass, drums, and keys, a second guitar on the lead lane or the acoustic where it had them), everything in 4/4. Intros go in an intro's TYPE list before DRONING and OPEN CHORDS, outros in an outro's before DRONING and STABS.
+
+Intros:
+
+- **ROLLED CHORD BEFORE THE BAR, A PICKED CLIMB.** A slow acoustic cell: a chord rolled on the last sixteenth before the bar and rung over it, a low step and three dyads to end that bar, then a picked climb on the next chord; the band out or a soft clean double. Choosing it turns the ACOUSTIC lane on.
+- **OCTAVE RIFF WITH A STOP, SNARE ON THREE.** Guitar and bass on one eighth riff in octaves (the octave, root, flat three, four, flat seven held), the drums only a snare on 3; every fourth bar stops after 2 with the kick in the hole, every eighth bar kick and crash eighths.
+- **RING ONE, THEN THREE CRASHING CHORD HITS.** A chord on 1 rung half a bar while the bass runs underneath, then three full-band hits on 3, 3-a and 4-and with kick, snare and crash, each moving; the fourth bar a snare fill.
+- **TRITONE HITS, THEN A FALL UNDER THE HELD TOP.** A high root and flat five on a syncopated figure, then a bar of the flat five held on top while the lower voice falls an octave in half steps, over a bass riff with a high pair and a light syncopated kit.
+- **SNARE SIXTEENTHS UNDER THE OPENING RIFF.** The riff in power-chord sixteenths on the root and a half step above, a gap before 4, the drummer only rolling snare sixteenths with the pedal hat on the beats; every fourth bar two tom pairs into the groove.
+- **SHIMMER BAR ANSWERS A LOW RIFF BAR.** Two keys that never sound together: a low broken chord one bar, a high plucked bar of sixteenths the next, each picking up the other; the bass doubling the low one.
+- **ONE GUITAR'S SIXTEENTH STREAM OVER A SYNCOPATED KIT.** Unbroken chord-tone sixteenths in the middle, the top note changing each beat, over a sparse bass and a syncopated kick.
+- **RIFF ALONE, KICK AND CRASH ON THE LAST TWO SIXTEENTHS.** The riff alone, a high second guitar picking up each bar, the kit answering only with kick and crash together on the last two sixteenths of every other bar.
+- **RIFF ON THE E OF EACH BEAT, TREMOLO CLUSTERS OVER.** A low riff off every downbeat with a run on 4, a second guitar picking a high half-step cluster that falls a half step a bar, the floor tom busy under a plain backbeat.
+- **ONE-NOTE SYNTH IN PAIRS, THEN A WALL OF SIXTEENTHS.** One high synth note in two-sixteenth cells, stabs from halfway, the kit and bass coming in with a kick on 1 and 1-and, then a guitar's muted sixteenth wall into the last bar.
+- **TOM GALLOPS ACROSS THE BAR LINE.** The kit alone over four on the floor: a high-tom gallop on 3 answered by a low-tom gallop that spills over the bar line, a fading mallet run on the toms, one high guitar note and a chord at the end.
+- **BASS RIFF OVER KICK AND HATS, A FALLING NOTE EVERY TWO BARS.** The bass alone over a snareless groove (the kick on 1 and 1-and, syncopated hats), the guitar adding one low note every second bar, each a half step lower.
+- **UNISON EIGHTHS OVER A SNARE-EIGHTH BUILD.** Guitar and bass on one eighth line walking round the chord alone, then the snare on every eighth building under it, the kick on every eighth in the last bar.
+- **PEDAL HAT ALONE, THEN A SNARE ON TWO-AND.** A two-note guitar figure over the pedal hat alone, then the kit with the snare late on 2-and and on 4, two bars of snare and tom roll to end.
+- **LAYERS OVER A DOTTED-EIGHTH PULSE.** One clean note every three sixteenths across the bar lines; a tambourine on the pulse, pedal hat cells, a kick, a tom pair and the backbeat join one at a time.
+- **ROOT, TWO AND FLAT THREE CHURNING.** Bass and guitar churning in eighths on the bottom three notes of the minor scale, then the four; the fourth time the root held.
+- **FIVE-EIGHTH CELL OVER FOUR-FOUR.** A cell of four eighths and a rest (the root, the flat two, the root, the root held) running across the bar lines on the low string, the floor tom doubling it and the kick on its accents.
+- **MELODY ON THE BEATS, INNER STRINGS ALTERNATING.** A fingerpicked acoustic: a bass and melody note together on the beat, the melody moving by step, two inner strings alternating in sixteenths between. Choosing it turns the ACOUSTIC lane on.
+
+Outros:
+
+- **HALF-STEP PAIRS ON THE DOTTED EIGHTHS, TOMS ONLY.** A muted bar of half-step pairs a dotted eighth apart, then an open bar of two roots and a long flat two, over a kick, toms and bongos with no snare.
+- **CHROMATIC QUARTER CLIMB, THE BAND ADDS ITSELF.** A two-bar line in plain quarters climbing from the flat three to the octave and dropping to the low root, the band joining a layer of quarters at a time, half time at the very end.
+- **KICK IN EVERY GAP, SNARE ON THE ANDS.** The band on root sixteenths with octave accents, the snare on the off-beat eighths and the kick filling the gaps, then a snare roll and a stop.
+- **DOTTED CHORDS OVER A BASS GALLOP, A BURST BAR EVERY FOURTH.** Chords on 1, 2-and and 4 over a galloping bass and double kick; every fourth bar three bursts of four sixteenths on one chord, the snare alone with them.
+- **KICK AND SNARE BURST, HALF BAR EMPTY, TO THE END.** Everyone on one broken burst in the first half of the bar (the flat two on its last four) and nothing in the second, two drum shapes in turn.
+- **SIX EIGHTHS, THEN A TWO-HIT PICKUP.** Six open chords on the eighths and a silent 4, then a bar of nothing but a two-hit pickup; a second guitar's tremolo and the cymbals wash the gaps.
+- **UNISON STREAM WITH HOLES, OPEN HAT SIXTEENTHS.** The whole band on one sixteenth riff with holes, walking the minor scale and back, the kick with it, an open hat on every sixteenth, crash and china into the hole on 3.
+- **KICK PAIRS, A PUSH BAR EVERY FOURTH.** Crash quarters over kick pairs, root eighths low with two high shapes ringing on the second guitar; every fourth bar a push through the second half, one hit to end.
+
+Can't be checked here: how they sound. Next: round thirteen's transitions and shared options.
+
 ## 0.294.0
 
 **Round thirteen's breakdowns: 12 more breakdown types** from the owner's newest songs. They were read for their shapes only, never copied; the names are our own. Each type has its own guitar, bass and drums options, and keys, a second guitar (the lead lane) or the acoustic where the song had them, everything in 4/4. They're in a breakdown's TYPE list before HEAVY CHUG and STACCATO CHUG.
