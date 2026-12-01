@@ -2,6 +2,37 @@
 
 Each version's notes appear on its GitHub Release page.
 
+## 0.297.0
+
+**Round thirteen's transitions: 24 new ones** (INTO THE NEXT on a SECTIONS block) from the owner's newest songs, shapes only, our own names. Each changes only the block's last bar or two (shapes that ran three or four bars in the songs are squeezed into two):
+
+- **TOM RUN, HAT SIXTEENTHS, A HALF BAR OF SNARE SIXTEENTHS.** A bar of tom runs over the low pedal, then the hats alone and rising snare sixteenths into the next.
+- **HITS EVERY THREE BEATS ACROSS THE BAR LINES.** Three full-band hits three beats apart, each rung to the next.
+- **UNISON BURSTS, THEN DOTTED SNARES.** The guitar and snare in unison bursts with holes, then snare and china on the dotted quarters.
+- **HELD BAR, THEN THE ARPEGGIO ALONE UNDER TWO SHOTS.** A soft chord rung a bar, then a guitar arpeggio alone under two crash-and-snare shots.
+- **UNISON SIXTEENTH SLAM IN THE BACK HALF.** The last half bar the kick, snare, china, guitar and bass on every sixteenth, the guitar climbing.
+- **SNARE ON ONE AND THREE, KICK AND CRASH ON THE ANDS.** A tom roll bar, then the beat turned inside out under two pairs of band hits.
+- **ONE HIT, THEN A BAR OF SNARE SIXTEENTHS.** One hit and a bar of hats, then rising snare sixteenths over kick quarters, the band silent.
+- **TWO PUSHED HITS, A SILENT BAR, A TOM ON FOUR.** Two hits of the next chord, then silence but for a floor tom and a bass pickup.
+- **THE WHOLE KIT IN EIGHTHS, A CUT ON TWO.** Kick, pedal hat and floor tom on every eighth, then a thinner bar, one chord rung over both.
+- **TWO-BAR UNISON BREAK ON THE LOW ROOT.** The guitar, kick and snare alone in one rhythm for two bars, the bass and keys out.
+- **ONE HIT, TWO QUIET BARS, A SWELLING SIXTEENTH BAR.** One held hit, quiet eighths, then a bar of chord sixteenths swelling with a snare roll.
+- **CRASH PAIRS, THEN A TOM RUN UP.** Crash-and-snare pairs with the band, then toms and keys running up in sixteenths.
+- **FOUR PAIRS ON THE DOTTED EIGHTHS, THEN A GAP.** Low eighths, then four sixteenth pairs climbing by half steps, then silence.
+- **SNARE ROLL ACROSS THE BAR LINE, THE RIFF ON THREE.** One hit, a snare on 2, then snare sixteenths under high guitar eighths.
+- **ONE HIT, TWO SIDESTICK CLICKS, THEN IN.** A short figure on 1, then only the sidestick on 2 and 3.
+- **TWO-BAR SNARE TURN INTO A STOP.** A snare figure and four snare sixteenths on 4 while the band's last hit rings.
+- **BURST, THEN THE BASS ALONE.** A burst of the root and flat two with the kit, then the bass alone.
+- **THREES OF SIXTEENTHS TO THE LAST HIT.** The snare and tom in threes with the kick in the gaps over root sixteenths.
+- **QUARTERS, A STOP ON THREE, BELL HITS, IN AT THE HALF BAR.** Quarters stopping after 3, bell and ride hits, the band back at the half bar.
+- **OFF-BEAT KICKS UNDER SNARE QUARTERS.** The kick on every off-beat eighth under snare quarters and a short low figure.
+- **KICK AND TOM EIGHTHS, CUT AT THREE-AND.** Band and kick eighths, then kick and floor tom eighths stopping at 3-and with two snares.
+- **CRASH HITS, THEN THE BAND OFF THE ONE.** Crash-and-snare hits over the guitar's eighths, then a bar with beat 1 empty.
+- **SNARE ON ONE, TWO, THREE, TOMS, CRASH ON THE PUSH.** Snare quarters, two toms, then the kick and crash pushing the next chord in on 4-and.
+- **HELD CHORD, THE KICK DOUBLING EVERY TWO BARS.** One chord held while only the kick plays, faster every half bar up to sixteenths.
+
+Can't be checked here: how they sound. Next: the rest of round thirteen.
+
 ## 0.296.0
 
 **CHECK FOR UPDATES in the Hub** (the owner asked). A new key beside SETTINGS in the Hub's header asks GitHub whether a newer Paragon PR7-S is out and answers on a page of its own: "UP TO DATE: 0.296.0", or "0.297.0 IS READY" with the notes of every version since yours (newest first, in a scrolling view) and three keys:

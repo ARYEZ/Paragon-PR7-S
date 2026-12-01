@@ -56306,6 +56306,564 @@ namespace pr7s
                             band (from2, bar * 0.97, true, chordAt (from2));
                     }
                 }
+                // (0.297.0) Round thirteen (the owner's new songs; shapes only). A chain of its own (MSVC's nesting limit).
+                {
+                    const auto s16 = bar / 16.0, e8 = bar / 8.0, from2 = juce::jmax (0.0, end - 2.0 * bar);
+                    const auto drums = l == ComposerLayer::drums;
+                    const auto lowLane = l == ComposerLayer::guitar || l == ComposerLayer::bass;
+                    const auto key = spans.front().key;
+                    const auto muted = GuitarVelocity::of (c.velocities.muteMid);
+                    auto put = [&] (double at, double len, int pitch, float v)
+                    {
+                        if (playing && at < end - 1.0e-6)
+                            add (idea, at, juce::jmax (0.02, juce::jmin (len, end - at)), pitch, v);
+                    };
+                    auto hitsOf = [] (const char* p)
+                    {
+                        std::vector<int> ks;
+                        for (int k = 0; k < 16; ++k)
+                            if (p[k] == 'x')
+                                ks.push_back (k);
+                        return ks;
+                    };
+                    auto pat = [&] (const char* p, double from, int note, float v)
+                    {
+                        for (const auto k : hitsOf (p))
+                            put (from + k * s16, s16 * 0.9, note, v);
+                    };
+                    // A pattern whose velocity rises from v0 to v1 over its hits.
+                    auto patRising = [&] (const char* p, double from, int note, float v0, float v1)
+                    {
+                        const auto ks = hitsOf (p);
+                        for (size_t i = 0; i < ks.size(); ++i)
+                            put (from + ks[i] * s16, s16 * 0.9, note,
+                                 v0 + (v1 - v0) * (float) i / (float) juce::jmax<size_t> (1, ks.size() - 1));
+                    };
+                    auto band = [&] (double at, double len, bool first, const Chord& ch)
+                    {
+                        if (playing && ! drums && at < end - 1.0e-6)
+                            bandHit (l, idea, ch, at, juce::jmax (0.02, juce::jmin (len, end - at)), first);
+                    };
+                    auto shifted = [] (Chord ch, int semitones) { ch.root = ((ch.root + semitones) % 12 + 12) % 12; ch.bass = -1; return ch; };
+                    auto rootOf = [&] (int pc) { return l == ComposerLayer::bass ? bassRoot (pc) : guitarRoot (pc); };
+                    auto thirdOf = [] (const Chord& ch) { return ch.type == Chord::Type::minor || ch.type == Chord::Type::diminished ? 3 : 4; };
+                    const auto laneVelocity = l == ComposerLayer::chords ? 0.75f : l == ComposerLayer::acoustic ? 0.8f : l == ComposerLayer::bass ? 0.85f : open();
+                    // The lane's own notes of a chord at a velocity, `offset` semitones over its root
+                    // (the guitar a power chord, the bass the root, the keys the chord, the acoustic a strum).
+                    auto chordNotes = [&] (const Chord& ch, double at, double len, float v, int offset)
+                    {
+                        if (! playing || drums || at >= end - 1.0e-6)
+                            return;
+                        len = juce::jmax (0.02, juce::jmin (len, end - at));
+                        if (l == ComposerLayer::guitar)
+                        {
+                            for (const auto o : { 0, 7, 12 })
+                                add (idea, at, len, guitarRoot (ch.root) + offset + o, v);
+                        }
+                        else if (l == ComposerLayer::bass)
+                            add (idea, at, len, bassRoot (ch.root) + offset, v);
+                        else if (l == ComposerLayer::chords)
+                        {
+                            if (const auto vs = voicingsFor (shifted (ch, offset), 55); ! vs.empty())
+                                for (const auto p : vs[vs.size() / 2])
+                                    add (idea, at, len, p, v);
+                        }
+                        else if (l == ComposerLayer::acoustic)
+                            strum (idea, shifted (ch, offset), at, len, v);
+                    };
+                    // Each hit of a pattern a short stab of the chord (offsets per hit, round again).
+                    auto stabs = [&] (const char* p, double from, const Chord& ch, float v, const std::vector<int>& offsets)
+                    {
+                        const auto ks = hitsOf (p);
+                        for (size_t i = 0; i < ks.size(); ++i)
+                            chordNotes (ch, from + ks[i] * s16, s16 * 0.9, v, offsets.empty() ? 0 : offsets[i % offsets.size()]);
+                    };
+                    // Each hit rung to the next (the last to `until`).
+                    auto rung = [&] (const char* p, double from, double until, const Chord& ch, float v)
+                    {
+                        const auto ks = hitsOf (p);
+                        for (size_t i = 0; i < ks.size(); ++i)
+                        {
+                            const auto at = from + ks[i] * s16;
+                            const auto to = i + 1 < ks.size() ? from + ks[i + 1] * s16 : until;
+                            chordNotes (ch, at, (to - at) * 0.92, v, 0);
+                        }
+                    };
+                    const char* all16 = "xxxxxxxxxxxxxxxx";
+                    const char* all8 = "x-x-x-x-x-x-x-x-";
+                    if (name == "TOM RUN, HAT SIXTEENTHS, A HALF BAR OF SNARE SIXTEENTHS")
+                    {
+                        cutAt (idea, from2);
+                        if (drums)
+                        {
+                            pat ("xxx-xxxx--------", from2, 41, 0.84f);
+                            pat ("--------xx-xxx-x", from2, 48, 0.82f);
+                            pat ("x-xxx-xx--------", lastBar, 44, 0.6f);
+                            pat ("x---x-----------", lastBar, 46, 0.66f);
+                            patRising ("--------xxxxxxxx", lastBar, 38, 0.55f, 0.95f);
+                        }
+                        else if (lowLane)
+                            for (const auto from : { from2, lastBar })
+                                for (int k = 0; k < 16; k += 2)
+                                    chordNotes (chordAt (from), from + k * s16, e8 * 0.9, l == ComposerLayer::bass ? 0.8f : muted, 0);
+                    }
+                    else if (name == "HITS EVERY THREE BEATS ACROSS THE BAR LINES")
+                    {
+                        cutAt (idea, from2);
+                        const auto beat = bar / 4.0;
+                        for (int i = 0; i < 3; ++i)
+                        {
+                            const auto at = from2 + i * 3.0 * beat;
+                            if (drums)
+                            {
+                                put (at, s16, 36, 0.92f);
+                                put (at, s16, 38, 0.88f);
+                                put (at, s16, 49, 0.84f);
+                            }
+                            else
+                                chordNotes (chordAt (at), at, (i == 2 ? end - at : 3.0 * beat) * 0.95, laneVelocity, 0);
+                        }
+                    }
+                    else if (name == "UNISON BURSTS, THEN DOTTED SNARES")
+                    {
+                        cutAt (idea, from2);
+                        const char* burst = "x-----xxx---x---";
+                        if (drums)
+                        {
+                            pat (burst, from2, 38, 0.88f);
+                            pat ("x-----------x---", from2, 36, 0.9f);
+                            pat ("x-----------x---", from2, 52, 0.8f);
+                            pat ("x-----x-----x---", lastBar, 38, 0.86f);
+                            pat ("x-----x-----x---", lastBar, 52, 0.78f);
+                            pat ("--x-x---x-x---x-", lastBar, 36, 0.84f);
+                            pat ("x---x---x---x---", lastBar, 42, 0.5f);
+                        }
+                        else
+                        {
+                            stabs (burst, from2, chordAt (from2), laneVelocity, {});
+                            if (lowLane)
+                                stabs (all8, lastBar, chordAt (lastBar), laneVelocity, {});
+                            else
+                                stabs ("x-----x-----x---", lastBar, chordAt (lastBar), laneVelocity, {});
+                        }
+                    }
+                    else if (name == "HELD BAR, THEN THE ARPEGGIO ALONE UNDER TWO SHOTS")
+                    {
+                        cutAt (idea, from2);
+                        if (drums)
+                        {
+                            put (from2, s16, 36, 0.62f);
+                            put (from2, s16, 49, 0.6f);
+                            put (from2, s16, 52, 0.56f);
+                            put (from2 + 4 * s16, s16, 44, 0.4f);
+                            pat ("x-x---------x---", lastBar, 38, 0.88f);
+                            pat ("x-x-------------", lastBar, 49, 0.84f);
+                            put (lastBar + 10 * s16, s16, 36, 0.86f);
+                        }
+                        else
+                        {
+                            chordNotes (chordAt (from2), from2, bar * 0.97, l == ComposerLayer::guitar ? GuitarVelocity::of (c.velocities.sustainSoft) : laneVelocity * 0.6f, 0);
+                            if (l == ComposerLayer::guitar && playing)
+                            {
+                                const auto ch = chordAt (lastBar);
+                                const auto r = guitarRoot (ch.root) + 12;
+                                const std::array<int, 8> arp { 0, thirdOf (ch), 12, 19, 24, 19, 12, 19 };
+                                for (size_t i = 0; i < arp.size(); ++i)
+                                    put (lastBar + (double) i * e8, e8 * 0.95, r + arp[i], GuitarVelocity::of (c.velocities.sustainSoft));
+                            }
+                        }
+                    }
+                    else if (name == "UNISON SIXTEENTH SLAM IN THE BACK HALF")
+                    {
+                        const auto half = lastBar + 8 * s16;
+                        if (drums)
+                        {
+                            cutAt (idea, lastBar);
+                            pat ("x-------xxxxxxxx", lastBar, 36, 0.86f);
+                            pat ("----x---xxxxxxxx", lastBar, 38, 0.86f);
+                            pat ("x-------xxxxxxxx", lastBar, 52, 0.76f);
+                            pat ("x-------x-------", lastBar, 49, 0.84f);
+                            pat ("--xx------------", lastBar, 42, 0.5f);
+                        }
+                        else if (lowLane)
+                        {
+                            cutAt (idea, lastBar);
+                            const auto ch = chordAt (lastBar);
+                            stabs ("x-xxxxx---------", lastBar, ch, laneVelocity, {});
+                            for (int k = 8; k < 16; ++k)
+                                chordNotes (ch, lastBar + k * s16, s16 * 0.9, laneVelocity, l == ComposerLayer::guitar ? (k - 8) / 2 : 0);
+                        }
+                        else
+                        {
+                            cutAt (idea, half);
+                            band (half, (end - half) * 0.95, true, chordAt (half));
+                        }
+                    }
+                    else if (name == "SNARE ON ONE AND THREE, KICK AND CRASH ON THE ANDS")
+                    {
+                        if (drums)
+                        {
+                            cutAt (idea, from2);
+                            pat ("--xxxxxxxxxxxxx-", from2, 45, 0.78f);
+                            pat ("x---x---x------x", from2, 36, 0.84f);
+                            put (from2, s16, 49, 0.82f);
+                            pat ("--x---x---x---x-", lastBar, 36, 0.88f);
+                            pat ("--x-------x-----", lastBar, 49, 0.84f);
+                            pat ("x-------x-------", lastBar, 38, 0.9f);
+                        }
+                        else
+                        {
+                            cutAt (idea, lastBar);
+                            stabs ("x-x-----x-x-----", lastBar, chordAt (lastBar), laneVelocity, { 1, 1, 0, 0 });
+                        }
+                    }
+                    else if (name == "ONE HIT, THEN A BAR OF SNARE SIXTEENTHS")
+                    {
+                        cutAt (idea, from2);
+                        if (drums)
+                        {
+                            put (from2, s16, 36, 0.92f);
+                            put (from2, s16, 38, 0.9f);
+                            put (from2, s16, 49, 0.86f);
+                            pat ("----x---x---x---", from2, 42, 0.5f);
+                            patRising (all16, lastBar, 38, 0.45f, 0.95f);
+                            pat ("x---x---x---x---", lastBar, 36, 0.84f);
+                        }
+                        else
+                            chordNotes (chordAt (from2), from2, bar / 4.0 * 0.9, laneVelocity, 0);
+                    }
+                    else if (name == "TWO PUSHED HITS, A SILENT BAR, A TOM ON FOUR")
+                    {
+                        cutAt (idea, from2);
+                        if (drums)
+                        {
+                            pat ("--x-x-----------", from2, 36, 0.9f);
+                            pat ("--x-x-----------", from2, 49, 0.84f);
+                            put (lastBar + 12 * s16, s16, 41, 0.86f);
+                        }
+                        else
+                        {
+                            stabs ("--x-x-----------", from2, next(), laneVelocity, {});
+                            if (l == ComposerLayer::bass && playing)
+                            {
+                                const auto r = bassRoot (next().root);
+                                put (lastBar + 14 * s16, s16 * 0.9, r - 2 >= bassLow() ? r - 2 : r + 10, 0.84f);
+                                put (lastBar + 15 * s16, s16 * 0.9, r, 0.88f);
+                            }
+                        }
+                    }
+                    else if (name == "THE WHOLE KIT IN EIGHTHS, A CUT ON TWO")
+                    {
+                        cutAt (idea, from2);
+                        if (drums)
+                        {
+                            for (const auto n : { 36, 44, 41 })
+                                pat (all8, from2, n, n == 44 ? 0.6f : 0.84f);
+                            pat ("x-x-x---x---x-x-", lastBar, 36, 0.86f);
+                            pat ("x-x-x---x---x---", lastBar, 45, 0.82f);
+                            put (lastBar + 14 * s16, s16, 38, 0.9f);
+                        }
+                        else
+                            chordNotes (chordAt (from2), from2, 2.0 * bar * 0.97, laneVelocity, 0);
+                    }
+                    else if (name == "TWO-BAR UNISON BREAK ON THE LOW ROOT")
+                    {
+                        cutAt (idea, from2);
+                        const char* one = "x-xxx-x-x-xxx-xx";
+                        const char* two = "x-x-x-xxx-x-x---";
+                        if (drums)
+                        {
+                            for (const auto n : { 36, 38 })
+                            {
+                                pat (one, from2, n, 0.92f);
+                                pat (two, lastBar, n, 0.92f);
+                            }
+                            put (lastBar + 14 * s16, s16, 46, 0.7f);
+                        }
+                        else if (l == ComposerLayer::guitar)
+                        {
+                            const auto ch = chordAt (from2);
+                            stabs (one, from2, ch, GuitarVelocity::of (c.velocities.sustainHard), {});
+                            stabs (two, lastBar, ch, GuitarVelocity::of (c.velocities.sustainHard), {});
+                        }
+                    }
+                    else if (name == "ONE HIT, TWO QUIET BARS, A SWELLING SIXTEENTH BAR")
+                    {
+                        cutAt (idea, from2);
+                        const auto beat = bar / 4.0;
+                        if (drums)
+                        {
+                            put (from2, s16, 36, 0.9f);
+                            put (from2, s16, 49, 0.84f);
+                            patRising ("---------xxxxxxx", lastBar, 38, 0.4f, 0.95f);
+                        }
+                        else
+                        {
+                            chordNotes (chordAt (from2), from2, beat * 0.95, laneVelocity, 0);
+                            if (l != ComposerLayer::bass)
+                                for (int k = 2; k < 8; ++k)
+                                    chordNotes (chordAt (from2 + k * e8), from2 + k * e8, e8 * 0.9, 0.42f, 0);
+                            for (int k = 0; k < 16; ++k)
+                            {
+                                const auto at = lastBar + k * s16;
+                                chordNotes (chordAt (at), at, s16 * 0.9, 0.25f + 0.7f * (float) k / 15.0f, 0);
+                            }
+                        }
+                    }
+                    else if (name == "CRASH PAIRS, THEN A TOM RUN UP")
+                    {
+                        cutAt (idea, lastBar);
+                        const char* pairs = "--xx--xx--------";
+                        if (drums)
+                        {
+                            pat ("-x---x----------", lastBar, 36, 0.86f);
+                            pat (pairs, lastBar, 49, 0.84f);
+                            pat (pairs, lastBar, 38, 0.86f);
+                            const std::array<int, 7> toms { 41, 43, 45, 47, 48, 50, 50 };
+                            for (size_t i = 0; i < toms.size(); ++i)
+                                put (lastBar + (9.0 + (double) i) * s16, s16 * 0.9, toms[i], 0.7f + 0.03f * (float) i);
+                        }
+                        else
+                        {
+                            const auto ch = chordAt (lastBar);
+                            stabs (pairs, lastBar, ch, laneVelocity, {});
+                            if (l == ComposerLayer::chords && playing)
+                            {
+                                const auto r = pitchOfClassIn (ch.root, 60, 71);
+                                for (int k = 0; k < 7; ++k)
+                                    put (lastBar + (9 + k) * s16, s16 * 0.9, scaleStep (key, r, k), 0.62f + 0.04f * (float) k);
+                            }
+                        }
+                    }
+                    else if (name == "FOUR PAIRS ON THE DOTTED EIGHTHS, THEN A GAP")
+                    {
+                        const char* pairs = "xx-xx-xx-xx-----";
+                        if (drums)
+                        {
+                            cutAt (idea, lastBar);
+                            pat ("x--x--x--x------", lastBar, 36, 0.9f);
+                            pat ("x--x--x--x------", lastBar, 38, 0.86f);
+                        }
+                        else
+                        {
+                            cutAt (idea, from2);
+                            const auto ch = chordAt (from2);
+                            if (l == ComposerLayer::guitar && playing)
+                                for (int k = 0; k < 16; k += 2)
+                                {
+                                    put (from2 + k * s16, e8 * 0.9, guitarRoot (ch.root), muted);
+                                    put (from2 + k * s16, e8 * 0.9, guitarRoot (ch.root) + 24, 0.7f);
+                                }
+                            else if (l == ComposerLayer::bass)
+                                stabs (all8, from2, ch, 0.8f, {});
+                            stabs (pairs, lastBar, chordAt (lastBar), laneVelocity, { 0, 0, 1, 1, 2, 2, 3, 3 });
+                        }
+                    }
+                    else if (name == "SNARE ROLL ACROSS THE BAR LINE, THE RIFF ON THREE")
+                    {
+                        cutAt (idea, lastBar);
+                        const auto ch = chordAt (lastBar);
+                        if (drums)
+                        {
+                            put (lastBar, s16, 36, 0.9f);
+                            put (lastBar, s16, 49, 0.84f);
+                            pat ("----x---xxxxxxxx", lastBar, 38, 0.82f);
+                        }
+                        else
+                        {
+                            chordNotes (ch, lastBar, s16 * 2.0, laneVelocity, 0);
+                            if (l == ComposerLayer::guitar && playing)
+                            {
+                                const auto r = guitarRoot (ch.root) + 12;
+                                const std::array<int, 4> tones { 12, 7, thirdOf (ch) + 12, 7 };
+                                for (size_t i = 0; i < tones.size(); ++i)
+                                    put (lastBar + (8.0 + 2.0 * (double) i) * s16, e8 * 0.9, r + tones[i], open());
+                            }
+                        }
+                    }
+                    else if (name == "ONE HIT, TWO SIDESTICK CLICKS, THEN IN")
+                    {
+                        cutAt (idea, lastBar);
+                        if (drums)
+                        {
+                            put (lastBar, s16, 36, 0.9f);
+                            put (lastBar, s16, 38, 0.88f);
+                            pat ("x-x-------------", lastBar, 46, 0.66f);
+                            pat ("----x---x-------", lastBar, 37, 0.6f);
+                        }
+                        else if (lowLane)
+                            stabs ("x-xxx-----------", lastBar, chordAt (lastBar), laneVelocity, {});
+                        else
+                            chordNotes (chordAt (lastBar), lastBar, s16 * 0.9, laneVelocity, 0);
+                    }
+                    else if (name == "TWO-BAR SNARE TURN INTO A STOP")
+                    {
+                        cutAt (idea, lastBar);
+                        if (drums)
+                        {
+                            pat ("x-x-x--x--------", lastBar, 36, 0.86f);
+                            pat ("----x-x--xx-xxxx", lastBar, 38, 0.86f);
+                        }
+                        else
+                            rung ("x---x--xx-x-----", lastBar, end, chordAt (lastBar), laneVelocity);
+                    }
+                    else if (name == "BURST, THEN THE BASS ALONE")
+                    {
+                        cutAt (idea, lastBar);
+                        const char* burst = "-xx-xxx---------";
+                        if (drums)
+                        {
+                            pat ("-x-xxx----------", lastBar, 36, 0.88f);
+                            pat ("-----xx---------", lastBar, 38, 0.88f);
+                            put (lastBar, s16, 49, 0.84f);
+                        }
+                        else
+                        {
+                            const auto ch = chordAt (lastBar);
+                            stabs (burst, lastBar, ch, laneVelocity, { 0, 1, 0, 1, 0 });
+                            if (l == ComposerLayer::bass)
+                                stabs ("--------x-x-x-x-", lastBar, ch, 0.84f, {});
+                        }
+                    }
+                    else if (name == "THREES OF SIXTEENTHS TO THE LAST HIT")
+                    {
+                        cutAt (idea, lastBar);
+                        if (drums)
+                        {
+                            pat ("xxx-xxx-xxx-xxx-", lastBar, 38, 0.84f);
+                            pat ("xxx-xxx-xxx-xxx-", lastBar, 45, 0.76f);
+                            pat ("---x---x---x---x", lastBar, 36, 0.86f);
+                        }
+                        else if (lowLane)
+                            stabs (all16, lastBar, chordAt (lastBar), l == ComposerLayer::guitar ? muted : 0.82f, {});
+                    }
+                    else if (name == "QUARTERS, A STOP ON THREE, BELL HITS, IN AT THE HALF BAR")
+                    {
+                        cutAt (idea, from2);
+                        if (drums)
+                        {
+                            pat ("x-----x---------", from2, 36, 0.86f);
+                            pat ("----x-----------", from2, 38, 0.86f);
+                            pat ("--------x---x---", from2, 53, 0.7f);
+                            put (lastBar + 4 * s16, s16, 53, 0.68f);
+                            put (lastBar + 4 * s16, s16, 51, 0.6f);
+                            put (lastBar + 8 * s16, s16, 36, 0.9f);
+                            put (lastBar + 8 * s16, s16, 49, 0.84f);
+                            pat ("--------x---x---", lastBar, 38, 0.88f);
+                        }
+                        else
+                        {
+                            stabs ("x---x---x-------", from2, chordAt (from2), laneVelocity, {});
+                            if (l == ComposerLayer::bass)
+                                stabs ("----x-x---------", lastBar, chordAt (lastBar), 0.8f, {});
+                            stabs ("--------x-x-x-xx", lastBar, chordAt (lastBar + 8 * s16), laneVelocity, {});
+                        }
+                    }
+                    else if (name == "OFF-BEAT KICKS UNDER SNARE QUARTERS")
+                    {
+                        cutAt (idea, lastBar);
+                        if (drums)
+                        {
+                            pat ("-x-x-x-x-x-x----", lastBar, 36, 0.86f);
+                            pat ("x---x---x---xxxx", lastBar, 38, 0.86f);
+                            pat ("--x---x---x-----", lastBar, 46, 0.62f);
+                        }
+                        else if (lowLane)
+                            stabs ("--------xx-xxx--", lastBar, chordAt (lastBar), laneVelocity, { 0, 1, 0, 5, 0 });
+                    }
+                    else if (name == "KICK AND TOM EIGHTHS, CUT AT THREE-AND")
+                    {
+                        cutAt (idea, from2);
+                        if (drums)
+                        {
+                            pat (all8, from2, 36, 0.84f);
+                            put (from2, s16, 38, 0.88f);
+                            pat ("x-x-x-x-x-x-----", lastBar, 36, 0.86f);
+                            pat ("x-x-x-x-x-x-----", lastBar, 41, 0.8f);
+                            pat ("----------x-x---", lastBar, 38, 0.9f);
+                        }
+                        else if (lowLane)
+                        {
+                            const auto ch = chordAt (from2);
+                            const auto low = l == ComposerLayer::guitar ? guitarLow() : bassLow();
+                            const auto r = rootOf (ch.root);
+                            const auto seven = r - 2 >= low ? r - 2 : r + 10;
+                            for (int k = 0; k < 16; k += 2)
+                            {
+                                const auto p = k < 8 ? r : seven;
+                                put (from2 + k * s16, e8 * 0.9, p, laneVelocity);
+                                if (l == ComposerLayer::guitar)
+                                    put (from2 + k * s16, e8 * 0.9, p + 7, laneVelocity);
+                            }
+                            stabs ("x-x-x-x-x-x-x---", lastBar, chordAt (lastBar), laneVelocity, {});
+                        }
+                        else
+                        {
+                            band (from2, bar * 0.95, true, chordAt (from2));
+                            band (lastBar, 14 * s16 * 0.95, false, chordAt (lastBar));
+                        }
+                    }
+                    else if (name == "CRASH HITS, THEN THE BAND OFF THE ONE")
+                    {
+                        cutAt (idea, from2);
+                        if (drums)
+                        {
+                            pat ("x-x----x----x---", from2, 36, 0.86f);
+                            pat ("----x---x-x---x-", from2, 38, 0.88f);
+                            pat ("----x---x-x---x-", from2, 49, 0.82f);
+                            pat ("----x-x---x---x-", lastBar, 36, 0.86f);
+                            pat ("--x-----x---x---", lastBar, 38, 0.88f);
+                            pat ("--x-----x---x---", lastBar, 49, 0.82f);
+                        }
+                        else if (lowLane)
+                        {
+                            stabs (all8, from2, chordAt (from2), laneVelocity, {});
+                            stabs ("--x-x-x-x-x-x-x-", lastBar, chordAt (lastBar), laneVelocity, {});
+                        }
+                        else
+                        {
+                            band (from2, bar * 0.95, true, chordAt (from2));
+                            band (lastBar + 2 * s16, 14 * s16 * 0.95, false, chordAt (lastBar));
+                        }
+                    }
+                    else if (name == "SNARE ON ONE, TWO, THREE, TOMS, CRASH ON THE PUSH")
+                    {
+                        cutAt (idea, lastBar);
+                        if (drums)
+                        {
+                            pat ("x-x---x-------x-", lastBar, 36, 0.86f);
+                            pat ("x---x---x-------", lastBar, 38, 0.88f);
+                            pat ("x---x---------x-", lastBar, 49, 0.82f);
+                            put (lastBar + 10 * s16, s16, 45, 0.82f);
+                            put (lastBar + 12 * s16, s16, 43, 0.82f);
+                            put (lastBar + 14 * s16, s16, 46, 0.66f);
+                        }
+                        else
+                        {
+                            chordNotes (chordAt (lastBar), lastBar, 4 * s16 * 0.9, laneVelocity, 0);
+                            chordNotes (next(), lastBar + 14 * s16, 2 * s16 * 0.95, laneVelocity, 0);
+                        }
+                    }
+                    else if (name == "HELD CHORD, THE KICK DOUBLING EVERY TWO BARS")
+                    {
+                        cutAt (idea, from2);
+                        if (drums)
+                        {
+                            pat ("x-------x---x---", from2, 36, 0.84f);
+                            pat ("x-x-x-x-xxxxxxxx", lastBar, 36, 0.86f);
+                            for (const auto from : { from2, lastBar })
+                                pat ("x-------x-------", from, 53, 0.66f);
+                        }
+                        else
+                        {
+                            chordNotes (chordAt (from2), from2, bar * 0.97, laneVelocity, 0);
+                            if (l == ComposerLayer::guitar && playing)
+                                put (lastBar, bar * 0.97, guitarRoot (chordAt (lastBar).root), laneVelocity);
+                            else
+                                chordNotes (chordAt (lastBar), lastBar, bar * 0.97, laneVelocity, 0);
+                        }
+                    }
+                }
                 std::stable_sort (idea.notes.begin(), idea.notes.end(), [] (const LineNote& a, const LineNote& b) { return a.beat < b.beat; });
             }
         };
