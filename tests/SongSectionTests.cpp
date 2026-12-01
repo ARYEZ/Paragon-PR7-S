@@ -5144,10 +5144,10 @@ TEST_CASE ("0.145.0: the drums and keys options from the 61 songs under every na
     const auto spans = cleanSpans();   // (A minor: Am F C G, a bar each, 8 bars)
     const auto drums = extraApproaches (ComposerLayer::drums);
     const auto keys = extraApproaches (ComposerLayer::chords);
-    CHECK (drums.size() == 9 + 11 + 12 + 7 + 7 + 11 + 1 + 10 + 20 + 11 + 16 + 25 + 8);   // (0.259.0: 25 more)   // (0.218.0: twenty more)   // (0.199.0: ten more)   // (0.195.0: one more)   // (0.193.0: eleven more)   // (0.186.0: seven more)   // (0.172.0: seven more)   // (0.155.0: eleven more drums, fifteen more keys)
-    CHECK (keys.size() == 5 + 15 + 12 + 2 + 6 + 5 + 1 + 8 + 9 + 9 + 13 + 3);   // (0.259.0: 13 more)   // (0.218.0: eight more)   // (0.199.0: one more)   // (0.193.0: five more)   // (0.186.0: six more)
-    CHECK (extraApproaches (ComposerLayer::guitar).size() == 27 + 12 + 3 + 2 + 46 + 7 + 7 + 11 + 5);   // (0.259.0: 11 more)   // (0.217.0: 46 more)   // (0.193.0: two more)   // (0.186.0: three more)   // (0.172.0: twelve more)   // (0.158.0: round four's riff kinds; 0.159.0: 21 more)
-    CHECK (extraApproaches (ComposerLayer::bass).size() == 8 + 2 + 4 + 6 + 2 + 3 + 11 + 2);   // (0.259.0: 11 more)   // (0.218.0: six more)   // (0.193.0: four more)   // (0.160.0: in front of LOCKED WITH THE KICK; 0.186.0: two more)
+    CHECK (drums.size() == 9 + 11 + 12 + 7 + 7 + 11 + 1 + 10 + 20 + 11 + 16 + 25 + 8 + 20);   // (0.298.0: 20 more)   // (0.259.0: 25 more)   // (0.218.0: twenty more)   // (0.199.0: ten more)   // (0.195.0: one more)   // (0.193.0: eleven more)   // (0.186.0: seven more)   // (0.172.0: seven more)   // (0.155.0: eleven more drums, fifteen more keys)
+    CHECK (keys.size() == 5 + 15 + 12 + 2 + 6 + 5 + 1 + 8 + 9 + 9 + 13 + 3 + 1);   // (0.298.0: one more)   // (0.259.0: 13 more)   // (0.218.0: eight more)   // (0.199.0: one more)   // (0.193.0: five more)   // (0.186.0: six more)
+    CHECK (extraApproaches (ComposerLayer::guitar).size() == 27 + 12 + 3 + 2 + 46 + 7 + 7 + 11 + 5 + 2);   // (0.298.0: two more)   // (0.259.0: 11 more)   // (0.217.0: 46 more)   // (0.193.0: two more)   // (0.186.0: three more)   // (0.172.0: twelve more)   // (0.158.0: round four's riff kinds; 0.159.0: 21 more)
+    CHECK (extraApproaches (ComposerLayer::bass).size() == 8 + 2 + 4 + 6 + 2 + 3 + 11 + 2 + 4);   // (0.298.0: four more)   // (0.259.0: 11 more)   // (0.218.0: six more)   // (0.193.0: four more)   // (0.160.0: in front of LOCKED WITH THE KICK; 0.186.0: two more)
 
     // Under STANDARD (no named type) nothing is added.
     {
@@ -6276,7 +6276,7 @@ TEST_CASE ("0.160.0: round four's bass versions, in front of LOCKED WITH THE KIC
     const char* names[] = { "DOUBLES THE GUITAR'S HIGH NOTES, OCTAVES DOWN", "PLAYS ONLY THE HEAD", "KEEPS THE CHORUS RHYTHM", "CARVED SIXTEENTH LINE",
                             "EIGHTHS, PICKUP INTO EACH BAR", "A NOTE A BAR, FALLING FROM THE KEY'S NOTE", "CHROMATIC EIGHTHS AROUND THE ROOT",
                             "DOTTED FIGURE WITH THE KICK" };
-    CHECK (extraApproaches (ComposerLayer::bass).size() == 8 + 2 + 4 + 6 + 2 + 3 + 11 + 2);   // (0.259.0: 11 more)   // (0.218.0: six more)   // (0.186.0: two more; 0.193.0: four more)
+    CHECK (extraApproaches (ComposerLayer::bass).size() == 8 + 2 + 4 + 6 + 2 + 3 + 11 + 2 + 4);   // (0.298.0: four more)   // (0.259.0: 11 more)   // (0.218.0: six more)   // (0.186.0: two more; 0.193.0: four more)
     // Under every named type whose bass ends with LOCKED WITH THE KICK: there, just in front of it; else not at all.
     auto typed = 0;
     for (const auto* section : { "Verse", "Chorus", "Bridge", "Breakdown", "Intro", "Outro", "Pre-Chorus" })
@@ -13755,5 +13755,102 @@ TEST_CASE ("0.297.0: round thirteen's transitions", "[sections][transitions][tra
                 (n.beat >= 28.0 - 1.0e-6 ? last : n.beat >= 24.0 - 1.0e-6 ? first : last) += n.beat >= 24.0 - 1.0e-6 ? 1 : 0;
         CHECK (first == 3);
         CHECK (last == 12);
+    }
+}
+
+TEST_CASE ("0.298.0: round thirteen's shared options, under every type", "[sections][types][shared298]")
+{
+    const ComposerContext c;
+    const auto spans = cleanSpans();   // (A minor: Am F C G, a bar each, 8 bars)
+    const std::vector<std::pair<ComposerLayer, std::vector<juce::String>>> names {
+        { ComposerLayer::guitar, { "THE LINE ECHOED TWICE, A SIXTEENTH APART", "CHORDS RUNG TWO BARS, EACH PUSHED A SIXTEENTH EARLY" } },
+        { ComposerLayer::drums, { "BREAKBEAT, SNARE AND CLAP PILED ON THE LAST BEAT", "CLOSED PAIR, OPEN PAIR, FOUR ON THE FLOOR", "TOM PAIRS AROUND THE BACKBEAT", "SNARE ON ONE-AND AND THREE-AND", "SNARE BUZZ CARPET, KICK ON ONE-AND, THREE, FOUR-AND", "FLOOR TOM BACKBEAT, KICK ONE, THREE, THREE-AND", "TOM EIGHTHS UNDER A SNARE-AND-KICK CALL", "SHAKER SIXTEENTHS BREATHING ON THE BACKBEAT", "SNARE ON TWO AND THREE-AND", "SIDESTICK BACKBEAT, A CRASH ON EVERY OTHER ONE", "A CRASH EVERY FIVE QUARTERS OVER THE BACKBEAT", "SNARE ON ONE, KICK IN THREES FROM TWO-AND", "KICK PAIRS, CRASHES IN THREES OF EIGHTHS", "OPEN HAT EVERY THIRD SIXTEENTH, PEDAL BETWEEN", "A THIRTEEN-EIGHTH FIGURE OVER STRAIGHT HATS", "THE KIT IN SIX-SIXTEENTH CELLS", "CRASH AND CHINA ON ONE, TWO-AND AND THREE, BELL OFF-BEATS", "KICK DOUBLED ON ONE AND THREE, CRASH QUARTERS", "PEDAL-HAT SIXTEENTHS, CONGAS AND COWBELL, NO BACKBEAT", "KICK EIGHTHS ALL THROUGH, CRASHING BACKBEAT" } },
+        { ComposerLayer::bass, { "DOTTED CALL, OFF-BEAT ANSWER", "PENTATONIC FLICK, OCTAVE DROP, THIRD HAMMERED", "TWO ROOTS, THEN A SEVEN-NOTE CLIMB", "ROOT EIGHTHS, A HALF-STEP SIXTEENTH KNOT" } },
+        { ComposerLayer::chords, { "STACCATO STRING CELLS ENDING HELD" } } };
+    // Under a round-two type with no tie to these (the verse's MACHINE LOOP), each is offered and plays.
+    ComposerState s;
+    applySectionType (s, "Verse", "MACHINE LOOP, BASS RIFF, GUITARS OUT");
+    std::map<juce::String, LineIdea> played;
+    for (const auto& [l, list] : names)
+    {
+        const auto options = sectionApproaches (s, l);
+        const auto choices = composerChoices (l, s, spans, c);
+        REQUIRE (choices.size() == (size_t) options.size());
+        std::set<juce::String> seen;
+        for (const auto& name : list)
+        {
+            INFO (composerLayerName (l) << ": " << name);
+            const auto at = options.indexOf (name);
+            REQUIRE (at >= 0);
+            const auto& idea = choices[(size_t) at];
+            played[name] = idea;
+            CHECK (! idea.notes.empty());
+            juce::String k;
+            for (const auto& n : idea.notes)
+            {
+                k << n.pitch << "@" << juce::roundToInt (n.beat * 96.0) << ";";
+                CHECK (n.beat < 32.0 - 1.0e-6);
+                CHECK (n.pitch > 0);
+                CHECK (n.pitch < 128);
+            }
+            CHECK (seen.insert (k).second);
+        }
+    }
+    CHECK (sectionApproaches (s, ComposerLayer::bass)[sectionApproaches (s, ComposerLayer::bass).size() - 1] == "LOCKED WITH THE KICK");
+
+    auto at = [] (const LineIdea& idea, double beat, int pitch)
+    {
+        return std::any_of (idea.notes.begin(), idea.notes.end(), [&] (const LineNote& n) { return std::abs (n.beat - beat) < 1.0e-6 && n.pitch == pitch; });
+    };
+    // The echo: each hook note again a sixteenth and two later, the echoes the lane's second voice.
+    {
+        const auto& g = played["THE LINE ECHOED TWICE, A SIXTEENTH APART"];
+        for (const auto& n : g.notes)
+            if (! n.harmony && n.beat + 0.5 < 32.0 - 1.0e-6)
+            {
+                CHECK (at (g, n.beat + 0.25, n.pitch));
+                CHECK (at (g, n.beat + 0.5, n.pitch));
+            }
+    }
+    // Each chord pushed a sixteenth early: struck at 7.75, 15.75...
+    {
+        const auto& g = played["CHORDS RUNG TWO BARS, EACH PUSHED A SIXTEENTH EARLY"];
+        std::set<int> starts;
+        for (const auto& n : g.notes)
+            starts.insert (juce::roundToInt (n.beat * 4.0));
+        CHECK (starts == std::set<int> { 0, 31, 63, 95 });
+    }
+    // The thirteen-eighth figure: a kick on eighth 0, 7, 13, 20...
+    {
+        const auto& d = played["A THIRTEEN-EIGHTH FIGURE OVER STRAIGHT HATS"];
+        CHECK (at (d, 0.0, 36));
+        CHECK (at (d, 3.5, 36));
+        CHECK (at (d, 6.5, 36));
+        CHECK (at (d, 1.5, 38));
+        CHECK (! at (d, 4.0, 38));
+    }
+    // The six-sixteenth kit: the snare every six sixteenths from the fourth.
+    {
+        const auto& d = played["THE KIT IN SIX-SIXTEENTH CELLS"];
+        CHECK (at (d, 0.75, 38));
+        CHECK (at (d, 2.25, 38));
+        CHECK (at (d, 3.75, 38));
+        CHECK (! at (d, 1.0, 38));
+    }
+    // A crash every five quarters.
+    {
+        const auto& d = played["A CRASH EVERY FIVE QUARTERS OVER THE BACKBEAT"];
+        for (const auto beat : { 0.0, 5.0, 10.0, 15.0, 20.0, 25.0, 30.0 })
+            CHECK (at (d, beat, 49));
+        CHECK (! at (d, 4.0, 49));
+    }
+    // The knot: the flat two (B flat over A) on 2-a, 3 and 3-e.
+    {
+        const auto& b = played["ROOT EIGHTHS, A HALF-STEP SIXTEENTH KNOT"];
+        const auto root = std::min_element (b.notes.begin(), b.notes.end(), [] (const LineNote& x, const LineNote& y) { return x.beat < y.beat; })->pitch;
+        CHECK (at (b, 1.75, root + 1));
+        CHECK (at (b, 2.0, root + 1));
+        CHECK (at (b, 2.25, root + 1));
+        CHECK (at (b, 2.5, root));
     }
 }

@@ -2,6 +2,43 @@
 
 Each version's notes appear on its GitHub Release page.
 
+## 0.298.0
+
+**Round thirteen's shared lane options: 27 of them** from the owner's newest songs, shapes only, our own names. Every section type can now use these in its lane menus (after its own options; the bass ones stay in front of LOCKED WITH THE KICK). Twenty-five are new; two are drum options of round thirteen's own types, shared exactly as they play there (two of the songs' kit parts were the same as those):
+
+- **Drums:**
+  - **BREAKBEAT, SNARE AND CLAP PILED ON THE LAST BEAT.** A one-bar breakbeat with the snare and claps stacked on beat 4, tambourine and shaker; from halfway low toms under the pile.
+  - **CLOSED PAIR, OPEN PAIR, FOUR ON THE FLOOR.** No snare: the kick on every beat, two closed hat sixteenths then two open ones.
+  - **TOM PAIRS AROUND THE BACKBEAT.** Tom pairs, high then low, round 2 and 4, a two-bar kick, no hats but one open hat.
+  - **SNARE ON ONE-AND AND THREE-AND.** The snare off the beat, open hats on every and, a two-bar syncopated kick.
+  - **SNARE BUZZ CARPET, KICK ON ONE-AND, THREE, FOUR-AND.** A soft snare press roll on every sixteenth through a four-bar cell, the kick pushing.
+  - **FLOOR TOM BACKBEAT, KICK ONE, THREE, THREE-AND.** The backbeat on the floor tom, then from halfway back on the snare.
+  - **TOM EIGHTHS UNDER A SNARE-AND-KICK CALL.** The floor tom on every eighth under a two-bar snare and kick call.
+  - **SHAKER SIXTEENTHS BREATHING ON THE BACKBEAT.** Shaker sixteenths that leave room on 2 and 4 for the snare and tambourine, a snare fill every fourth bar.
+  - **SNARE ON TWO AND THREE-AND.** The backbeat's second snare half a beat early.
+  - **SIDESTICK BACKBEAT, A CRASH ON EVERY OTHER ONE.** A brisk sidestick backbeat over closed eighths.
+  - **A CRASH EVERY FIVE QUARTERS OVER THE BACKBEAT.** A plain backbeat with a crash landing two eighths earlier each bar, round again every five bars.
+  - **SNARE ON ONE, KICK IN THREES FROM TWO-AND.** A lone snare on 1, then the kick every three sixteenths to the bar line.
+  - **KICK PAIRS, CRASHES IN THREES OF EIGHTHS.** Kick pairs on 1 and 3, three crash eighths, a gap, three more.
+  - **OPEN HAT EVERY THIRD SIXTEENTH, PEDAL BETWEEN.** The open hat every three sixteenths across the bar lines, the pedal hat after each.
+  - **A THIRTEEN-EIGHTH FIGURE OVER STRAIGHT HATS.** Straight hats over a kick and snare cell thirteen eighths long that lands somewhere new each bar.
+  - **THE KIT IN SIX-SIXTEENTH CELLS.** The whole kit cycling every six sixteenths across the bar lines.
+  - **CRASH AND CHINA ON ONE, TWO-AND AND THREE, BELL OFF-BEATS.** Cymbals on a dotted riff's hits, the ride bell between.
+  - **KICK DOUBLED ON ONE AND THREE, CRASH QUARTERS.** A fast kit with kick pairs and crash quarters, a fill bar every eight.
+  - Shared from round thirteen's types: **PEDAL-HAT SIXTEENTHS, CONGAS AND COWBELL, NO BACKBEAT** and **KICK EIGHTHS ALL THROUGH, CRASHING BACKBEAT**.
+- **Bass:**
+  - **DOTTED CALL, OFF-BEAT ANSWER.** A two-bar figure: a dotted call of roots and octaves, then an off-beat answer ending on the third and flat seven.
+  - **PENTATONIC FLICK, OCTAVE DROP, THIRD HAMMERED.** Down the pentatonic from the octave, the root high then low, the third four times on 4.
+  - **TWO ROOTS, THEN A SEVEN-NOTE CLIMB.** Two roots, a silence, then seven sixteenths climbing to the octave.
+  - **ROOT EIGHTHS, A HALF-STEP SIXTEENTH KNOT.** Root eighths with a knot of the flat two in the middle of the bar.
+- **Guitar:**
+  - **THE LINE ECHOED TWICE, A SIXTEENTH APART.** A high hook on the chord's tones, echoed a sixteenth and two sixteenths later (the echoes on the lane's second track when it has one).
+  - **CHORDS RUNG TWO BARS, EACH PUSHED A SIXTEENTH EARLY.** Each chord struck once on the last sixteenth before its bar and rung two bars.
+- **Keys:**
+  - **STACCATO STRING CELLS ENDING HELD.** High strings in short eighths, each two-bar cell ending on a held quarter, low strings on 1 and 3.
+
+Can't be checked here: how they sound. Next: round thirteen's solos.
+
 ## 0.297.1
 
 **Two fixes, and the first release with CHECK FOR UPDATES.** 0.296.0 (the update button) and 0.297.0 (24 transitions) never got their own downloads: a test of the update helper's Linux script failed on Windows. Both are in this one.
