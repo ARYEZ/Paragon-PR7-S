@@ -345,3 +345,11 @@ TEST_CASE ("0.296.0: GitHub really asked (needs the internet)", "[.updates-live]
                  answer.newest.toRawUTF8(), (int) answer.since.size(), answer.asset->name.toRawUTF8(), (long long) answer.asset->size,
                  plainNotes (answer.since.front().notes, source.notesEndAt).substring (0, 600).toRawUTF8());
 }
+
+TEST_CASE ("0.299.1: the Windows helper runs through cmd.exe, its path quoted twice", "[updates]")
+{
+    using namespace paragon::updates;
+    // cmd /c takes away the outer pair of quotes, so a path with spaces needs two pairs.
+    CHECK (helperCommandLine ("C:\\Users\\me\\Documents\\Paragon PR7-S\\Updates\\update.cmd")
+           == "/d /c \"\"C:\\Users\\me\\Documents\\Paragon PR7-S\\Updates\\update.cmd\"\"");
+}

@@ -525,6 +525,11 @@ namespace paragon::updates
         return s;
     }
 
+    juce::String helperCommandLine (const juce::String& scriptPath)
+    {
+        return "/d /c \"\"" + scriptPath + "\"\"";
+    }
+
     bool startHelper (const HelperPlan& plan, const juce::File& folder, juce::String& error, juce::File* written)
     {
         const auto platform = thisPlatform();
@@ -543,8 +548,11 @@ namespace paragon::updates
             *written = script;
         if (platform == Platform::windows)
         {
-            // ShellExecute: the script runs in a console of its own and outlives us.
-            if (! script.startAsProcess())
+            // Through cmd.exe itself, never the .cmd file's own association: on the owner's PC .cmd had no program set
+            // and Windows asked which app should open it (0.299.1). ShellExecute of cmd.exe: a console of its own that
+            // outlives us. cmd /c strips the outer pair of quotes, so the path is quoted twice ("" path "").
+            const juce::File shell (juce::SystemStats::getEnvironmentVariable ("ComSpec", "C:\\Windows\\System32\\cmd.exe"));
+            if (! shell.startAsProcess (helperCommandLine (script.getFullPathName())))
             {
                 error = "Couldn't start " + script.getFullPathName();
                 return false;

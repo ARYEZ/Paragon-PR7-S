@@ -142,6 +142,9 @@ namespace paragon::updates
 
     juce::String helperScript (const HelperPlan&, Platform = thisPlatform());   // a .cmd on Windows, sh elsewhere
     juce::String helperFileName (Platform = thisPlatform());                    // "update.cmd" / "update.sh"
+    // The arguments given to cmd.exe to run a helper script on Windows: cmd.exe is started directly, never the .cmd
+    // file's own file association, which a PC can have lost (Windows then asks which app should open it).
+    juce::String helperCommandLine (const juce::String& scriptPath);
     // Writes the script into `folder` and starts it on its own (it outlives us). False and `error` if not.
     bool startHelper (const HelperPlan&, const juce::File& folder, juce::String& error, juce::File* written = nullptr);
 

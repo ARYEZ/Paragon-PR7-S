@@ -2,6 +2,13 @@
 
 Each version's notes appear on its GitHub Release page.
 
+## 0.299.1
+
+**UPDATE NOW works on a PC whose .cmd files have no program set.** On your PC, UPDATE NOW opened Windows' "Select an app to open this .cmd file" box instead of installing. The update's helper is a small .cmd script, and PR7-S left it to Windows to know how to run that kind of file; on your PC that setting had been lost (another program you installed can do that), so Windows asked which app to open it with. PR7-S now hands the script straight to Windows' own Command Prompt (cmd.exe), which runs it whatever the file settings say.
+
+- If that box comes up from 0.299.0's UPDATE NOW, close it without picking anything; copy `Documents\Paragon PR7-S\Updates\0.299.0` over the PR7-S folder once by hand (with PR7-S closed). From 0.299.1 on, UPDATE NOW installs by itself.
+- Can't be checked here: the swap on Windows itself (the cloud computers are Linux).
+
 ## 0.299.0
 
 **Round thirteen, the last part: seven new solo styles** from the owner's newest songs' solos (shapes only, our own names). With the lead lane on, pick them from its Solo Style menu:
