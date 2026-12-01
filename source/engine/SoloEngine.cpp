@@ -84,7 +84,8 @@ namespace pr7s
                             slideCalls, twinOctaves, scoopBallad, hookChanges, tremoloFlurry, bendsBursts,
                             // (0.260.0, round eleven's solos)
                             fifthSeesaw, chromaticSighs, tuneInQuarters, unisonTwinRuns, stutterTrill, repeatedDown, dottedRepeats, triadCells,
-                            cellsTurnsSweeps, twinPickupsTurns, cleanStopsTwinThirds, runsThenSweeps, chromaticClimbsTwinTremolo, heldFlutterDimCells };   // (0.136.0: sixteenth runs landing on held tension notes bent into the chord)   // (0.134.0: bent into the root and dived; a low dyad squealed up; tremolo dyads over a pedal)   // (0.133.0 round two: held notes stepping down the chord, each in a beat early)   // (0.133.0: harmonics dived stepping down; thirds climbing into a dived double stop)   // (0.129.0: trilled, then fallen off)
+                            cellsTurnsSweeps, twinPickupsTurns, cleanStopsTwinThirds, runsThenSweeps, chromaticClimbsTwinTremolo, heldFlutterDimCells,
+                            sparseCries, stutterThrees, pickupsToPeaks, heldPeaksFalls, bentDyadsCell, stopStartThrees, pickupPushes };   // (0.136.0: sixteenth runs landing on held tension notes bent into the chord)   // (0.134.0: bent into the root and dived; a low dyad squealed up; tremolo dyads over a pedal)   // (0.133.0 round two: held notes stepping down the chord, each in a beat early)   // (0.133.0: harmonics dived stepping down; thirds climbing into a dived double stop)   // (0.129.0: trilled, then fallen off)
         struct Profile
         {
             bool sixth = false, ninth = false, flatFive = false, majorOnMajor = false, curls = false;
@@ -1401,6 +1402,35 @@ namespace pr7s
                     p.writer = Writer::heldFlutterDimCells; p.lastAsWritten = true; p.legato = false;
                     p.description = "Held notes on the root, octave and fifth, a bar of a two-note flutter, five-note diminished cells moved up the chord, then quarters climbing a step at a time to a held top";
                     break;
+                // (0.299.0) Round thirteen's songs' solos (shapes only; our names).
+                case SoloStyle::sparseCriesLickTrill:
+                    p.writer = Writer::sparseCries; p.lastAsWritten = true; p.legato = false;
+                    p.description = "Sparse high cries bent a half step into the chord, one lick three times with a blues turn, an off-beat repeat, a climb, a two-bar half-step trill, a fall, then winding down to the root";
+                    break;
+                case SoloStyle::stutteredSixteenthsInThrees:
+                    p.writer = Writer::stutterThrees; p.lastAsWritten = true; p.legato = false;
+                    p.description = "High sixteenths broken by a rest every third step, so the line falls in three-note cells across the beat, shuffling among neighbouring notes, even and unbent";
+                    break;
+                case SoloStyle::longNotePickupsToPeaks:
+                    p.writer = Writer::pickupsToPeaks; p.lastAsWritten = true; p.legato = false;
+                    p.description = "One high note held for bars, then two-bar phrases: a sixteenth pickup into a held peak on the downbeat, a line falling to a held lower note; the peak held longer each time, a long last note and a fast fall";
+                    break;
+                case SoloStyle::heldPeaksTripletFalls:
+                    p.writer = Writer::heldPeaksFalls; p.lastAsWritten = true; p.legato = false;
+                    p.description = "High notes held with vibrato, then falls in sixteenths and sixteenth triplets; a run up into the top, the peak re-struck in triplets, a two-octave fall, then a climb out in eighth triplets to the top";
+                    break;
+                case SoloStyle::bentDyadsCyclingCell:
+                    p.writer = Writer::bentDyadsCell; p.lastAsWritten = true; p.legato = false;
+                    p.description = "Bent two-note stabs, a held dyad let down, one note bent in 3+3+2, runs down and up, held bends stepping down with grace notes, a three-note cell over a pedal, low stabs and a doubled climb to the top";
+                    break;
+                case SoloStyle::stopStartRiffingThrees:
+                    p.writer = Writer::stopStartThrees; p.lastAsWritten = true; p.legato = false;
+                    p.description = "Built from the band's rhythms: eighths from the and of one that stop short, two-note bends, one note repeated over a second guitar's octave, three-note cells down two octaves, a climb, then sparse held notes";
+                    break;
+                case SoloStyle::pickupNotesHighPushes:
+                    p.writer = Writer::pickupPushes; p.lastAsWritten = true; p.legato = false;
+                    p.description = "A ballad: the fifth held, the minor third, the root; a long sixth and an arpeggio up; then nearly silent, single notes pushed on the bar's last sixteenth climbing an octave, a top note with a triplet turn, a triplet fall home";
+                    break;
                 case SoloStyle::automatic: break;
             }
             if (p.notesPerBeat <= 0.0f)
@@ -1600,7 +1630,8 @@ namespace pr7s
                                                   SoloStyle::riffOnAWarpedBar, SoloStyle::sungTwiceTurned, SoloStyle::seesawAndRing, SoloStyle::fourBendsAndOut,
                                                   SoloStyle::slideBluesCalls, SoloStyle::twinMelodyInOctaves, SoloStyle::cleanScoopedBallad, SoloStyle::eighthHookOnTheChanges, SoloStyle::tremoloThenFlurry, SoloStyle::heldBendsAnsweredByBursts,
                                                   SoloStyle::fifthSeesawInThrees, SoloStyle::chromaticSighsDown, SoloStyle::tuneInQuartersFourTimes, SoloStyle::unisonTwinRunsDown, SoloStyle::stutterTrillClimb, SoloStyle::repeatedNotesDownTheScale, SoloStyle::dottedRepeatsWholeTone, SoloStyle::triadCellsQuarterWalk,
-                                                  SoloStyle::cellsTurnsSweepsBarByBar, SoloStyle::twinPickupsChromaticTurns, SoloStyle::cleanDoubleStopsThenTwinThirds, SoloStyle::runsThenASweepOnEveryChord, SoloStyle::chromaticClimbsTwinTremolo, SoloStyle::heldFlutterDiminishedCells };
+                                                  SoloStyle::cellsTurnsSweepsBarByBar, SoloStyle::twinPickupsChromaticTurns, SoloStyle::cleanDoubleStopsThenTwinThirds, SoloStyle::runsThenASweepOnEveryChord, SoloStyle::chromaticClimbsTwinTremolo, SoloStyle::heldFlutterDiminishedCells,
+                                                  SoloStyle::sparseCriesLickTrill, SoloStyle::stutteredSixteenthsInThrees, SoloStyle::longNotePickupsToPeaks, SoloStyle::heldPeaksTripletFalls, SoloStyle::bentDyadsCyclingCell, SoloStyle::stopStartRiffingThrees, SoloStyle::pickupNotesHighPushes };
         return all;
     }
 
@@ -1748,6 +1779,13 @@ namespace pr7s
             case SoloStyle::runsThenASweepOnEveryChord: return "RUNS, THEN A SWEEP ON EVERY CHORD";
             case SoloStyle::chromaticClimbsTwinTremolo: return "CHROMATIC CLIMBS, TWIN TREMOLO";
             case SoloStyle::heldFlutterDiminishedCells: return "HELD, FLUTTER, DIMINISHED CELLS, CLIMB";
+            case SoloStyle::sparseCriesLickTrill: return "SPARSE CRIES, A LICK THREE TIMES, A TRILL";
+            case SoloStyle::stutteredSixteenthsInThrees: return "STUTTERED HIGH SIXTEENTHS IN THREES";
+            case SoloStyle::longNotePickupsToPeaks: return "LONG FIRST NOTE, PICKUPS TO THE PEAKS";
+            case SoloStyle::heldPeaksTripletFalls: return "HELD PEAKS, TRIPLET FALLS, A CLIMB OUT";
+            case SoloStyle::bentDyadsCyclingCell: return "BENT DYADS, RUNS, A CYCLING CELL, A CLIMB";
+            case SoloStyle::stopStartRiffingThrees: return "STOP-START RIFFING, THREES DOWN THE NECK";
+            case SoloStyle::pickupNotesHighPushes: return "PICKUP NOTES, HIGH PUSHES, A TRIPLET FALL";
         }
         return "BY STYLE";
     }
@@ -1946,6 +1984,13 @@ namespace pr7s
                 case SoloStyle::runsThenASweepOnEveryChord: return "Runs, Then A Sweep On Every Chord";
                 case SoloStyle::chromaticClimbsTwinTremolo: return "Chromatic Climbs, Twin Tremolo";
                 case SoloStyle::heldFlutterDiminishedCells: return "Held, Flutter, Diminished Cells, Climb";
+                case SoloStyle::sparseCriesLickTrill: return "Sparse Cries, A Lick Three Times, A Trill";
+                case SoloStyle::stutteredSixteenthsInThrees: return "Stuttered High Sixteenths In Threes";
+                case SoloStyle::longNotePickupsToPeaks: return "Long First Note, Pickups To The Peaks";
+                case SoloStyle::heldPeaksTripletFalls: return "Held Peaks, Triplet Falls, A Climb Out";
+                case SoloStyle::bentDyadsCyclingCell: return "Bent Dyads, Runs, A Cycling Cell, A Climb";
+                case SoloStyle::stopStartRiffingThrees: return "Stop-Start Riffing, Threes Down The Neck";
+                case SoloStyle::pickupNotesHighPushes: return "Pickup Notes, High Pushes, A Triplet Fall";
                 case SoloStyle::automatic: break;
             }
             return "By Style";
@@ -4711,6 +4756,13 @@ namespace pr7s
             case Writer::runsThenSweeps:
             case Writer::chromaticClimbsTwinTremolo:
             case Writer::heldFlutterDimCells:
+            case Writer::sparseCries:
+            case Writer::stutterThrees:
+            case Writer::pickupsToPeaks:
+            case Writer::heldPeaksFalls:
+            case Writer::bentDyadsCell:
+            case Writer::stopStartThrees:
+            case Writer::pickupPushes:
             {
                 using E = LineNote::Effect;
                 const auto bpb = beatsPerBar;
@@ -6803,6 +6855,464 @@ namespace pr7s
                     if (x < endAt - 1.0e-6)
                         held (x, endAt - x - 0.05, pitch, E::vibrato, p.vibrato);
                     endPitch = nearPc (chordAt (total - 0.5).chord.root, centreAt (endAt));
+                }
+                // (0.299.0) Round thirteen's songs' solos (shapes only; our names).
+                else if (p.writer == Writer::sparseCries)
+                {
+                    // Over the bars by where they fall: sparse high cries (one to three notes, a half step under a chord tone and
+                    // bent into it); one lick a bar (the ninth and the root in eighths, then a blues turn down in sixteenths);
+                    // one note on the off-beat sixteenths; a climb in sixteenths; a bar of a half-step trill; a fall; winding down.
+                    const auto pool = scaleOn (minorT, { 0, 2, 3, 5, 7, 8, 10 });
+                    const auto high0 = (double) low + 24.0 + 2.0 * lift;
+                    const auto nb = juce::jmax (1, (int) std::round (endAt / bpb));
+                    const auto twist = variationSeed % 7;   // (each take its own cries)
+                    for (int bar = 0; bar < nb; ++bar)
+                    {
+                        const auto o = bar * bpb;
+                        const auto f = (double) bar / nb;
+                        const auto tones = triadOf (o);
+                        const auto r = nearPc (tones[0], high0);
+                        if (f < 0.42)
+                        {
+                            const auto kind = (bar + twist) % 3;
+                            const auto target = nearPc (tones[(size_t) ((bar + twist) % 3)], high0 + 2.0);
+                            bentUp (o + scaled (kind == 1 ? 0.5 : 0.0), scaled (kind == 2 ? 1.5 : 2.5) - 0.05, target, 1, false);
+                            if (kind == 2)
+                            {
+                                plain (o + scaled (2.0), scaled (1.0) - 0.05, target, true);
+                                plain (o + scaled (2.0), scaled (1.0) - 0.05, stepIn (pool, target, -2), false);
+                            }
+                            else if (kind == 0 && twist % 2 == 1)
+                                held (o + scaled (3.0), scaled (0.75), stepIn (pool, target, -1), E::vibrato, p.vibrato);
+                        }
+                        else if (f < 0.54)
+                        {
+                            for (int i = 0; i < 6; ++i)
+                                plain (o + scaled (i * 0.5), 0.46, i % 2 == 0 ? r + 14 : r + 12, i % 2 == 0);
+                            const int turn[4] { 9, 7, 3, 4 };
+                            for (int k = 0; k < 4; ++k)
+                                plain (o + scaled (3.0) + k * 0.25, 0.23, r + turn[k], k == 0);
+                        }
+                        else if (f < 0.58)
+                        {
+                            for (int k = 1; k < 12; k += 2)
+                                plain (o + scaled (k * 0.25), 0.23, r + 7, false);
+                        }
+                        else if (f < 0.70)
+                        {
+                            const int climb[5] { -5, -3, 0, 2, (tones[1] - tones[0] + 12) % 12 };
+                            for (int k = 0; k < 10; ++k)
+                                plain (o + scaled (k * 0.25), 0.23, r - 12 + climb[k % 5] + 12 * (k / 5), k % 5 == 0);
+                            held (o + scaled (2.5), scaled (1.5) - 0.05, r + 3, E::vibrato, p.vibrato);
+                        }
+                        else if (f < 0.78)
+                        {
+                            for (int k = 0; k < 16; ++k)
+                                plain (o + scaled (k * 0.25), 0.23, k % 2 == 0 ? r : r - 1, k % 4 == 0);
+                        }
+                        else if (f < 0.83)
+                        {
+                            for (int k = 0; k < 12; ++k)
+                                plain (o + scaled (k * 0.25), 0.23, stepIn (pool, r + 7, -k), k == 0);
+                            held (o + scaled (3.0), scaled (1.0) - 0.05, stepIn (pool, r + 7, -12), E::vibrato, p.vibrato);
+                        }
+                        else
+                        {
+                            const auto count = 4 + (bar + twist) % 5;
+                            for (int k = 0; k < count; ++k)
+                                plain (o + scaled (1.0) + k * 0.25, 0.23, stepIn (pool, r, 2 - k), k == 0);
+                        }
+                    }
+                    endPitch = nearPc (chordAt (total - 0.5).chord.root, centreAt (endAt) + 5.0);
+                }
+                else if (p.writer == Writer::stutterThrees)
+                {
+                    // High sixteenths broken by a rest every third step (two bars that turn round), shuffling among four or
+                    // five neighbouring notes over the chord's root, even and unbent; the last bar two notes on 1 and 1-e.
+                    const auto high0 = (double) low + 24.0 + 2.0 * lift;
+                    const auto nb = juce::jmax (1, (int) std::round (endAt / bpb));
+                    const auto twist = variationSeed % 7;   // (each take its own shuffle)
+                    const juce::String rows[2] { "--x-xx-xx-xx-xx-", "xx--xxxx-xx-xxxx" };
+                    const int around[5] { 0, 1, 2, 3, 4 };
+                    auto k = 0;
+                    for (int bar = 0; bar < nb; ++bar)
+                    {
+                        const auto o = bar * bpb;
+                        const auto r = nearPc (chordAt (o).chord.root, high0);
+                        if (bar == nb - 1 && nb > 1)
+                        {
+                            plain (o, 0.23, r, true);
+                            plain (o + 0.25, 0.23, r + 1, false);
+                            continue;
+                        }
+                        const auto& row = rows[(bar + take) % 2];
+                        for (int s = 0; s < 16; ++s)
+                            if (row[s] == 'x')
+                                plain (o + scaled (s * 0.25), 0.23, r + around[(size_t) ((k++ * 3 + bar + twist) % 5)], false);
+                    }
+                    endPitch = nearPc (chordAt (total - 0.5).chord.root, centreAt (endAt));
+                }
+                else if (p.writer == Writer::pickupsToPeaks)
+                {
+                    // One high note held for bars; then two-bar phrases: four sixteenths up into a peak on the next downbeat
+                    // (held longer each time it comes back), a line falling in eighths and sixteenths to a held lower note;
+                    // the last two bars one note held, then a fast fall to the low register.
+                    const auto pool = scaleOn (minorT, { 0, 2, 3, 5, 7, 8, 10 });
+                    const auto high0 = (double) low + 22.0 + 2.0 * lift;
+                    const auto twist = variationSeed % 7;
+                    const auto peak = nearPc (minorT + (twist % 2 == 0 ? 7 : 3), high0 + 3.0);
+                    const auto openBars = endAt >= 14.0 * bpb ? 2.5 : 1.5;
+                    held (0.0, openBars * bpb - 1.05, stepIn (pool, peak, -1 - take % 2), E::vibrato, p.vibrato);
+                    auto line = std::ceil (openBars - 1.0e-6) * bpb;
+                    for (int returns = 0; line + 2.0 * bpb <= endAt - bpb + 1.0e-6; line += 2.0 * bpb, ++returns)
+                    {
+                        const auto thisPeak = returns % 2 == 0 ? peak : stepIn (pool, peak, -2);
+                        for (int k = 0; k < 4; ++k)
+                            plain (line - 1.0 + k * 0.25, 0.23, stepIn (pool, thisPeak, k - 4), k == 0);
+                        const auto peakLength = juce::jmin (bpb - 0.5, 2.5 + 0.5 * (returns / 2));
+                        held (line, peakLength - 0.05, thisPeak, E::vibrato, p.vibrato);
+                        auto x = line + peakLength;
+                        auto step = 1;
+                        for (int k = 0; x < line + bpb + 1.5 - 1.0e-6; ++k, ++step)
+                        {
+                            const auto length = (k + take) % 3 == 2 ? 0.25 : 0.5;
+                            plain (x, length - 0.04, stepIn (pool, thisPeak, -step), false);
+                            x += length;
+                        }
+                        held (x, line + 2.0 * bpb - 1.0 - x - 0.05, stepIn (pool, thisPeak, -step), E::vibrato, p.vibrato);
+                    }
+                    if (line < endAt - 1.5)
+                    {
+                        held (line, endAt - line - 1.05, peak, E::vibrato, p.vibrato);
+                        for (int k = 0; k < 4; ++k)
+                            plain (endAt - 1.0 + k * 0.25, 0.23, stepIn (pool, peak, -3 * (k + 1)), k == 0);
+                    }
+                    endPitch = nearPc (chordAt (total - 0.5).chord.root, (double) low + 6.0);
+                }
+                else if (p.writer == Writer::heldPeaksFalls)
+                {
+                    // An eight-bar plan, each bar on its chord: a held peak then a fall in sixteenth triplets and sixteenths to a
+                    // held note; a run up into the top root; the peak re-struck in triplets; the longest fall, two octaves; a
+                    // climb in eighth triplets; the top root held. The bar before the end always the climb out.
+                    const auto pool = scaleOn (minorT, { 0, 2, 3, 5, 7, 8, 10 });
+                    const auto high0 = (double) low + 24.0 + 2.0 * lift;
+                    const auto nb = juce::jmax (1, (int) std::round (endAt / bpb));
+                    const auto tg = runGrid (1.0 / 6.0), eg = runGrid (1.0 / 3.0);
+                    const auto twist = variationSeed % 7;
+                    for (int bar = 0; bar < nb; ++bar)
+                    {
+                        const auto o = bar * bpb, end = o + bpb;
+                        const auto tones = triadOf (o);
+                        const auto top = nearPc (tones[(size_t) ((bar + twist) % 2 == 0 ? 0 : 2)], high0);
+                        const auto kind = bar == nb - 1 ? 6 : (bar + (twist % 2)) % 8;
+                        if (kind == 6)
+                        {
+                            auto n = stepIn (pool, top, -14);
+                            auto k = 0;
+                            for (auto x = o; x < end - 1.0e-6 && k < 12; x += eg, ++k, n = stepIn (pool, n, 1))
+                                plain (x, eg - 0.02, n, k % 3 == 0);
+                        }
+                        else if (kind == 1)
+                        {
+                            for (int k = 0; k < 8; ++k)
+                                plain (o + k * 0.25, 0.23, stepIn (pool, top, k - 8), k == 0);
+                            held (o + scaled (2.0), scaled (2.0) - 0.05, top, E::vibrato, p.vibrato);
+                        }
+                        else if (kind == 3)
+                        {
+                            auto x = o;
+                            for (int k = 0; k < 4; ++k, x += tg)
+                                plain (x, tg - 0.02, top, k == 0);
+                            held (x, end - x - 0.05, top, E::vibrato, p.vibrato);
+                        }
+                        else if (kind == 5)
+                        {
+                            auto x = o;
+                            auto n = top;
+                            for (int k = 0; k < 14 && x < o + scaled (2.5) - 1.0e-6; ++k, x += tg, n = stepIn (pool, n, -1))
+                                plain (x, tg - 0.02, n, k % 3 == 0);
+                            held (x, end - x - 0.05, n, E::vibrato, p.vibrato);
+                        }
+                        else if (kind == 7)
+                        {
+                            held (o, scaled (2.0) - 0.05, top, E::vibrato, p.vibrato);
+                            plain (o + scaled (2.0), scaled (1.0) - 0.05, stepIn (pool, top, -1), true);
+                            plain (o + scaled (3.0), scaled (1.0) - 0.05, stepIn (pool, top, -2), false);
+                        }
+                        else
+                        {
+                            const auto hold = (take % 2 == 0 ? 1.5 : 1.0);
+                            held (o, scaled (hold) - 0.05, top, E::vibrato, p.vibrato);
+                            auto x = o + scaled (hold);
+                            auto n = stepIn (pool, top, -1);
+                            for (; x < o + scaled (hold + 1.0) - 1.0e-6; x += tg, n = stepIn (pool, n, -1))
+                                plain (x, tg - 0.02, n, false);
+                            for (; x < o + scaled (3.25) - 1.0e-6; x += 0.25, n = stepIn (pool, n, -1))
+                                plain (x, 0.23, n, false);
+                            held (x, end - x - 0.05, n, E::vibrato, p.vibrato);
+                        }
+                    }
+                    endPitch = nearPc (chordAt (total - 0.5).chord.root, high0);
+                }
+                else if (p.writer == Writer::bentDyadsCell)
+                {
+                    // Fifteen stages spread over the bars: bent dyads on 1-and, 2, 2-and, 3 and a long one on 3; a high dyad held
+                    // and let down; one note bent in 3+3+2; a run down; a low dyad in 3+3+2; a run up; held bends stepping down
+                    // with a grace note a third above; a three-note cell; the cell over a pedal; low bent stabs; a doubled climb.
+                    const auto pool = scaleOn (minorT, { 0, 2, 3, 5, 7, 8, 10 });
+                    const auto mid = (double) low + 17.0 + 2.0 * lift;
+                    const auto nb = juce::jmax (1, (int) std::round (endAt / bpb));
+                    const int plan[15] { 0, 0, 1, 2, 2, 3, 4, 4, 5, 6, 6, 7, 8, 9, 10 };
+                    const auto twist = variationSeed % 7;
+                    const auto hits332 = [&] (double o, int pitch, int second)
+                    {
+                        const int at[6] { 0, 3, 5, 8, 11, 13 };
+                        for (int i = 0; i < 6; ++i)
+                        {
+                            const auto length = ((i < 5 ? at[i + 1] : 16) - at[i]) * 0.25 - 0.04;
+                            const auto last = i == 5;
+                            put (o + scaled (at[i] * 0.25), length, last ? pitch : pitch - 2, tAt (o), i == 0, last ? E::release : E::bend, 2.0f, false);
+                            if (second > 0)
+                                put (o + scaled (at[i] * 0.25), length, last ? second : second - 2, tAt (o), false, last ? E::release : E::bend, 2.0f, false);
+                        }
+                    };
+                    for (int bar = 0; bar < nb; ++bar)
+                    {
+                        const auto o = bar * bpb;
+                        const auto tones = triadOf (o);
+                        const auto r = nearPc (tones[0], mid);
+                        const auto third = r + (tones[1] - tones[0] + 12) % 12;
+                        const auto stage = plan[(size_t) juce::jlimit (0, 14, (bar * 15) / nb)];
+                        if (stage == 0)
+                        {
+                            const double at[4] { 0.5, 1.0, 1.5, 2.0 };
+                            for (int i = 0; i < 4; ++i)
+                            {
+                                put (o + scaled (at[i]), 0.44, third - 2, tAt (o), i == 0, E::bend, 2.0f, false);
+                                put (o + scaled (at[i]), 0.44, r - 2, tAt (o), false, E::bend, 2.0f, false);
+                            }
+                            put (o + scaled (3.0), scaled (1.0) - 0.05, third - 2 - twist % 2, tAt (o), true, E::slowBend, (float) (2 + twist % 2), false);
+                        }
+                        else if (stage == 1)
+                        {
+                            put (o, bpb - 0.05, r + 12, tAt (o), true, E::release, 3.0f, false);
+                            put (o, bpb - 0.05, third + 12, tAt (o), false, E::release, 3.0f, false);
+                        }
+                        else if (stage == 2)
+                            hits332 (o, nearPc (tones[(size_t) (bar % 2 == 0 ? 0 : 2)], mid + 10.0), 0);
+                        else if (stage == 3)
+                        {
+                            for (int k = 0; k < 16; ++k)
+                                plain (o + scaled (k * 0.25), 0.23, stepIn (pool, r + 12, -k + (k % 2 == 1 ? 1 : 0) - k / 2), k % 4 == 0);
+                        }
+                        else if (stage == 4)
+                            hits332 (o, r - 5, r);
+                        else if (stage == 5)
+                        {
+                            for (int k = 0; k < 16; ++k)
+                                plain (o + scaled (k * 0.25), 0.23, stepIn (pool, r - 12, k), k % 4 == 0);
+                        }
+                        else if (stage == 6)
+                        {
+                            const auto start = stepIn (pool, r + 7, (bar + twist) % 3 - 1);
+                            const double at[3] { 0.0, 1.5, 3.0 };
+                            for (int i = 0; i < 3; ++i)
+                            {
+                                const auto n = stepIn (pool, start, -i);
+                                bentUp (o + scaled (at[i]), (i == 2 ? scaled (1.0) : scaled (1.25)) - 0.05, n, 2, false);
+                                if (i < 2)
+                                    plain (o + scaled (at[i] + 1.25), 0.23, stepIn (pool, n, 2), false);
+                            }
+                        }
+                        else if (stage == 7)
+                        {
+                            const int cell[3] { 0, 3, 5 };
+                            for (int k = 0; k < 16; ++k)
+                                plain (o + scaled (k * 0.25), 0.23, r + 12 + cell[k % 3], k % 3 == 0);
+                        }
+                        else if (stage == 8)
+                        {
+                            const int cell[3] { 0, 3, 0 };
+                            for (int k = 0; k < 16; ++k)
+                                plain (o + scaled (k * 0.25), 0.23, k % 2 == 0 ? r + 17 : r + 12 + cell[(k / 2) % 3], k % 4 == 0);
+                        }
+                        else if (stage == 9)
+                        {
+                            for (int i = 0; i < 4; ++i)
+                            {
+                                put (o + scaled (i * 1.0), 0.7, r - 13, tAt (o), i == 0, E::bend, 1.0f, false);
+                                put (o + scaled (i * 1.0), 0.7, r - 6, tAt (o), false, E::bend, 1.0f, false);
+                            }
+                        }
+                        else
+                        {
+                            for (int k = 0; k < 16; ++k)
+                                plain (o + scaled (k * 0.25), 0.23, stepIn (pool, r, k / 2), k % 2 == 0);
+                        }
+                    }
+                    endPitch = nearPc (chordAt (total - 0.5).chord.root, mid + 12.0);
+                    endEffect = E::bend;
+                    endAmount = 2.0f;
+                    endPitch -= 2;
+                    if (endPitch < low)
+                    {
+                        endPitch += 2;
+                        endEffect = E::vibrato;
+                        endAmount = p.vibrato;
+                    }
+                }
+                else if (p.writer == Writer::stopStartThrees)
+                {
+                    // Sixteen stages spread over the bars, from the band's rhythms: eighths from the and of one (the second bar
+                    // stopping after three), two-note bends, one note repeated over a second guitar's held octave, three-note
+                    // cells down two octaves, eighths climbing, then sparse held notes with vibrato.
+                    const auto pool = scaleOn (minorT, { 0, 2, 3, 5, 7, 8, 10 });
+                    const auto high0 = (double) low + 22.0 + 2.0 * lift;
+                    const auto nb = juce::jmax (1, (int) std::round (endAt / bpb));
+                    const auto twist = variationSeed % 7;
+                    const auto onRow = [&] (double o, const char* row, auto&& each)
+                    {
+                        auto hit = 0;
+                        for (int s = 0; s < 16; ++s)
+                            if (row[s] == 'x')
+                                each (o + scaled (s * 0.25), s, hit++);
+                    };
+                    const char* sparseRows[3] { "x-----------x-x-", "x-------------xx", "x------xx------x" };
+                    for (int bar = 0; bar < nb; ++bar)
+                    {
+                        const auto o = bar * bpb;
+                        const auto tones = triadOf (o);
+                        const auto r = nearPc (tones[0], high0);
+                        const auto stage = juce::jlimit (0, 15, (bar * 16) / nb);
+                        if (stage < 2)
+                            onRow (o, stage == 0 ? "--x-x-x-x-x-x-x-" : "--x-x-x-x-x-----", [&] (double at, int, int hit)
+                            {
+                                plain (at, 0.46, nearPc (tones[(size_t) ((hit + twist) % 3)], high0 + (hit % 2) * 4.0), hit == 0);
+                            });
+                        else if (stage < 5)
+                            onRow (o, "--x-x---x-x---x-", [&] (double at, int s, int hit)
+                            {
+                                const auto bend = s == 6 || s == 10;
+                                const auto n = stepIn (pool, r, hit % 2);
+                                put (at, (s == 14 ? 0.46 : 0.7), bend ? n - 2 : n, tAt (at), hit == 0, bend ? E::bend : E::none, bend ? 2.0f : 0.0f, false);
+                                put (at, (s == 14 ? 0.46 : 0.7), bend ? n - 2 - 5 : n - 5, tAt (at), false, bend ? E::bend : E::none, bend ? 2.0f : 0.0f, false);
+                            });
+                        else if (stage == 5)
+                            for (int k = 0; k < 8; ++k)
+                                plain (o + scaled (k * 0.5), 0.46, stepIn (pool, r, (k % 4) - 1), k == 0);
+                        else if (stage < 8)
+                        {
+                            const auto n = nearPc (tones[(size_t) (take % 2 == 0 ? 2 : 0)], high0 + 3.0);
+                            onRow (o, "--x-x-----x---x-", [&] (double at, int, int hit) { plain (at, 0.46, n, hit == 0); });
+                            for (const auto at : { 0.0, 1.5, 3.0 })
+                                put (o + scaled (at), (at == 3.0 ? 1.0 : 1.5) - 0.05, n - 12, tAt (o), false, E::none, 0.0f, true);
+                        }
+                        else if (stage < 10)
+                        {
+                            const auto top = stepIn (pool, r + 7, -(stage - 8) * 8);
+                            onRow (o, "xxx-xxx-xxx-xxx-", [&] (double at, int, int hit)
+                            {
+                                const auto cell = hit / 3;
+                                plain (at, 0.23, stepIn (pool, top, -2 * cell - hit % 3), hit % 3 == 0);
+                            });
+                        }
+                        else if (stage == 10)
+                            for (int k = 0; k < 8; ++k)
+                                plain (o + scaled (k * 0.5), 0.46, stepIn (pool, r - 7, k), k == 0);
+                        else
+                        {
+                            const auto* row = sparseRows[(size_t) ((stage + twist) % 3)];
+                            auto starts = std::vector<int>();
+                            for (int s = 0; s < 16; ++s)
+                                if (row[s] == 'x')
+                                    starts.push_back (s);
+                            for (size_t i = 0; i < starts.size(); ++i)
+                            {
+                                const auto next = i + 1 < starts.size() ? starts[i + 1] : 16;
+                                const auto n = nearPc (tones[(size_t) ((i + (size_t) bar) % 3)], high0 + 2.0);
+                                held (o + scaled (starts[i] * 0.25), (next - starts[i]) * 0.25 - 0.05, n, (next - starts[i]) >= 4 ? E::vibrato : E::none, (next - starts[i]) >= 4 ? p.vibrato : 0.0f);
+                            }
+                        }
+                    }
+                    endPitch = nearPc (chordAt (total - 0.5).chord.root, high0);
+                }
+                else if (p.writer == Writer::pickupPushes)
+                {
+                    // Twelve stages spread over the bars, a ballad: the fifth held, two sixteenths and a quarter on the minor
+                    // third, the root on four; a long sixth and an arpeggio up; the fourth held over a note under; a third bent up
+                    // from below and a step down with a pickup of the fifth; the first two again; nearly silent bars, a note
+                    // pushed on the last sixteenth, climbing an octave; the top with a triplet turn; a triplet fall home; low.
+                    const auto mid = (double) low + 12.0 + 2.0 * lift;
+                    const auto nb = juce::jmax (1, (int) std::round (endAt / bpb));
+                    const auto pool = scaleOn (minorT, { 0, 2, 3, 5, 7, 8, 10 });
+                    const auto tonic = nearPc (minorT, mid);
+                    const auto eg = runGrid (1.0 / 3.0);
+                    const auto twist = variationSeed % 7;
+                    auto pushes = 0;
+                    for (int bar = 0; bar < nb; ++bar)
+                    {
+                        const auto o = bar * bpb;
+                        const auto stage = juce::jlimit (0, 11, (bar * 12) / nb);
+                        const auto t = tonic;
+                        if (stage == 0 || stage == 4)
+                        {
+                            held (o, scaled (1.5) - 0.05, t + (take % 2 == 0 ? 7 : 5), E::vibrato, p.vibrato);
+                            plain (o + scaled (1.5), 0.23, t + 3, true);
+                            plain (o + scaled (1.75), 0.23, t + 3, false);
+                            plain (o + scaled (2.0), scaled (1.0) - 0.05, t + 3, false);
+                            held (o + scaled (3.0), scaled (1.0) - 0.05, t + 12, E::vibrato, p.vibrato);
+                        }
+                        else if (stage == 1 || stage == 5)
+                        {
+                            held (o, scaled (2.0) - 0.05, t + 8, E::vibrato, p.vibrato);
+                            const int up[4] { 8, 12, 15, 19 };
+                            for (int i = 0; i < 4; ++i)
+                                plain (o + scaled (2.0 + i * 0.5), 0.46, t + up[i] - (twist % 3 == 2 && i == 3 ? 12 : 0), i == 0);
+                        }
+                        else if (stage == 2)
+                        {
+                            held (o, scaled (2.5) - 0.05, t + 5, E::vibrato, p.vibrato);
+                            plain (o + scaled (2.5), scaled (1.5) - 0.05, t + 3, false);
+                        }
+                        else if (stage == 3)
+                        {
+                            bentUp (o, scaled (2.5) - 0.05, nearPc (triadOf (o)[1], mid + 3.0), 1, false);
+                            plain (o + scaled (2.5), scaled (0.75) - 0.05, stepIn (pool, nearPc (triadOf (o)[1], mid + 3.0), -1), false);
+                            for (int k = 0; k < 3; ++k)
+                                plain (o + scaled (3.25 + k * 0.25), 0.23, t + 7, k == 0);
+                        }
+                        else if (stage < 9)
+                        {
+                            const auto n = stepIn (pool, t + 7, 2 + pushes * (1 + twist % 2));
+                            ++pushes;
+                            held (o + scaled (3.75), 1.0, n, E::vibrato, p.vibrato);
+                        }
+                        else if (stage == 9)
+                        {
+                            const auto top = stepIn (pool, t + 7, 3 + pushes * (1 + twist % 2));
+                            plain (o + scaled (1.0), 0.23, stepIn (pool, top, -1), true);
+                            plain (o + scaled (1.25), 0.23, stepIn (pool, top, -1), false);
+                            held (o + scaled (1.5), scaled (1.5) - 0.05, top, E::vibrato, p.vibrato);
+                            const int turn[3] { 1, 0, -1 };
+                            auto x = o + scaled (3.0);
+                            for (int k = 0; k < 3 && x < o + bpb - 1.0e-6; ++k, x += eg)
+                                plain (x, eg - 0.02, stepIn (pool, top, turn[k]), k == 0);
+                        }
+                        else if (stage == 10)
+                        {
+                            const auto tones = triadOf (o);
+                            auto x = o;
+                            for (int k = 0; k < 12 && x < o + bpb - 1.0e-6; ++k, x += eg)
+                                plain (x, eg - 0.02, nearPc (tones[(size_t) (2 - k % 3)], mid + 19.0 - 2.0 * k), k % 3 == 0);
+                        }
+                        else
+                        {
+                            held (o, scaled (2.5) - 0.05, nearPc (triadOf (o)[0], mid - 5.0), E::vibrato, p.vibrato);
+                            plain (o + scaled (3.0), 0.46, nearPc (triadOf (o)[0], mid - 5.0) + 2, false);
+                            plain (o + scaled (3.5), 0.46, nearPc (triadOf (o)[0], mid - 5.0) + 3, false);
+                        }
+                    }
+                    endPitch = nearPc (chordAt (total - 0.5).chord.root, mid);
                 }
                 endAt = juce::jlimit (0.0, juce::jmax (0.0, total - 0.25), endAt);
                 clear (endAt);

@@ -2,6 +2,21 @@
 
 Each version's notes appear on its GitHub Release page.
 
+## 0.299.0
+
+**Round thirteen, the last part: seven new solo styles** from the owner's newest songs' solos (shapes only, our own names). With the lead lane on, pick them from its Solo Style menu:
+
+- **SPARSE CRIES, A LICK THREE TIMES, A TRILL.** High cries a note or two a bar, each bent a half step into a chord tone; one lick a bar (the ninth and the root in eighths, a blues turn down); one note on the off-beat sixteenths; a climb; a bar of a half-step trill; a fall; then winding down to the root.
+- **STUTTERED HIGH SIXTEENTHS IN THREES.** High sixteenths with a rest every third step, so the line falls in three-note cells across the beat, shuffling among neighbouring notes, even and unbent; the last bar two notes and silence.
+- **LONG FIRST NOTE, PICKUPS TO THE PEAKS.** One high note held for bars, then two-bar phrases: four sixteenths up into a peak on the downbeat, held longer each time it comes back, a line falling to a held lower note; a long last note and a fast fall to the low register.
+- **HELD PEAKS, TRIPLET FALLS, A CLIMB OUT.** High notes held with vibrato, then falls in sixteenths and sixteenth triplets; a run up into the top, the peak re-struck in triplets, a two-octave fall, and a climb out in eighth triplets to the top.
+- **BENT DYADS, RUNS, A CYCLING CELL, A CLIMB.** Bent two-note stabs, a held dyad let down, one note bent in 3+3+2, runs down and up, held bends stepping down with grace notes, a three-note cell over a pedal, low bent stabs and a doubled climb to the top.
+- **STOP-START RIFFING, THREES DOWN THE NECK.** A solo built from the band's rhythms: eighths from the and of one that stop short, two-note bends, one note repeated over a second guitar's held octave, three-note cells down two octaves, a climb, then sparse held notes.
+- **PICKUP NOTES, HIGH PUSHES, A TRIPLET FALL.** A short ballad solo: the fifth held, the minor third, the root; a long sixth and an arpeggio up; nearly silent bars with one note pushed on each bar's last sixteenth, climbing an octave; the top with a triplet turn; a triplet fall home.
+- Fixed: a test of the update helper failed on GitHub's Linux machine, so 0.297.1 and 0.298.0 have no Linux download; this one does.
+
+The songs' thirty-second runs and very fast slides are written as sixteenths (the instruments' shortest note), and the second guitar's octave goes to the lead lane's second track. That finishes round thirteen. Can't be checked here: how they sound.
+
 ## 0.298.0
 
 **Round thirteen's shared lane options: 27 of them** from the owner's newest songs, shapes only, our own names. Every section type can now use these in its lane menus (after its own options; the bass ones stay in front of LOCKED WITH THE KICK). Twenty-five are new; two are drum options of round thirteen's own types, shared exactly as they play there (two of the songs' kit parts were the same as those):

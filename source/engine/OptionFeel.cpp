@@ -283,6 +283,13 @@ namespace pr7s
         // (0.207.0) Round six's styles by what they are (their names would put several in the wrong place).
         switch (style)
         {
+            // (0.299.0) round thirteen's styles
+            case SoloStyle::sparseCriesLickTrill: case SoloStyle::longNotePickupsToPeaks: case SoloStyle::pickupNotesHighPushes: case SoloStyle::stopStartRiffingThrees:
+                return "MELODIC";
+            case SoloStyle::stutteredSixteenthsInThrees: case SoloStyle::heldPeaksTripletFalls:
+                return "FAST RUNS & CELLS";
+            case SoloStyle::bentDyadsCyclingCell:
+                return "BENDS";
             // (0.270.0) round twelve's styles
             case SoloStyle::cellsTurnsSweepsBarByBar: case SoloStyle::runsThenASweepOnEveryChord: case SoloStyle::heldFlutterDiminishedCells:
                 return "FAST RUNS & CELLS";

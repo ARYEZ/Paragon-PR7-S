@@ -40,7 +40,8 @@ namespace
         return s == SoloStyle::trillThenHold || s == SoloStyle::wahWaves || s == SoloStyle::cellsUpShakeTheTop || s == SoloStyle::stopTimeDoubleStops
             || s == SoloStyle::unpluggedPentatonicStream || s == SoloStyle::seesawAndRing || s == SoloStyle::panelsOverTheChug
             || s == SoloStyle::tremoloThenFlurry   // (0.246.0: the tremolo first, as its song)
-            || s == SoloStyle::dottedRepeatsWholeTone || s == SoloStyle::repeatedNotesDownTheScale;   // (0.260.0: busiest first, as their songs)
+            || s == SoloStyle::dottedRepeatsWholeTone || s == SoloStyle::repeatedNotesDownTheScale   // (0.260.0: busiest first, as their songs)
+            || s == SoloStyle::stutteredSixteenthsInThrees || s == SoloStyle::stopStartRiffingThrees;   // (0.299.0: even all through, as their songs)
     }
 
     // (0.207.0) The last note (as sounded) round six's styles choose over amBars (A minor; the last chord E major), as
@@ -79,7 +80,7 @@ namespace
 
 TEST_CASE ("0.66.0: solo style names are ours, round trip, and never a player's", "[solo][solostyles]")
 {
-    REQUIRE (soloStyles().size() == 140);   // (0.207.0: twenty more; 0.162.0: eight more; 0.136.0: seven more) (0.116.0: ten more; 0.128.0: four more; 0.129.0: seven more; 0.133.0: eleven more; 0.134.0: fifteen more; 0.135.0: twenty-one more)
+    REQUIRE (soloStyles().size() == 147);   // (0.207.0: twenty more; 0.162.0: eight more; 0.136.0: seven more) (0.116.0: ten more; 0.128.0: four more; 0.129.0: seven more; 0.133.0: eleven more; 0.134.0: fifteen more; 0.135.0: twenty-one more)
     CHECK (soloStyles().front() == SoloStyle::automatic);
     for (const auto s : soloStyles())
     {
@@ -524,7 +525,7 @@ namespace
 
 TEST_CASE ("0.116.0: the new solo styles are there, with our names", "[solo][solostyles][solo116]")
 {
-    REQUIRE (soloStyles().size() == 140);   // (0.207.0: twenty more; 0.162.0: eight more; 0.128.0: four more; 0.129.0: seven more; 0.133.0: eleven more; 0.134.0: fifteen more)
+    REQUIRE (soloStyles().size() == 147);   // (0.207.0: twenty more; 0.162.0: eight more; 0.128.0: four more; 0.129.0: seven more; 0.133.0: eleven more; 0.134.0: fifteen more)
     for (const auto* name : { "SINGING BENDS", "SHUFFLE CONVERSATION", "SLOW BUILD WITH RAKES", "FALLING MAJOR MELODY", "SUNG IN THE GAPS",
                               "ROLLING SEQUENCES", "LAID-BACK SWEET BENDS", "THEME EVERY ROUND", "TWO SPEEDS", "LICK TWICE TO END" })
         CHECK (soloStyleNamed (name) != SoloStyle::automatic);
@@ -2226,7 +2227,7 @@ namespace
 
 TEST_CASE ("0.207.0: round six's solo styles are there, with our names and BY STYLE's metalcore takes", "[solo][solostyles][solo207]")
 {
-    REQUIRE (soloStyles().size() == 140);
+    REQUIRE (soloStyles().size() == 147);
     for (const auto* name : { "HOLD, PEDAL, TWIN, STORM", "PANELS OVER THE CHUG", "SEQUENCE SOLO, THEN TWIN ARPEGGIOS", "TRILL, THEN HOLD",
                               "WAH WAVES", "MAJOR RUB OVER A MINOR RIFF", "OCTAVE LEAPS & CRIES", "LATE CALLS, BENT HOME",
                               "CELLS UP, SHAKE THE TOP", "STOP-TIME DOUBLE STOPS", "PICKUP INTO CHORD STABS, RUNS TO LAND",
@@ -2798,6 +2799,90 @@ TEST_CASE ("0.270.0: round twelve's solo styles", "[solo][solostyles][solo270]")
                     count += n.beat >= bar * 4.0 - 1.0e-6 && n.beat < bar * 4.0 + 4.0 - 1.0e-6 ? 1 : 0;
                 CHECK (count == 16);
             }
+        }
+    }
+    for (const auto s : styles)
+    {
+        CHECK (soloStyleNamed (soloStyleName (s)) == s);
+        CHECK (soloGroupOrder().contains (soloGroupOf (s)));
+    }
+}
+
+TEST_CASE ("0.299.0: round thirteen's solo styles", "[solo][solostyles][solo299]")
+{
+    const auto spans = amBars (16);
+    const auto& tuning = GuitarTuning::all()[0];
+    const SoloStyle styles[] { SoloStyle::sparseCriesLickTrill, SoloStyle::stutteredSixteenthsInThrees, SoloStyle::longNotePickupsToPeaks,
+                               SoloStyle::heldPeaksTripletFalls, SoloStyle::bentDyadsCyclingCell, SoloStyle::stopStartRiffingThrees,
+                               SoloStyle::pickupNotesHighPushes };
+    const auto notesIn = [] (const LineIdea& idea, double from, double to)
+    {
+        int count = 0;
+        for (const auto& n : idea.notes)
+            count += n.beat >= from - 1.0e-6 && n.beat < to - 1.0e-6 ? 1 : 0;
+        return count;
+    };
+    for (int variation = 0; variation < 3; ++variation)
+    {
+        INFO ("variation " << variation);
+        std::set<juce::String> seen;
+        for (const auto s : styles)
+        {
+            INFO (soloStyleName (s));
+            const auto solo = composeSolo (s, spans, 4.0, tuning, {}, variation);
+            REQUIRE (solo.notes.size() >= 20u);
+            juce::String k;
+            for (const auto& n : solo.notes)
+            {
+                CHECK (n.beat >= 0.0);
+                CHECK (n.beat + n.length <= 64.0 + 1.0e-6);
+                CHECK (n.length >= 0.12);
+                k << n.pitch << "@" << juce::roundToInt (n.beat * 96.0) << ";";
+            }
+            CHECK (seen.insert (k).second);
+        }
+        // The stutter: no note on the third sixteenth of any three, the first bar's row --x-xx-xx-xx-xx- or its turn.
+        {
+            const auto solo = composeSolo (SoloStyle::stutteredSixteenthsInThrees, spans, 4.0, tuning, {}, variation);
+            for (const auto& n : solo.notes)
+                CHECK ((n.effect == LineNote::Effect::none || n.beat >= 60.0 - 1.0e-6));
+            const auto first = notesIn (solo, 0.0, 4.0);
+            CHECK ((first == 9 || first == 12));
+        }
+        // The sparse cries: the first bars one to three notes each.
+        {
+            const auto solo = composeSolo (SoloStyle::sparseCriesLickTrill, spans, 4.0, tuning, {}, variation);
+            for (int bar = 0; bar < 5; ++bar)
+            {
+                const auto count = notesIn (solo, bar * 4.0, bar * 4.0 + 4.0);
+                CHECK (count >= 1);
+                CHECK (count <= 3);
+            }
+        }
+        // The long first note: one note alone over the first bar.
+        CHECK (notesIn (composeSolo (SoloStyle::longNotePickupsToPeaks, spans, 4.0, tuning, {}, variation), 0.0, 4.0) == 1);
+        // Bent dyads: two notes bent together on the and of one.
+        {
+            const auto solo = composeSolo (SoloStyle::bentDyadsCyclingCell, spans, 4.0, tuning, {}, variation);
+            int bentThere = 0;
+            for (const auto& n : solo.notes)
+                bentThere += std::abs (n.beat - 0.5) < 1.0e-6 && n.effect == LineNote::Effect::bend ? 1 : 0;
+            CHECK (bentThere == 2);
+        }
+        // Stop-start: the first bar's eighths from the and of one, and a second guitar's octave somewhere.
+        {
+            const auto solo = composeSolo (SoloStyle::stopStartRiffingThrees, spans, 4.0, tuning, {}, variation);
+            CHECK (notesIn (solo, 0.0, 0.5) == 0);
+            CHECK (notesIn (solo, 0.5, 4.0) == 7);
+            CHECK (std::count_if (solo.notes.begin(), solo.notes.end(), [] (const LineNote& n) { return n.harmony; }) >= 3);
+        }
+        // The ballad: nearly silent bars, a note pushed on the bar's last sixteenth.
+        {
+            const auto solo = composeSolo (SoloStyle::pickupNotesHighPushes, spans, 4.0, tuning, {}, variation);
+            int pushes = 0;
+            for (const auto& n : solo.notes)
+                pushes += std::abs (std::fmod (n.beat, 4.0) - 3.75) < 1.0e-6 && n.length > 0.5 ? 1 : 0;
+            CHECK (pushes >= 2);
         }
     }
     for (const auto s : styles)

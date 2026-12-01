@@ -200,14 +200,22 @@ TEST_CASE ("0.296.0: the Linux helper waits for the process, copies, starts the 
     to.getChildFile ("prog").replaceWithText ("old");
     to.getChildFile ("keep.txt").replaceWithText ("mine");
 
-    juce::ChildProcess sleeper;   // (a process the helper must wait for)
-    REQUIRE (sleeper.start ("sleep 1"));
+    juce::ChildProcess sleeper;   // (a process the helper must wait for: it says its own id first, then sleeps)
+    REQUIRE (sleeper.start (juce::StringArray { "/bin/sh", "-c", "echo $$; exec sleep 1" }));
     HelperPlan plan;
     plan.copies.push_back ({ from, to });
-    // The sleeper's id: the newest "sleep 1" child of ours.
-    juce::ChildProcess finder;
-    REQUIRE (finder.start (juce::StringArray { "pgrep", "-n", "-P", juce::String (currentProcessId()), "sleep" }));
-    const auto sleeperId = finder.readAllProcessOutput().trim().getIntValue();
+    // (0.298.0: read from the sleeper itself. pgrep on its parent found nothing on CI's Linux runner.)
+    juce::String said;
+    char buffer[1];   // (one byte at a time: JUCE reads the pipe with fread, which waits for the whole buffer or the end)
+    for (int i = 0; i < 100 && ! said.containsChar ('\n'); ++i)
+    {
+        const auto got = sleeper.readProcessOutput (buffer, (int) sizeof (buffer));
+        if (got > 0)
+            said += juce::String::fromUTF8 (buffer, got);
+        else
+            juce::Thread::sleep (10);
+    }
+    const auto sleeperId = said.trim().getIntValue();
     REQUIRE (sleeperId > 0);
     plan.waitForPid = sleeperId;
     plan.thenStart = to.getChildFile ("prog");
