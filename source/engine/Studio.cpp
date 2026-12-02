@@ -119,7 +119,7 @@ namespace pr7s
                 return { data, &data->sound };
             return nullptr;
         });
-        engine.setWarpSource ([this] (const Part& part, const TempoMap& tempo) { return getWarpedSound (part, tempo); });
+        engine.setWarpSource ([this] (const Part& part, const TempoMap& tempo) { return warpForEngine (part, tempo); });
         engine.setSoundStamp ([this] (const juce::String& file) { return soundStampOf (file); });
         if (withDevices)
         {
@@ -256,6 +256,7 @@ namespace pr7s
 
     Studio::~Studio()
     {
+        stopWarpThread();   // (0.308.0)
         if (pr7dReading != nullptr && pr7dReading->thread.joinable())
             pr7dReading->thread.join();   // (0.112.1)
         padPlayer.onPerform = nullptr;
@@ -528,9 +529,16 @@ namespace pr7s
             return;
         // The recent steps only (the last few: where a stray write would land), as plain copies.
         undoParts.assign (undoStates.size(), {});
+        undoLanes.assign (undoStates.size(), {});
         for (size_t i = undoStates.size() > 6 ? undoStates.size() - 6 : 0; i < undoStates.size(); ++i)
+        {
             for (const auto& track : undoStates[i].tracks)
+            {
                 undoParts[i].push_back (track.parts.get());
+                undoLanes[i].push_back (track.automation.get());
+            }
+            undoLanes[i].push_back (undoStates[i].masterAutomation.get());
+        }
     }
 
     void Studio::checkUndoSharing()
@@ -544,6 +552,19 @@ namespace pr7s
             auto same = undoParts[i].size() == undoStates[i].tracks.size();
             for (size_t t = 0; same && t < undoStates[i].tracks.size(); ++t)
                 same = undoParts[i][t] == undoStates[i].tracks[t].parts.get();
+            // (0.308.0) The automation lanes, shared the same way.
+            auto lanesSame = undoLanes.size() == undoStates.size() && undoLanes[i].size() == undoStates[i].tracks.size() + 1;
+            for (size_t t = 0; lanesSame && t < undoStates[i].tracks.size(); ++t)
+                lanesSame = undoLanes[i][t] == undoStates[i].tracks[t].automation.get();
+            if (lanesSame)
+                lanesSame = undoLanes[i].back() == undoStates[i].masterAutomation.get();
+            if (! lanesSame)
+            {
+                std::fprintf (stderr, "\n*** An undo step's automation changed after it was kept (step %d of %d): something wrote "
+                                      "through an AutomationLane& kept across a copy of the song (0.308.0's shared lanes).\n",
+                              (int) i, (int) undoStates.size());
+                std::abort();
+            }
             if (! same)
             {
                 std::fprintf (stderr, "\n*** An undo step's parts changed after it was kept (step %d of %d): something wrote "
@@ -556,7 +577,7 @@ namespace pr7s
 
     // The lanes and their points as they were; which are shown, and the R and
     // W, stay as they are now (how the screen is, not the song).
-    void Studio::restoreLanes (std::vector<AutomationLane>& lanes, const std::vector<AutomationLane>& then)
+    void Studio::restoreLanes (LaneList& lanes, const std::vector<AutomationLane>& then)
     {
         auto restored = then;
         for (auto& lane : restored)
@@ -4353,7 +4374,7 @@ namespace pr7s
     }
 
     //==========================================================================
-    std::vector<AutomationLane>* Studio::lanesOf (int busId)
+    LaneList* Studio::lanesOf (int busId)
     {
         if (busId == Engine::masterBus)
             return &project.masterAutomation;
@@ -4363,7 +4384,11 @@ namespace pr7s
 
     const std::vector<AutomationLane>* Studio::getAutomation (int busId) const
     {
-        return const_cast<Studio*> (this)->lanesOf (busId);
+        // (0.308.0: read through the const list, so the lanes shared with the undo history aren't copied)
+        if (busId == Engine::masterBus)
+            return &project.masterAutomation.get();
+        const auto* track = project.findTrack (busId);
+        return track != nullptr ? &track->automation.get() : nullptr;
     }
 
     bool Studio::isAutomationOpen (int busId) const
@@ -4585,7 +4610,7 @@ namespace pr7s
 
     void Studio::showAllUsedAutomation()
     {
-        const auto showUsed = [] (std::vector<AutomationLane>& lanes, bool& open)
+        const auto showUsed = [] (LaneList& lanes, bool& open)
         {
             for (auto& lane : lanes)
                 if (! lane.points.empty())
@@ -5115,7 +5140,7 @@ namespace pr7s
     void Studio::showAutomationGroup (AutomationSettings::Group group, bool usedOnly)
     {
         // Every track's lanes of that kind (volume, pan, mute; sends and plug-in knobs: those it has lanes for).
-        const auto show = [&] (int busId, std::vector<AutomationLane>& lanes, bool& open)
+        const auto show = [&] (int busId, LaneList& lanes, bool& open)
         {
             auto any = false;
             for (auto& lane : lanes)
@@ -5152,7 +5177,7 @@ namespace pr7s
 
     void Studio::insertGone (int busId, int slot, bool shiftUp)
     {
-        const auto fix = [slot, shiftUp] (std::vector<AutomationLane>& lanes)
+        const auto fix = [slot, shiftUp] (LaneList& lanes)
         {
             lanes.erase (std::remove_if (lanes.begin(), lanes.end(), [slot] (const AutomationLane& l)
             {
@@ -5184,6 +5209,7 @@ namespace pr7s
         fixIn (project);
         for (auto& state : undoStates)
             fixIn (state);
+        noteUndoParts();   // (0.308.0: the history changed on purpose, its shared lanes given their own copies)
     }
 
     void Studio::setMasterVolume (float db, bool undoable)
@@ -5794,6 +5820,7 @@ namespace pr7s
         for (auto& state : undoStates)
             if (! track->isAudio() && ! track->isChannel())
                 dropInstrumentLanes (state);
+        noteUndoParts();   // (0.308.0: on purpose)
 
         // The preset's settings.
         const auto apply = [&preset] (Track& t)
@@ -6946,7 +6973,7 @@ namespace pr7s
             if (! part.warp.empty())
                 part.warp.back().beat = part.length, part.warp.front().beat = 0.0;
         };
-        const auto moveLanes = [&] (std::vector<AutomationLane>& lanes)
+        const auto moveLanes = [&] (LaneList& lanes)
         {
             for (auto& lane : lanes)
             {
@@ -7820,6 +7847,115 @@ namespace pr7s
         if (data == nullptr)
             return nullptr;
         return warpRenderer.render (part, data->sound, data->sampleRate, tempo);
+    }
+
+    std::shared_ptr<const juce::AudioBuffer<float>> Studio::warpForEngine (const Part& part, const TempoMap& tempo)
+    {
+        if (! asyncWarp || exportJob != nullptr || rendering)
+            return getWarpedSound (part, tempo);
+        const auto signature = variSignature (part.audioFile);
+        if (auto& known = warpedVariSignatures[part.audioFile]; known != signature)
+        {
+            warpRenderer.forgetFile (part.audioFile);
+            known = signature;
+        }
+        const auto data = getHeardAudio (part.audioFile);
+        if (data == nullptr || ! part.isWarped() || data->sound.getNumSamples() == 0)
+            return nullptr;
+        auto key = WarpRenderer::keyOf (part, data->sampleRate, tempo);
+        if (auto found = warpRenderer.find (key))
+        {
+            lastWarped[part.id] = { part.audioFile, found };
+            return found;
+        }
+        if (warpPending.insert (key).second)
+        {
+            {
+                const std::lock_guard<std::mutex> lock (warpJobsLock);
+                warpQueue.push_back ({ key, part, data, tempo, nullptr });
+            }
+            if (! warpThread.joinable())
+                warpThread = std::thread ([this] { stretchWarps(); });
+            warpWake.notify_one();
+        }
+        if (const auto last = lastWarped.find (part.id); last != lastWarped.end() && last->second.file == part.audioFile)
+            return last->second.sound;   // (the stretch it played before the change, until the new one's made)
+        return nullptr;
+    }
+
+    void Studio::stretchWarps()
+    {
+        for (;;)
+        {
+            WarpJob job;
+            {
+                std::unique_lock<std::mutex> lock (warpJobsLock);
+                warpWake.wait (lock, [this] { return warpStop || ! warpQueue.empty(); });
+                if (warpStop)
+                    return;
+                job = std::move (warpQueue.front());
+                warpQueue.pop_front();
+            }
+            {
+                const juce::ScopedNoDenormals noDenormals;
+                // Pieces made from another version of this recording (an ORACLE edit) aren't used again.
+                auto& seen = warpJobData[job.part.audioFile];
+                if (seen != job.data)
+                {
+                    warpJobRenderer.forgetFile (job.part.audioFile);
+                    seen = job.data;
+                }
+                job.result = warpJobRenderer.render (job.part, job.data->sound, job.data->sampleRate, job.tempo);
+            }
+            const std::lock_guard<std::mutex> lock (warpJobsLock);
+            warpDone.push_back (std::move (job));
+        }
+    }
+
+    bool Studio::takeFinishedWarps()
+    {
+        std::vector<WarpJob> done;
+        {
+            const std::lock_guard<std::mutex> lock (warpJobsLock);
+            done.swap (warpDone);
+        }
+        auto taken = false;
+        for (auto& job : done)
+        {
+            warpPending.erase (job.key);
+            // Made from the recording as it still sounds: kept, and the engine told its clips' sound is new.
+            if (job.result == nullptr || getHeardAudio (job.part.audioFile) != job.data)
+                continue;
+            warpRenderer.keep (job.key, job.result, job.part.audioFile);
+            soundStamps[job.part.audioFile].stamp = ++lastSoundStamp;
+            taken = true;
+        }
+        return taken;
+    }
+
+    void Studio::stopWarpThread()
+    {
+        {
+            const std::lock_guard<std::mutex> lock (warpJobsLock);
+            warpStop = true;
+            warpQueue.clear();
+        }
+        warpWake.notify_all();
+        if (warpThread.joinable())
+            warpThread.join();
+    }
+
+    bool Studio::waitForWarpsForTests (int timeoutMs)
+    {
+        const auto until = juce::Time::getMillisecondCounter() + (juce::uint32) timeoutMs;
+        while (! warpPending.empty() && juce::Time::getMillisecondCounter() < until)
+        {
+            if (takeFinishedWarps() && exportJob == nullptr)
+                engine.update (project);
+            if (! warpPending.empty())
+                juce::Thread::sleep (2);
+        }
+        return warpPending.empty();
     }
 
     std::vector<double> Studio::getHitpoints (const juce::String& recording)
@@ -9078,6 +9214,12 @@ namespace pr7s
             mediaBay->saveIfDue();   // (0.57.1: ratings and tags written once the edits stop)
         if (rendering || exportJob != nullptr)
             return;
+        if (takeFinishedWarps() && exportJob == nullptr)
+        {
+            // (0.308.0) A stretch made on its thread: the engine given it (the song, or what the composer plays).
+            auto heard = composerAudition.has_value() ? composerAuditionCopy() : std::nullopt;
+            engine.update (heard.has_value() ? *heard : project);
+        }
         backupIfDue();   // (0.72.0: AUTO-SAVE)
         if (++pr7dLinkTicks % 15 == 0)
             readPr7dEdits();   // (0.108.0: edits made in PR7-D's song track, about twice a second)
@@ -15441,6 +15583,7 @@ namespace pr7s
         warpedVariSignatures.clear();
         soundStamps.clear();
         warpRenderer.clear();
+        lastWarped.clear();   // (0.308.0)
     }
 
     void Studio::mixOnly (bool onlyTheMix)
@@ -16103,7 +16246,7 @@ namespace pr7s
             }
 
             // 7. Automation, every lane (tracks' and the master's), points and trims.
-            const auto carryLanes = [&carries] (std::vector<AutomationLane>& lanes)
+            const auto carryLanes = [&carries] (LaneList& lanes)
             {
                 for (auto& lane : lanes)
                 {
@@ -16497,14 +16640,15 @@ namespace pr7s
 
     //==========================================================================
     // Linked copies (0.91.0)
-    Studio::SectionContent Studio::sectionContent (const SectionPlace& place) const
+    Studio::SectionContent Studio::sectionContent (const SectionPlace& place, const std::set<int>* only) const
     {
         SectionContent content;
         const auto tempo = project.tempoMap();
         for (const auto& track : project.tracks)
         {
-            if (track.frozen || track.isChannel())
+            if (track.frozen || track.isChannel() || (only != nullptr && only->count (track.id) == 0))
                 continue;
+            ++linkTracksSliced;
             auto& slices = content.tracks.emplace_back (track.id, std::vector<Part> {}).second;
             for (const auto& part : track.parts)
                 if (auto piece = slice (part, place.start, place.end, tempo))
@@ -16606,8 +16750,25 @@ namespace pr7s
         return true;
     }
 
+    std::optional<std::set<int>> Studio::changedLinkTracks (const LinkInputs& a, const LinkInputs& b)
+    {
+        if (a.tracks.size() != b.tracks.size() || a.bpm != b.bpm || a.tempoOn != b.tempoOn || a.tempo != b.tempo
+            || a.numerator != b.numerator || a.denominator != b.denominator || a.blocks != b.blocks)
+            return std::nullopt;
+        std::set<int> changed;
+        for (size_t i = 0; i < a.tracks.size(); ++i)
+        {
+            if (a.tracks[i].id != b.tracks[i].id || a.tracks[i].skipped != b.tracks[i].skipped)
+                return std::nullopt;
+            if (! a.tracks[i].parts.sharesWith (b.tracks[i].parts) && ! (a.tracks[i].parts.empty() && b.tracks[i].parts.empty()))
+                changed.insert (a.tracks[i].id);
+        }
+        return changed;
+    }
+
     void Studio::syncLinkedSections()
     {
+        linkTracksSliced = 0;
         // (0.173.0) No linked blocks: nothing to keep. The music they're made of all as last seen (every track's
         // parts the very same list): the snapshots still hold, so nothing is sliced again. It re-sliced every
         // linked block's every part on every undo step (a fader's release, a mute, a rename: ~2 ms on a big song).
@@ -16623,6 +16784,31 @@ namespace pr7s
         auto inputs = currentLinkInputs();
         if (! linksReset && linkInputs.has_value() && sameLinkInputs (*linkInputs, inputs))
             return;
+        // (0.308.0) The blocks, tempo and signature as last seen, the same tracks: only the tracks whose music
+        // changed are sliced again (an edit on one track sliced every track of every linked block); the others'
+        // snapshots still hold, and a track unchanged everywhere has nothing to copy.
+        std::optional<std::set<int>> only;
+        if (! linksReset && linkInputs.has_value())
+            only = changedLinkTracks (*linkInputs, inputs);
+        const auto* onlyTracks = only.has_value() ? &*only : nullptr;
+        const auto merged = [this] (int blockId, SectionContent part)
+        {
+            // A snapshot: the last one's tracks with the ones sliced now in their place, and the chords now.
+            const auto old = linkSnapshots.find (blockId);
+            if (old == linkSnapshots.end())
+                return part;
+            auto out = old->second;
+            out.chords = std::move (part.chords);
+            for (auto& [id, parts] : part.tracks)
+            {
+                auto found = std::find_if (out.tracks.begin(), out.tracks.end(), [id = id] (const auto& t) { return t.first == id; });
+                if (found != out.tracks.end())
+                    found->second = std::move (parts);
+                else
+                    out.tracks.emplace_back (id, std::move (parts));
+            }
+            return out;
+        };
         const auto& blocks = project.songSections.blocks;
         const auto places = getSongSectionPlaces();
         std::map<int, std::vector<int>> groups;
@@ -16648,7 +16834,7 @@ namespace pr7s
                 std::vector<const SectionContent*> before;
                 for (const auto i : members)
                 {
-                    now.push_back (sectionContent (places[(size_t) i]));
+                    now.push_back (sectionContent (places[(size_t) i], onlyTracks));
                     const auto seen = linkSnapshots.find (blocks[(size_t) i].id);
                     before.push_back (seen == linkSnapshots.end() ? nullptr : &seen->second);
                 }
@@ -16751,11 +16937,15 @@ namespace pr7s
                 {
                     const auto id = blocks[(size_t) i].id;
                     if (const auto kept = sliced.find (id); ! anyWritten && kept != sliced.end())
-                        seen[id] = std::move (kept->second);
+                        seen[id] = onlyTracks != nullptr ? merged (id, std::move (kept->second)) : std::move (kept->second);
                     else
-                        seen[id] = sectionContent (places[(size_t) i]);
+                        seen[id] = onlyTracks != nullptr ? merged (id, sectionContent (places[(size_t) i], onlyTracks))
+                                                         : sectionContent (places[(size_t) i]);
                 }
         linkSnapshots = std::move (seen);
+        // (0.308.0) The parts written in numbered now (changed() would number them after this, and the next look
+        // would find those tracks changed: their lists no longer the ones noted here).
+        numberParts();
         // What they were made from: after writing into the links, the song as it is now.
         linkInputs = currentLinkInputs();
     }

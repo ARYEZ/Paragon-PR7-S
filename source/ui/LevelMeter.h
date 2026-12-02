@@ -29,6 +29,11 @@ public:
     // lit too (below 0: none). Vertical: from the bottom up; else from the
     // left. `pitch`: a segment every so many pixels.
     static void paintSegments (juce::Graphics&, juce::Rectangle<float> area, float lit, float held, bool vertical = true, float pitch = 3.0f);
+    // (0.308.0) paintSegments draws from two kept pictures of the meter (every segment off, every segment lit)
+    // made once per size and screen scale: the unlit picture, then the lit one over the lit stretch and the held
+    // segment. This draws every segment one by one, as before (what the pictures are made with; tests compare).
+    static void paintSegmentsDirect (juce::Graphics&, juce::Rectangle<float> area, float lit, float held, bool vertical = true, float pitch = 3.0f);
+    static int getPicturesMade() noexcept;
 
     // A meter's reading as it's shown: falling back after a peak, and the
     // peak held for a moment. Fed 30 times a second.

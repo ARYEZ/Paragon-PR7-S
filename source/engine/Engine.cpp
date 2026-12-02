@@ -960,14 +960,14 @@ namespace pr7s
                                 && built.fades == fadesNow && built.tempo == tempo.getEvents() && built.rate == sampleRate
                                 && built.sounds.size() == track.parts.size() && built.stamps.size() == track.parts.size();
                     for (size_t i = 0; same && i < track.parts.size(); ++i)
-                        if (built.sounds[i] != nullptr)
-                        {
-                            const auto& part = std::as_const (track.parts)[i];
-                            if (built.stamps[i] != 0)
-                                same = warpedStamp (part) == built.stamps[i];   // (the same part, tempo, rate and sound: the same stretch)
-                            else
-                                same = soundFor (part).get() == built.sounds[i];
-                        }
+                    {
+                        const auto& part = std::as_const (track.parts)[i];
+                        if (built.stamps[i] != 0)
+                            same = warpedStamp (part) == built.stamps[i];   // (the same part, tempo, rate and sound: the same stretch;
+                                                                            //  0.308.0: also while its stretch is still being made)
+                        else if (built.sounds[i] != nullptr)
+                            same = soundFor (part).get() == built.sounds[i];
+                    }
                     if (same)
                     {
                         p.clipsKept = true;

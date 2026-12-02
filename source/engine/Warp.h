@@ -59,6 +59,11 @@ namespace pr7s
         std::shared_ptr<const juce::AudioBuffer<float>> render (const Part&, const juce::AudioBuffer<float>& recording,
                                                                 double sampleRate, const TempoMap&);
         void clear() { pieces.clear(); whole.clear(); }
+        // (0.308.0) The whole clip's exact key, what's kept under it (null: not made yet) and a clip made
+        // elsewhere (on the studio's stretching thread, with a renderer of its own) put in.
+        static std::string keyOf (const Part&, double sampleRate, const TempoMap&);
+        std::shared_ptr<const juce::AudioBuffer<float>> find (const std::string& key);
+        void keep (const std::string& key, std::shared_ptr<const juce::AudioBuffer<float>> sound, const juce::String& file);
         // (0.190.0) What's made from one recording forgotten (a VariAudio edit to it), the others kept.
         void forgetFile (const juce::String& audioFile);
         // The whole clips' samples nothing else holds (what the budget counts), and all held.

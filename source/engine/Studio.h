@@ -1,6 +1,9 @@
 #pragma once
 
 #include <atomic>
+#include <set>
+#include <condition_variable>
+#include <deque>
 #include <thread>
 #include <unordered_map>
 
@@ -1979,7 +1982,8 @@ namespace pr7s
             bool operator== (const SectionContent&) const = default;
         };
         std::map<int, std::vector<juce::String>> rolledLately;   // (0.208.0) by block id: the last rolls' fingerprints
-        SectionContent sectionContent (const SectionPlace&) const;
+        // (0.308.0: `only`: just those tracks' music, the rest left out)
+        SectionContent sectionContent (const SectionPlace&, const std::set<int>* only = nullptr) const;
         void writeSectionContent (const SectionPlace&, const SectionContent&);
         void syncLinkedSections();
         std::map<int, SectionContent> linkSnapshots;   // by block id: each linked block's music as last seen
@@ -1999,6 +2003,12 @@ namespace pr7s
         std::optional<LinkInputs> linkInputs;
         LinkInputs currentLinkInputs() const;
         static bool sameLinkInputs (const LinkInputs&, const LinkInputs&);
+        // (0.308.0) Everything but the parts the same (the same tracks in the same order): the tracks whose parts changed.
+        static std::optional<std::set<int>> changedLinkTracks (const LinkInputs& before, const LinkInputs& now);
+        mutable int linkTracksSliced = 0;   // (tests: the tracks sliced by the last look, over every linked block)
+    public:
+        int getLinkTracksSliced() const noexcept { return linkTracksSliced; }
+    private:
         std::optional<SongSections> sectionsBeforeDraft;   // (0.306.0) the row before FIND THE SECTIONS (CANCEL puts it back)
         bool linksReset = false;   // the next look only notes what's there (undo, open, new)
         int linkedCopyOf (const juce::String& name) const;   // the last block of that name (-1: none)
@@ -2037,7 +2047,7 @@ namespace pr7s
         void changed (bool undoable = true);
         void numberParts();   // an id for every part that hasn't one
         std::vector<Insert>* insertsOf (int busId);
-        std::vector<AutomationLane>* lanesOf (int busId);
+        LaneList* lanesOf (int busId);
         juce::AudioPluginInstance* pluginFor (int busId, const AutomationLane&) const;
         void insertGone (int busId, int slot, bool shiftUp);   // its lanes go, here and in the undo states
 
@@ -2105,7 +2115,7 @@ namespace pr7s
         void restore (const Project&);
         void joinFolderGroup (Track&);    // (0.50.0)
         void leaveFolderGroup (Track&);
-        static void restoreLanes (std::vector<AutomationLane>& lanes, const std::vector<AutomationLane>& then);
+        static void restoreLanes (LaneList& lanes, const std::vector<AutomationLane>& then);
         void updateLiveTrack();
         void finishRecording();
         void finishAudioRecording();
@@ -2135,6 +2145,40 @@ namespace pr7s
         void forgetAudio (const juce::String& name);   // (0.34.1) a recording and everything made from it
         void forgetAllAudio();
         WarpRenderer warpRenderer;
+        // (0.308.0) While the studio plays for you (not a render, a bounce or a test), a warped clip not stretched
+        // yet is stretched on a thread of its own: the engine plays the clip's last stretch (or nothing, the first
+        // time) meanwhile, and gets the new one when it's done. It stretched on the screen's thread inside the
+        // engine's update (a long whole-song DI held the studio for seconds after every marker moved).
+        struct WarpJob
+        {
+            std::string key;
+            Part part;
+            std::shared_ptr<const AudioData> data;
+            TempoMap tempo;
+            std::shared_ptr<const juce::AudioBuffer<float>> result;
+        };
+        bool asyncWarp = false;
+        std::mutex warpJobsLock;   // (the three below)
+        std::deque<WarpJob> warpQueue;
+        std::vector<WarpJob> warpDone;
+        bool warpStop = false;
+        std::condition_variable warpWake;
+        std::thread warpThread;
+        std::set<std::string> warpPending;   // (message thread: queued or being made)
+        WarpRenderer warpJobRenderer;        // (the stretching thread's own)
+        std::map<juce::String, std::shared_ptr<const AudioData>> warpJobData;   // (that thread's: each recording's sound its pieces came from)
+        struct LastWarp { juce::String file; std::shared_ptr<const juce::AudioBuffer<float>> sound; };
+        std::map<int, LastWarp> lastWarped;   // by part id: what the engine was last given (played until the new one is made)
+        std::shared_ptr<const juce::AudioBuffer<float>> warpForEngine (const Part&, const TempoMap&);
+        void stretchWarps();         // (the stretching thread)
+        bool takeFinishedWarps();    // (message thread: true when a stretch came in)
+        void stopWarpThread();
+    public:
+        void setAsyncWarp (bool on) { asyncWarp = on; }
+        bool isAsyncWarp() const noexcept { return asyncWarp; }
+        size_t getWarpsPending() const noexcept { return warpPending.size(); }
+        bool waitForWarpsForTests (int timeoutMs = 30000);   // (stretches done and taken in)
+    private:
         struct SoundStamp { juce::String signature; juce::uint64 stamp = 0; };
         std::map<juce::String, SoundStamp> soundStamps;   // (0.190.0)
         juce::uint64 lastSoundStamp = 0;
@@ -2395,6 +2439,7 @@ namespace pr7s
         void checkUndoSharing();
         void noteUndoParts();
         std::vector<std::vector<std::vector<Part>>> undoParts;
+        std::vector<std::vector<std::vector<AutomationLane>>> undoLanes;   // (0.308.0: the lanes likewise, the master's last)
         int undoIndex = -1;
         int maxUndoHere = 100;               // (without a settings file)
         void clearHistory();

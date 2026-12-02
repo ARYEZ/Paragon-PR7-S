@@ -245,6 +245,8 @@ MainView::MainView (pr7s::Studio& studioToUse)
     // meanwhile, so nothing changes the song mid-render. (Only in the app:
     // the tests render where they are.)
     if (juce::JUCEApplicationBase::getInstance() != nullptr)
+        studio.setAsyncWarp (true);   // (0.308.0: warped clips stretched on a thread of their own while playing)
+    if (juce::JUCEApplicationBase::getInstance() != nullptr)
         studio.renderRunner = [this] (std::function<bool()> work)
         {
             std::atomic<bool> done { false };
@@ -532,6 +534,7 @@ MainView::~MainView()
     undoButton.removeMouseListener (historyOpener.get());
     redoButton.removeMouseListener (historyOpener.get());
     studio.renderRunner = nullptr;
+    studio.setAsyncWarp (false);
     studio.onProgress = nullptr;
     studio.isSuspendHeld = nullptr;
     studio.isQLinkHeld = nullptr;

@@ -334,11 +334,8 @@ namespace pr7s
         }
     }
 
-    std::shared_ptr<const juce::AudioBuffer<float>> WarpRenderer::render (const Part& part, const juce::AudioBuffer<float>& recording,
-                                                                          double sampleRate, const TempoMap& tempo)
+    std::string WarpRenderer::keyOf (const Part& part, double sampleRate, const TempoMap& tempo)
     {
-        if (! part.isWarped() || recording.getNumSamples() == 0)
-            return nullptr;
         std::string key;
         const auto& events = tempo.getEvents();
         key.reserve ((size_t) part.audioFile.getNumBytesAsUTF8() + 1 + sizeof (double) * (3 + 2 * part.warp.size() + 3 * events.size()));
@@ -360,6 +357,34 @@ namespace pr7s
             add (key, e.bpm);
             add (key, e.ramp ? 1.0 : 0.0);
         }
+        return key;
+    }
+
+    std::shared_ptr<const juce::AudioBuffer<float>> WarpRenderer::find (const std::string& key)
+    {
+        if (auto found = whole.find (key); found != whole.end())
+        {
+            found->second.used = ++tick;
+            return found->second.sound;
+        }
+        return nullptr;
+    }
+
+    void WarpRenderer::keep (const std::string& key, std::shared_ptr<const juce::AudioBuffer<float>> sound, const juce::String& file)
+    {
+        if (sound == nullptr)
+            return;
+        whole[key] = { std::move (sound), ++tick, file };
+        evict (whole, budget, mostWhole);
+    }
+
+    std::shared_ptr<const juce::AudioBuffer<float>> WarpRenderer::render (const Part& part, const juce::AudioBuffer<float>& recording,
+                                                                          double sampleRate, const TempoMap& tempo)
+    {
+        if (! part.isWarped() || recording.getNumSamples() == 0)
+            return nullptr;
+        const auto key = keyOf (part, sampleRate, tempo);
+        const auto add = [] (std::string& into, double value) { into.append (reinterpret_cast<const char*> (&value), sizeof (value)); };
         ++tick;
         if (auto found = whole.find (key); found != whole.end())
         {

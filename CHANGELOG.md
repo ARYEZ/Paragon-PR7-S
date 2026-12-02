@@ -2,6 +2,15 @@
 
 Each version's notes appear on its GitHub Release page.
 
+## 0.308.0
+
+**The rest of the optimization round** (what 0.307.0 left for later). The sound is unchanged.
+
+- **Linked sections:** after an edit, only the tracks whose music changed are read again across the linked blocks. Before, an edit on one track re-read every track of every linked block, on every undo step.
+- **Lighter undo steps for automation:** a track's automation lanes are now shared between the song and its undo history until they change, as its parts have been since 0.165.0. An undo step no longer copies every lane's every point, which mattered on songs with long, dense automation.
+- **Meters drawn from kept pictures:** the mixer's and the track list's meters (and the progress bars) are drawn from two pictures made once per size (every segment off, every segment lit), instead of one rectangle per segment every frame. They look the same; a segment's edge can differ by a shade where it falls between screen pixels.
+- **Warped audio stretched off the screen's thread:** while you work, a warped clip that needs stretching again (a marker moved, the tempo changed) is stretched on a thread of its own. Meanwhile the clip plays its previous stretch, or nothing the first time, then the new one as soon as it's ready. Before, the studio stopped until the stretch was done, which could take seconds on a long take. Exports, Render in Place, Bounce and Freeze still stretch everything first, so what they write is exact.
+
 ## 0.307.0
 
 **A full optimization pass.** Three reviewers read the code separately: the audio engine; the rest of the studio's work (ARCHITECT, saving, linked sections, FIND SECTIONS); and the screen drawing. Every finding was checked in the code before anything changed. The sound is unchanged: mixing still happens in the same order, so the output is identical to the bit.
