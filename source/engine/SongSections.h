@@ -64,6 +64,10 @@ namespace pr7s
         // Key::all(); -1: not set, the chord track's key at the start), and whether every block is in it.
         int songKey = -1;
         bool oneKey = true;
+        // (0.306.0, FIND THE SECTIONS) The blocks are a guess waiting for ACCEPT: labels over the song, moved,
+        // resized, split, joined and renamed without moving any music; ACCEPT then reads each block's key, chords
+        // and riff (Studio::acceptSongSections).
+        bool draft = false;
 
         int nextId() const noexcept;
         int totalBars() const noexcept;        // the last block's end bar (0.283.0; gaps counted)

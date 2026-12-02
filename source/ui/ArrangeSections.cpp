@@ -303,10 +303,21 @@ void ArrangeView::paintSections (juce::Graphics& g, const Timeline::Row& row)
         const auto tint = sectionColour (b.name);
         const auto dragged = (drag == Drag::sectionMove || isSectionResizing()) && i == sectionDragFrom;
         const auto isSelected = i == selected;
-        g.setColour (tint.withAlpha (isSelected || dragged ? 0.62f : 0.32f));
+        const auto draft = studio.isSectionsDraft();
+        g.setColour (tint.withAlpha (isSelected || dragged ? 0.62f : (draft ? 0.18f : 0.32f)));
         g.fillRoundedRectangle (bounds, 4.0f);
         g.setColour (dragged ? pearl : tint.withAlpha (isSelected ? 1.0f : 0.85f));
-        g.drawRoundedRectangle (bounds.reduced (0.5f), 4.0f, dragged || isSelected ? 2.0f : 1.0f);
+        if (draft && ! dragged && ! isSelected)
+        {
+            // (0.306.0) A draft from FIND THE SECTIONS: a dashed edge (a guess, waiting for ACCEPT).
+            juce::Path edge, dashed;
+            edge.addRoundedRectangle (bounds.reduced (0.5f), 4.0f);
+            const float dashes[] { 6.0f, 4.0f };
+            juce::PathStrokeType (1.4f).createDashedStroke (dashed, edge, dashes, 2);
+            g.fillPath (dashed);
+        }
+        else
+            g.drawRoundedRectangle (bounds.reduced (0.5f), 4.0f, dragged || isSelected ? 2.0f : 1.0f);
         auto text = bounds.reduced (8.0f, 2.0f);
         // (0.229.0) Its place in a box at its top left; double-click it to type another.
         const auto numberBox = numberBoxIn (bounds, shown[(size_t) i].number);
@@ -384,6 +395,13 @@ bool ArrangeView::sectionDown (const juce::MouseEvent& event)
     const auto hit = sectionBlockAt (event.position);
     if (event.mods.isPopupMenu())
     {
+        // (0.306.0) A draft from FIND THE SECTIONS: its own menu (nothing in it moves music).
+        if (hit >= 0 && studio.isSectionsDraft())
+        {
+            selectSection (hit);
+            showDraftSectionMenu (hit, sectionBarAt (event.position.x));
+            return true;
+        }
         // (0.103.0, the owner) A block: its editor; the empty row: the row's menu.
         if (hit >= 0)
         {
@@ -556,6 +574,49 @@ bool ArrangeView::sectionDoubleClick (const juce::MouseEvent& event)
     return true;
 }
 
+void ArrangeView::showDraftSectionMenu (int index, int bar)
+{
+    const auto& blocks = studio.getSongSections().blocks;
+    if (! juce::isPositiveAndBelow (index, (int) blocks.size()))
+        return;
+    const auto& b = blocks[(size_t) index];
+    const auto& names = pr7s::songSectionNames();
+    juce::PopupMenu menu, rename;
+    menu.addSectionHeader ("DRAFT: " + pr7s::sectionLabel (blocks, index).toUpperCase() + ", " + juce::String (b.bars) + " BARS");
+    for (int i = 0; i < names.size(); ++i)
+        rename.addItem (100 + i, names[i], true, names[i] == b.name);
+    menu.addSubMenu ("Section", rename);
+    const auto into = bar - b.firstBar;
+    menu.addItem (1, "Split Here (at bar " + juce::String (bar + 1) + ")", into > 0 && into < b.bars);
+    menu.addItem (2, "Join With the Next", index + 1 < (int) blocks.size());
+    menu.addItem (3, "Delete This Block (the music stays)");
+    menu.addSeparator();
+    menu.addItem (4, "Accept the Sections...", onAcceptSections != nullptr);
+    menu.addItem (5, "Find Them Again");
+    menu.addItem (6, "Cancel (the sections as they were)");
+    menu.showMenuAsync (juce::PopupMenu::Options(), [safe = juce::Component::SafePointer<ArrangeView> (this), index, bar] (int chosen)
+    {
+        if (safe == nullptr || chosen <= 0)
+            return;
+        auto& studio = safe->studio;
+        const auto& names = pr7s::songSectionNames();
+        if (chosen >= 100 && chosen < 100 + names.size())
+            studio.renameSongSection (index, names[chosen - 100]);
+        else if (chosen == 1)
+            studio.splitDraftSection (index, bar);
+        else if (chosen == 2)
+            studio.joinDraftSection (index);
+        else if (chosen == 3)
+            studio.removeSongSection (index);
+        else if (chosen == 4 && safe->onAcceptSections)
+            safe->onAcceptSections();
+        else if (chosen == 5 && safe->onFindSections)
+            safe->onFindSections();
+        else if (chosen == 6)
+            studio.cancelSongSectionsDraft();
+    });
+}
+
 SectionEditor* ArrangeView::getSectionEditor() const
 {
     return dynamic_cast<SectionEditor*> (sectionEditor.getComponent());
@@ -717,6 +778,7 @@ void ArrangeView::showSectionMenu (int index)
         atEnd.addItem (3000 + i, names[i]);
     menu.addSubMenu ("Add a Section at the End", atEnd);
     menu.addItem (9, "Blueprints... (a song's layout to start from)", onBlueprints != nullptr);
+    menu.addItem (10, "Find the Sections in This Song... (from its drum MIDI and riffs)", onFindSections != nullptr);
     menu.addItem (6, "Hide the Sections Row (its blocks stay)");
     menu.showMenuAsync (juce::PopupMenu::Options(), [safe = juce::Component::SafePointer<ArrangeView> (this), index] (int chosen)
     {
@@ -728,6 +790,8 @@ void ArrangeView::showSectionMenu (int index)
             safe->onOpenSection (index);
         else if (chosen == 9 && safe->onBlueprints)
             safe->onBlueprints();
+        else if (chosen == 10 && safe->onFindSections)
+            safe->onFindSections();
         else if (chosen == 2)
         {
             if (studio.duplicateSongSection (index))

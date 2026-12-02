@@ -4,6 +4,9 @@
 #include "engine/SynthPatches.h"
 #include "Pr7dLink.h"
 #include "SectionTypes.h"
+#include "SongFinder.h"
+#include "KeyCheck.h"
+#include "RiffPaste.h"
 #include "Controllers.h"
 #include "Stretch.h"
 #include "Warp.h"
@@ -616,6 +619,7 @@ namespace pr7s
                 track.boost = then->boost;                       // (0.78.0)
                 track.strip = then->strip;                       // (0.248.0)
                 track.performPattern = then->performPattern;     // (0.44.0)
+                track.keepsOwnNotes = then->keepsOwnNotes;       // (0.306.0)
                 track.folder = then->folder;                     // (0.50.0)
                 track.folderGroup = then->folderGroup;
                 track.folderData = then->folderData;
@@ -13939,7 +13943,7 @@ namespace pr7s
                 e.chord = moveChordToKey (e.chord, oldKey, newKey);
         for (auto& track : project.tracks)
         {
-            if (track.frozen || ! isPitchedTrack (track))
+            if (track.frozen || track.keepsOwnNotes || ! isPitchedTrack (track))
                 continue;
             for (auto& part : track.parts)
                 for (auto& n : part.notes)
@@ -16111,6 +16115,26 @@ namespace pr7s
     bool Studio::relayoutSections (const std::vector<SectionMove>& givenMoves, const std::vector<SectionRipple>& ripples, bool announce)
     {
         auto& sections = project.songSections;
+        if (sections.draft)
+        {
+            // (0.306.0) A draft from FIND THE SECTIONS: the blocks are labels over the song. They move, grow and
+            // shrink, and nothing else does (no music carried, no signatures changed).
+            juce::ignoreUnused (ripples);
+            for (const auto& m : givenMoves)
+                if (m.from >= (int) sections.blocks.size())
+                    return false;
+            std::vector<SongSection> placed;
+            for (const auto& m : givenMoves)
+                placed.push_back (m.block);
+            std::stable_sort (placed.begin(), placed.end(), [] (const SongSection& x, const SongSection& y) { return x.firstBar < y.firstBar; });
+            sections.blocks = std::move (placed);
+            sections.tidy();
+            linksReset = true;
+            chordsReset = true;
+            if (announce)
+                changed();
+            return true;
+        }
         const auto oldBlocks = sections.blocks;
         const auto oldMap = project.signatures();
         const auto oldPlaces = sectionPlaces (sections, oldMap);
@@ -16848,7 +16872,7 @@ namespace pr7s
         // 2. Every other pitched track's notes in the block moved to fit the new chords (their rhythm kept).
         for (auto& track : project.tracks)
         {
-            if (track.frozen || ! isPitchedTrack (track) || std::find (rebuilt.begin(), rebuilt.end(), track.id) != rebuilt.end())
+            if (track.frozen || track.keepsOwnNotes || ! isPitchedTrack (track) || std::find (rebuilt.begin(), rebuilt.end(), track.id) != rebuilt.end())
                 continue;
             // (0.175.0) Read first, written only where a pitch moves: a non-const walk copied every pitched
             // track's parts (shared with the undo history) whether or not it had notes in the block.
@@ -17167,6 +17191,369 @@ namespace pr7s
         chordTrackChanged();
         for (const auto i : shortened)
             setSongSectionTransition (i, bp.blocks[(size_t) i].transition);
+        return true;
+    }
+
+    //==========================================================================
+    // FIND THE SECTIONS (0.306.0, engine/SongFinder.h)
+    int Studio::findSongSectionsDraft (juce::String& report)
+    {
+        const auto found = findSongSections (project);
+        if (found.sections.empty())
+        {
+            report = "No MIDI to read: FIND THE SECTIONS reads the song's drum MIDI and its MIDI riffs (audio tracks: Separate Stems and the stems to MIDI first).";
+            return 0;
+        }
+        auto& sections = project.songSections;
+        if (! sections.draft)
+            sectionsBeforeDraft = sections;
+        sections.blocks.clear();
+        for (const auto& f : found.sections)
+        {
+            SongSection s;
+            s.id = sections.nextId();
+            s.name = f.name;
+            s.bars = juce::jlimit (leastSectionBars, mostSectionBars, f.bars);
+            s.firstBar = juce::jmax (0, f.firstBar);
+            sections.blocks.push_back (std::move (s));
+        }
+        sections.tidy();
+        sections.shown = true;
+        sections.draft = true;
+        linksReset = true;
+        chordsReset = true;
+        changed();
+        report = juce::String ((int) found.sections.size()) + " sections found "
+               + (found.fromDrums ? "from the drums and the riffs" : "from where the riffs change (no drum MIDI)")
+               + ": a guess. Move, resize, rename, split or join them (right-click a block), then ACCEPT.";
+        return (int) found.sections.size();
+    }
+
+    void Studio::cancelSongSectionsDraft()
+    {
+        auto& sections = project.songSections;
+        if (! sections.draft)
+            return;
+        sections = sectionsBeforeDraft.value_or (SongSections {});
+        sections.draft = false;
+        sectionsBeforeDraft.reset();
+        linksReset = true;
+        chordsReset = true;
+        changed();
+    }
+
+    bool Studio::splitDraftSection (int index, int atBar)
+    {
+        auto& sections = project.songSections;
+        if (! sections.draft || ! juce::isPositiveAndBelow (index, (int) sections.blocks.size()))
+            return false;
+        auto& block = sections.blocks[(size_t) index];
+        const auto into = atBar - block.firstBar;
+        if (into <= 0 || into >= block.bars)
+            return false;
+        auto second = block;
+        second.id = sections.nextId();
+        second.firstBar = atBar;
+        second.bars = block.bars - into;
+        block.bars = into;
+        sections.blocks.insert (sections.blocks.begin() + index + 1, second);
+        linksReset = true;
+        chordsReset = true;
+        changed();
+        return true;
+    }
+
+    bool Studio::joinDraftSection (int index)
+    {
+        auto& sections = project.songSections;
+        if (! sections.draft || ! juce::isPositiveAndBelow (index, (int) sections.blocks.size() - 1))
+            return false;
+        auto& block = sections.blocks[(size_t) index];
+        const auto& next = sections.blocks[(size_t) index + 1];
+        const auto bars = next.firstBar + next.bars - block.firstBar;
+        if (bars > mostSectionBars)
+            return false;
+        block.bars = bars;
+        sections.blocks.erase (sections.blocks.begin() + index + 1);
+        linksReset = true;
+        chordsReset = true;
+        changed();
+        return true;
+    }
+
+    namespace
+    {
+        // The song's rhythm guitar for its block riffs: ARCHITECT TRACKS' guitar track when it's pitched, else the
+        // pitched track (not a lead, not named as bass or keys) with the most notes, else the busiest pitched one.
+        int riffTrackOf (const Project& project, const std::vector<int>& guitarTracks)
+        {
+            for (const auto id : guitarTracks)
+                if (const auto* t = project.findTrack (id); t != nullptr && isPitchedTrack (*t))
+                    return id;
+            const auto notesIn = [] (const Track& t)
+            {
+                size_t count = 0;
+                for (const auto& p : t.parts)
+                    if (! p.muted && ! p.isAudio())
+                        count += p.notes.size();
+                return count;
+            };
+            const auto other = [] (const juce::String& name)
+            {
+                const auto lower = name.toLowerCase();
+                for (const auto* word : { "bass", "key", "piano", "synth", "pad", "string", "organ", "vocal", "vox", "brass", "choir" })
+                    if (lower.contains (word))
+                        return true;
+                return false;
+            };
+            auto best = 0, busiest = 0;
+            size_t bestCount = 0, busiestCount = 0;
+            for (const auto& t : project.tracks)
+            {
+                if (t.kind != Track::Kind::instrument || t.disabled || ! isPitchedTrack (t))
+                    continue;
+                const auto count = notesIn (t);
+                if (count > busiestCount)
+                {
+                    busiest = t.id;
+                    busiestCount = count;
+                }
+                if (! isLeadTrackName (t.name) && ! other (t.name) && count > bestCount)
+                {
+                    best = t.id;
+                    bestCount = count;
+                }
+            }
+            return best != 0 ? best : busiest;
+        }
+
+        // A track's heard notes over [from, to) (song beats), as line notes from `from`; cut at `to`.
+        std::vector<LineNote> lineNotesIn (const Track& track, double from, double to)
+        {
+            std::vector<LineNote> out;
+            for (const auto& part : track.parts)
+            {
+                if (part.muted || part.isAudio() || part.end() <= from || part.start >= to)
+                    continue;
+                for (const auto& n : part.notes)
+                {
+                    if (n.muted || n.start >= part.length)
+                        continue;
+                    const auto at = part.start + n.start;
+                    if (at < from - 1.0e-6 || at >= to - 1.0e-6)
+                        continue;
+                    LineNote l;
+                    l.beat = at - from;
+                    l.length = juce::jmin (n.length, part.length - n.start, to - at);
+                    l.pitch = juce::jlimit (0, 127, part.heardPitch (n.pitch));
+                    l.velocity = n.velocity;
+                    out.push_back (l);
+                }
+            }
+            std::stable_sort (out.begin(), out.end(), [] (const LineNote& a, const LineNote& b) { return a.beat < b.beat; });
+            return out;
+        }
+    }
+
+    void Studio::setTracksKeepOwnNotes (const std::vector<int>& ids, bool keep)
+    {
+        auto any = false;
+        for (const auto id : ids)
+            if (auto* t = project.findTrack (id); t != nullptr && t->keepsOwnNotes != keep)
+            {
+                t->keepsOwnNotes = keep;
+                any = true;
+            }
+        if (any)
+            changed();
+    }
+
+    bool Studio::acceptSongSections (bool keepOwnNotes, juce::String& report)
+    {
+        auto& sections = project.songSections;
+        if (! sections.draft)
+            return false;
+        // The song's key from all of its notes (none: the chord track's key at the start, as before). A key and its
+        // relative major or minor share every note: the one whose tonic opens the most sections and ends the song.
+        auto key = guessSongKey (project).value_or (chordTrackKeyAt (0.0));
+        {
+            const auto relative = Key::fromPitchClass ((key.pitchClass() + (key.minor ? 3 : 9)) % 12, ! key.minor);
+            const auto lowestAt = [this] (double from, double to)
+            {
+                auto lowest = 128;
+                for (const auto& t : project.tracks)
+                    if (t.kind == Track::Kind::instrument && ! t.disabled && isPitchedTrack (t) && ! isLeadTrackName (t.name))
+                        for (const auto& n : lineNotesIn (t, from, to))
+                            lowest = juce::jmin (lowest, n.pitch);
+                return lowest;
+            };
+            auto forKey = 0, forRelative = 0;
+            const auto count = [&] (double from, double to, int weight)
+            {
+                const auto lowest = lowestAt (from, to);
+                if (lowest > 127)
+                    return;
+                if (lowest % 12 == key.pitchClass()) forKey += weight;
+                if (lowest % 12 == relative.pitchClass()) forRelative += weight;
+            };
+            const auto placesNow = getSongSectionPlaces();
+            for (const auto& p : placesNow)
+                count (p.start, p.start + 1.0, 1);
+            if (! placesNow.empty())
+                count (placesNow.back().end - 1.0, placesNow.back().end, 2);
+            if (forRelative > forKey)
+                key = relative;
+        }
+        sections.songKey = keyIndexOf (key);
+        sections.oneKey = true;
+        for (auto& b : sections.blocks)
+        {
+            b.key = -1;
+            b.link = 0;
+            b.riff = 0;
+            b.recipe = {};
+            b.lanes.clear();
+            b.type = {};          // (the owner: every block STANDARD)
+            b.transition = {};
+        }
+        const auto places = getSongSectionPlaces();
+        const auto map = project.signatures();
+
+        // Each block's chords from the riffs: every pitched track's notes in it (the leads apart), read as a riff is
+        // (RiffPaste's riffChords: a chord every half bar; its root the low notes', its third the one played, else the
+        // key's own triad on that root).
+        std::vector<std::vector<ChordEvent>> chordsOf (places.size());
+        for (size_t i = 0; i < places.size(); ++i)
+        {
+            ComposerRiff all;
+            for (const auto& t : project.tracks)
+                if (t.kind == Track::Kind::instrument && ! t.disabled && isPitchedTrack (t) && ! isLeadTrackName (t.name))
+                {
+                    const auto notes = lineNotesIn (t, places[i].start, places[i].end);
+                    all.notes.insert (all.notes.end(), notes.begin(), notes.end());
+                }
+            if (all.notes.empty())
+                continue;
+            const auto bpb = map.barLengthAt (places[i].start);
+            all.bars = places[i].bars;
+            for (const auto& c : riffChords (all, key, bpb))
+            {
+                const auto start = places[i].start + c.start;
+                const auto length = juce::jmin (c.length, places[i].end - start);
+                if (length > 1.0e-6)
+                    chordsOf[i].push_back ({ start, c.chord, length });
+            }
+        }
+        {
+            const auto rowStart = places.empty() ? 0.0 : places.front().start, rowEnd = places.empty() ? 0.0 : places.back().end;
+            std::vector<ChordEvent> events;
+            for (const auto& e : withLengths (project.chordTrack, project.beatsPerBarAt (0.0)))
+                if (e.beat < rowStart - 1.0e-6 || e.beat >= rowEnd - 1.0e-6)
+                    events.push_back (e);
+            for (const auto& block : chordsOf)
+                events.insert (events.end(), block.begin(), block.end());
+            std::sort (events.begin(), events.end(), [] (const ChordEvent& a, const ChordEvent& b) { return a.beat < b.beat; });
+            project.chordTrack.events = std::move (events);
+            project.chordTrack.shown = true;
+        }
+
+        // Repeats linked: blocks of one name, as long, with the same chords at the same places.
+        const auto relativeChords = [&] (size_t i)
+        {
+            std::vector<std::tuple<juce::int64, juce::int64, int, int>> out;
+            for (const auto& e : chordsOf[i])
+                out.emplace_back (juce::roundToInt ((e.beat - places[i].start) * 960.0), juce::roundToInt (e.length * 960.0), e.chord.root, (int) e.chord.type);
+            return out;
+        };
+        auto groups = 0;
+        for (size_t i = 0; i < sections.blocks.size(); ++i)
+        {
+            if (sections.blocks[i].link > 0 || chordsOf[i].empty())
+                continue;
+            std::vector<size_t> same;
+            for (size_t j = i + 1; j < sections.blocks.size(); ++j)
+                if (sections.blocks[j].link == 0 && sections.blocks[j].name == sections.blocks[i].name
+                    && sections.blocks[j].bars == sections.blocks[i].bars && relativeChords (j) == relativeChords (i))
+                    same.push_back (j);
+            if (same.empty())
+                continue;
+            const auto link = sections.nextLink();
+            sections.blocks[i].link = link;
+            for (const auto j : same)
+                sections.blocks[j].link = link;
+            ++groups;
+        }
+
+        // Each block's riff (linked copies share one): the rhythm guitar's notes in its first 16 bars.
+        auto riffs = 0;
+        juce::String riffTrackName;
+        if (const auto riffTrack = riffTrackOf (project, findIdeaTracks (LineIdea::Part::rhythm)); riffTrack != 0)
+            if (const auto* track = project.findTrack (riffTrack))
+            {
+                riffTrackName = track->name;
+                std::map<int, int> riffOfLink;
+                for (size_t i = 0; i < sections.blocks.size(); ++i)
+                {
+                    auto& block = sections.blocks[i];
+                    if (block.link > 0 && riffOfLink.count (block.link) > 0)
+                    {
+                        block.riff = riffOfLink[block.link];
+                        continue;
+                    }
+                    const auto bars = juce::jmin (16, places[i].bars);
+                    const auto to = map.beatOfBar (places[i].firstBar + bars);
+                    ComposerRiff r;
+                    r.notes = lineNotesIn (*track, places[i].start, to);
+                    if (r.notes.empty())
+                        continue;
+                    r.bars = bars;
+                    const auto kind = composerSectionFor (block.name);
+                    r.section = juce::isPositiveAndBelow (kind, (int) drumSections().size()) ? (DrumSection) kind : DrumSection::verse;
+                    r.name = track->name + " - " + sectionLabel (sections.blocks, (int) i);
+                    Project::ArchitectRiff saved;
+                    saved.id = project.nextArchitectRiffId();
+                    saveRiffInto (saved, r);
+                    saved.played = true;   // (ARCHITECT builds the block around it: the other lanes lock to it)
+                    project.architectRiffs.push_back (saved);
+                    block.riff = saved.id;
+                    if (block.link > 0)
+                        riffOfLink[block.link] = saved.id;
+                    ++riffs;
+                }
+            }
+        // Riffs no block names any more: gone.
+        project.architectRiffs.erase (std::remove_if (project.architectRiffs.begin(), project.architectRiffs.end(), [&] (const Project::ArchitectRiff& r)
+                                                      {
+                                                          return std::none_of (sections.blocks.begin(), sections.blocks.end(), [&r] (const SongSection& b) { return b.riff == r.id; });
+                                                      }),
+                                      project.architectRiffs.end());
+
+        auto kept = 0;
+        for (auto& t : project.tracks)
+            if (t.kind == Track::Kind::instrument && isPitchedTrack (t))
+            {
+                const auto hasNotes = std::any_of (t.parts.begin(), t.parts.end(), [] (const Part& p) { return ! p.notes.empty(); });
+                if (hasNotes && t.keepsOwnNotes != keepOwnNotes)
+                    t.keepsOwnNotes = keepOwnNotes;
+                if (hasNotes && keepOwnNotes)
+                    ++kept;
+            }
+
+        sections.draft = false;
+        sectionsBeforeDraft.reset();
+        layOutSectionKeys();
+        linksReset = true;    // (the blocks hold what the song holds: nothing to copy)
+        chordsReset = true;   // (nor anything to rewrite)
+        auto chordCount = 0;
+        for (const auto& c : chordsOf)
+            chordCount += (int) c.size();
+        report = "Key: " + key.name() + ". " + juce::String ((int) sections.blocks.size()) + " sections, " + juce::String (chordCount) + " chords read from the riffs";
+        if (groups > 0)
+            report << ", " << groups << (groups == 1 ? " set" : " sets") << " of repeats linked";
+        if (riffs > 0)
+            report << ", " << riffs << (riffs == 1 ? " riff" : " riffs") << " from " << riffTrackName;
+        report << (keepOwnNotes ? ". Your " + juce::String (kept) + " tracks keep their notes when chords change." : ". Your tracks follow chord changes.");
+        chordTrackChanged();
         return true;
     }
 

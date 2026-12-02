@@ -482,6 +482,10 @@ namespace pr7s
         FolderData folderData = FolderData::always;
         // (0.73.0, the owner asked, as the other DAW's track list colouring) The track's colour over its
         // row in the track list: on or off, and how much (1-100 %). Saved; not an undo step.
+        // (0.306.0, the owner: "give me the option") ARCHITECT never moves this track's notes: not when a block's
+        // chords change (the notes following them), nor when the song's key moves. FIND THE SECTIONS' ACCEPT can set
+        // it on the song's own tracks; the track menu turns it on or off. Saved; an undo step with what set it.
+        bool keepsOwnNotes = false;
         bool listColourOn = false;
         int listColourAmount = 25;
         // (0.108.0) A PR7-D track's studio link: the name of its song file in the link folder (Pr7dLink.h); empty: none.

@@ -371,6 +371,7 @@ public:
     SectionEditor* getSectionEditor() const;
     // insertAt -1: after the last; (0.283.0) atBar >= 0: a block starting at that bar (the name and its length chosen).
     void showAddSectionMenu (int insertAt, juce::Point<int> where = {}, int atBar = -1);
+    void showDraftSectionMenu (int index, int bar);   // (0.306.0) a FIND THE SECTIONS draft's block menu
     int sectionBarAt (float x) const;   // (0.283.0) the bar (from 0) under x
     // (0.229.0, the owner: as the track list's numbers) Each block's place, 1 from the left, in a box at its top left.
     // A double-click on it types a new place: the block moves there (Studio::moveSongSection: its music with it,
@@ -524,6 +525,7 @@ public:
     std::function<void()> onChordsToPads;                 // (the pads' view takes them)
     std::function<void()> onProgressions;   // the progression library (0.40.0)
     std::function<void()> onBlueprints;   // (0.152.0) BLUEPRINTS: the SECTIONS row's menu
+    std::function<void()> onFindSections, onAcceptSections;   // (0.306.0) the row's menu / a draft's block menu
     std::function<void()> onKeyCheck;   // (0.84.0) KEY CHECK: the part and chord menus
     std::function<void (std::vector<int> chordEvents)> onLineIdeas;
     std::function<void (std::vector<int> chordEvents)> onBuildSection;   // (0.57.0) IDEAS with BUILD SECTION open   // BASS & MELODY (0.18.0): for these chord events (none: the cycle's or all)

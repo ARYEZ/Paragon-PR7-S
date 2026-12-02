@@ -940,6 +940,23 @@ public:
         blueprints.setTooltip ("Blueprints: a song's whole layout to start from (sections, linked copies, types, chords, tempo), or this song's saved as your own");
         blueprints.onClick = [this] { if (owner.onBlueprints) owner.onBlueprints(); };
         addAndMakeVisible (blueprints);
+        // (0.306.0, the owner's old songs) FIND SECTIONS: blocks guessed from the drum MIDI and the riffs, as a draft
+        // to put right; ACCEPT reads the key, the chords and the riffs; CANCEL puts the row back.
+        for (auto* k : { &find, &accept, &cancel })
+        {
+            k->getProperties().set (ParagonLookAndFeel::pedalButtonProperty, true);
+            k->setWantsKeyboardFocus (false);
+            addChildComponent (*k);
+        }
+        find.setTooltip ("Find the sections: the song's sections guessed from its drum MIDI and its riffs, as a draft "
+                         "to move, resize, rename, split or join (right-click a block) before you ACCEPT");
+        accept.setTooltip ("Accept the sections: the song's key from its notes, each section's chords read from the riffs, "
+                           "repeats linked, each section's riff kept for the Architect");
+        cancel.setTooltip ("Cancel: the sections as they were before FIND SECTIONS");
+        accept.getProperties().set ("lit", true);
+        find.onClick = [this] { if (owner.onFindSections) owner.onFindSections(); };
+        accept.onClick = [this] { if (owner.onAcceptSections) owner.onAcceptSections(); };
+        cancel.onClick = [this] { owner.studio.cancelSongSectionsDraft(); };
         setTooltip ("The song's sections: drag a block to rearrange (its music goes with it), double-click one to open the Architect on it, right-click for its menu");
         refresh();
     }
@@ -949,6 +966,11 @@ public:
         const auto text = "KEY: " + ChordUi::spokenKey (owner.studio.getSongKey()).toUpperCase() + (owner.studio.isOneKey() ? "" : " +");
         if (key.getButtonText() != text)
             key.setButtonText (text);
+        if (owner.studio.isSectionsDraft() != shownDraft)
+        {
+            shownDraft = owner.studio.isSectionsDraft();
+            resized();
+        }
         repaint();
     }
 
@@ -993,7 +1015,7 @@ public:
         g.setColour (ParagonColours::text);
         g.setFont (ParagonLookAndFeel::titleFont (14.0f));
         const auto bars = sections.totalBars();
-        g.drawFittedText ("SECTIONS" + (bars > 0 ? "  " + juce::String (bars) + " BARS" : juce::String()), nameArea.toNearestInt(),
+        g.drawFittedText ((sections.draft ? juce::String ("SECTIONS: DRAFT") : juce::String ("SECTIONS")) + (bars > 0 ? "  " + juce::String (bars) + " BARS" : juce::String()), nameArea.toNearestInt(),
                           juce::Justification::centredLeft, 1, 0.7f);
     }
 
@@ -1001,12 +1023,35 @@ public:
     {
         auto area = getLocalBounds().withTrimmedLeft (16).reduced (0, 4);
         area.removeFromRight (6);
+        const auto draft = owner.studio.isSectionsDraft();
+        add.setVisible (! draft);
+        accept.setVisible (draft);
+        cancel.setVisible (draft);
+        if (draft)
+        {
+            find.setVisible (false);
+            blueprints.setVisible (false);
+            accept.setBounds (area.removeFromRight (92).withSizeKeepingCentre (92, juce::jmin (24, area.getHeight())));
+            area.removeFromRight (4);
+            cancel.setBounds (area.removeFromRight (80).withSizeKeepingCentre (80, juce::jmin (24, area.getHeight())));
+            area.removeFromRight (4);
+            const auto keyWidth = juce::jmin (190, juce::jmax (0, area.getWidth() - 110));
+            key.setBounds (area.removeFromRight (keyWidth).withSizeKeepingCentre (keyWidth, juce::jmin (24, area.getHeight())));
+            area.removeFromRight (4);
+            nameArea = area.toFloat();
+            return;
+        }
         add.setBounds (area.removeFromRight (92).withSizeKeepingCentre (92, juce::jmin (24, area.getHeight())));
         area.removeFromRight (4);
         const auto blueprintWidth = area.getWidth() >= 92 + 190 + 80 ? 92 : 0;
         blueprints.setVisible (blueprintWidth > 0);
         blueprints.setBounds (area.removeFromRight (blueprintWidth).withSizeKeepingCentre (blueprintWidth, juce::jmin (24, area.getHeight())));
         if (blueprintWidth > 0)
+            area.removeFromRight (4);
+        const auto findWidth = area.getWidth() >= 112 + 190 + 80 ? 112 : 0;
+        find.setVisible (findWidth > 0);
+        find.setBounds (area.removeFromRight (findWidth).withSizeKeepingCentre (findWidth, juce::jmin (24, area.getHeight())));
+        if (findWidth > 0)
             area.removeFromRight (4);
         const auto keyWidth = juce::jmin (190, juce::jmax (0, area.getWidth() - 80));
         key.setBounds (area.removeFromRight (keyWidth).withSizeKeepingCentre (keyWidth, juce::jmin (24, area.getHeight())));
@@ -1023,11 +1068,21 @@ public:
 private:
     TrackList& owner;
     juce::TextButton add { "+ SECTION" }, key, blueprints { "BLUEPRINTS" };
+    juce::TextButton find { "FIND SECTIONS" }, accept { "ACCEPT" }, cancel { "CANCEL" };
+    bool shownDraft = false;
+public:
+    juce::TextButton& getFindButton() noexcept { return find; }
+    juce::TextButton& getAcceptButton() noexcept { return accept; }
+    juce::TextButton& getCancelButton() noexcept { return cancel; }
+private:
     juce::Rectangle<float> nameArea;
 };
 
 juce::Button* TrackList::getSongKeyButton() { return sectionsRow != nullptr ? &sectionsRow->getKeyButton() : nullptr; }
 void TrackList::showSongKeyMenu() { if (sectionsRow != nullptr) sectionsRow->showKeyMenu(); }
+juce::Button* TrackList::getFindSectionsButton() { return sectionsRow != nullptr ? &sectionsRow->getFindButton() : nullptr; }
+juce::Button* TrackList::getAcceptSectionsButton() { return sectionsRow != nullptr ? &sectionsRow->getAcceptButton() : nullptr; }
+juce::Button* TrackList::getCancelSectionsButton() { return sectionsRow != nullptr ? &sectionsRow->getCancelButton() : nullptr; }
 
 class TrackList::MarkerRow final : public juce::Component,
                                    public juce::SettableTooltipClient
@@ -1935,6 +1990,9 @@ void TrackList::showInstrumentMenu (int trackId, bool withAutomation)
                                           : (several ? "Disable Selected Tracks" : "Disable Track"));
     menu.addItem (60, several ? "Hide Selected Tracks" : "Hide Track");
     menu.addItem (64, several ? "Colour the Selected Tracks..." : "Colour...");   // (0.17.3)
+    // (0.306.0, the owner: FIND THE SECTIONS' choice, also here) ARCHITECT leaves the track's notes where they are.
+    if (track->kind == pr7s::Track::Kind::instrument)
+        menu.addItem (95, "Keep Its Notes When Chords Change (the Architect leaves them)", true, track->keepsOwnNotes);
     if (! track->isChannel())
     {
         // Takes (0.29.0).
@@ -2054,6 +2112,12 @@ void TrackList::showInstrumentMenu (int trackId, bool withAutomation)
                 else
                     studio.createTracksFromLanes (trackId);
             }
+            return;
+        }
+        if (chosen == 95)
+        {
+            if (const auto* t = studio.getProject().findTrack (trackId))
+                studio.setTracksKeepOwnNotes (studio.isTrackSelected (trackId) ? studio.getSelectedTracks() : std::vector<int> { trackId }, ! t->keepsOwnNotes);
             return;
         }
         if (chosen == 64)

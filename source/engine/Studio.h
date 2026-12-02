@@ -1526,6 +1526,20 @@ namespace pr7s
         // a new library groove from the ones that fit), its linked copies too. An unbuilt block is built as
         // buildSongSections would. One undo step. False: no such block, or no chords in it.
         bool rollSongSection (int index, juce::uint32 seed);
+        // FIND THE SECTIONS (0.306.0, the owner's old songs opened from a DAWproject; engine/SongFinder.h). Find: the
+        // SECTIONS row replaced by blocks guessed from the drum MIDI and the riffs, as a DRAFT (SongSections::draft:
+        // moved, resized, split, joined, renamed with nothing in the song moving). Accept: the song's key guessed from
+        // its notes (one key), each block's chords read from the riffs onto the chord track, repeats linked (one name,
+        // one length, the same chords), each block given the rhythm guitar's notes in it as its riff (linked copies
+        // share it), every block STANDARD, and, the choice, the song's own pitched tracks keeping their notes when
+        // chords or the key change (Track::keepsOwnNotes). One undo step each. Cancel: the row as it was before Find.
+        int findSongSectionsDraft (juce::String& report);   // the blocks found (0: no MIDI)
+        bool acceptSongSections (bool keepOwnNotes, juce::String& report);
+        void cancelSongSectionsDraft();
+        bool isSectionsDraft() const noexcept { return project.songSections.draft; }
+        bool splitDraftSection (int index, int atBar);      // the block cut at that bar (a draft only)
+        bool joinDraftSection (int index);                  // the block and the next one (a draft only; 64 bars at most)
+        void setTracksKeepOwnNotes (const std::vector<int>& ids, bool keep);   // (an undo step)
         // This song's row as a blueprint (its chords from the chord track, in the song's key; the tempo at bar 1).
         Blueprint makeBlueprint (const juce::String& name) const;
         // Ours, then the owner's (from the folder, A to Z).
@@ -1985,6 +1999,7 @@ namespace pr7s
         std::optional<LinkInputs> linkInputs;
         LinkInputs currentLinkInputs() const;
         static bool sameLinkInputs (const LinkInputs&, const LinkInputs&);
+        std::optional<SongSections> sectionsBeforeDraft;   // (0.306.0) the row before FIND THE SECTIONS (CANCEL puts it back)
         bool linksReset = false;   // the next look only notes what's there (undo, open, new)
         int linkedCopyOf (const juce::String& name) const;   // the last block of that name (-1: none)
         // (0.92.0) Each block's chords (relative, with lengths) and length as last seen, by block id.

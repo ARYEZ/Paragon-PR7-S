@@ -459,6 +459,10 @@ MainView::MainView (pr7s::Studio& studioToUse)
     // (0.90.0) The SECTIONS row: a block double-clicked opens the composer on it.
     trackList.onSectionsMenu = [this] { arrange.showSectionMenu (-1); };
     trackList.onBlueprints = [this] { openBlueprints(); };
+    trackList.onFindSections = [this] { findSections(); };
+    trackList.onAcceptSections = [this] { acceptSections(); };
+    arrange.onFindSections = [this] { findSections(); };
+    arrange.onAcceptSections = [this] { acceptSections(); };
     trackList.onAddSection = [this] { arrange.showAddSectionMenu (-1); };
     arrange.onOpenSection = [this] (int index) { openSectionInComposer (index); };
     trackList.onMarkerZoom = [this] (int index)
@@ -2633,6 +2637,62 @@ void MainView::openBlueprints()
     };
     blueprintsWindow->centreAroundComponent (this, blueprintsWindow->getWidth(), blueprintsWindow->getHeight());
     blueprintsWindow->setVisible (true);
+}
+
+//==============================================================================
+// FIND THE SECTIONS (0.306.0)
+void MainView::findSections()
+{
+    const auto run = [safe = juce::Component::SafePointer<MainView> (this)]
+    {
+        if (safe == nullptr)
+            return;
+        juce::String report;
+        const auto found = safe->studio.findSongSectionsDraft (report);
+        juce::AlertWindow::showMessageBoxAsync (found > 0 ? juce::MessageBoxIconType::InfoIcon : juce::MessageBoxIconType::WarningIcon,
+                                                found > 0 ? "Sections found" : "No sections found", report);
+    };
+    const auto& sections = studio.getSongSections();
+    if (sections.blocks.empty() || sections.draft)
+    {
+        run();
+        return;
+    }
+    juce::AlertWindow::showOkCancelBox (juce::MessageBoxIconType::QuestionIcon, "Find the sections",
+                                        "The SECTIONS row's blocks are replaced by the ones found (a draft: CANCEL puts these back). The music isn't moved.",
+                                        "Find them", "Cancel", nullptr,
+                                        juce::ModalCallbackFunction::create ([run] (int result) { if (result != 0) run(); }));
+}
+
+void MainView::acceptSections (std::optional<bool> keepOwnNotes)
+{
+    if (! studio.isSectionsDraft())
+        return;
+    const auto accept = [safe = juce::Component::SafePointer<MainView> (this)] (bool keep)
+    {
+        if (safe == nullptr)
+            return;
+        juce::String report;
+        if (safe->studio.acceptSongSections (keep, report) && safe->isShowing())
+            juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::InfoIcon, "Sections accepted", report);
+    };
+    if (keepOwnNotes.has_value())
+    {
+        accept (*keepOwnNotes);
+        return;
+    }
+    auto* box = new FamilyAlertWindow ("Accept the sections",
+                                       "The song's key and each section's chords are read from your riffs, repeats are linked, and each section keeps its riff for the Architect.\n\n"
+                                       "When a section's chords change later, should your own tracks' notes follow them?",
+                                       juce::MessageBoxIconType::NoIcon);
+    box->addButton ("Accept: my tracks keep their notes", 1, juce::KeyPress (juce::KeyPress::returnKey));
+    box->addButton ("Accept: my tracks follow the chords", 2);
+    box->addButton ("Cancel", 0, juce::KeyPress (juce::KeyPress::escapeKey));
+    box->enterModalState (true, juce::ModalCallbackFunction::create ([accept] (int result)
+    {
+        if (result != 0)
+            accept (result == 1);
+    }), true);
 }
 
 void MainView::openKeyCheck()

@@ -2,6 +2,21 @@
 
 Each version's notes appear on its GitHub Release page.
 
+## 0.306.0
+
+**FIND SECTIONS:** an older song (opened from a DAWproject, or any song with MIDI) laid out on the SECTIONS row so ARCHITECT can work with it.
+
+- **FIND SECTIONS** on the SECTIONS row (also in the row's right-click menu) guesses the song's sections. With drum MIDI it uses the drums: groove changes, crashes, fills, half time, the cymbal. It also looks at where the riffs change, the same reading LEARN MY BAND uses. Without drum MIDI it compares four-bar phrases and cuts where the music turns. It names each section (intro, verse, pre-chorus, chorus, bridge, breakdown, solo, outro...) by what repeats and how busy it is.
+- The blocks arrive as a **DRAFT** (dashed edges, "SECTIONS: DRAFT"). Move them, drag their edges, rename them, delete them, or right-click to **Split Here** or **Join With the Next**. Nothing in the song moves while you do: in a draft the blocks are only labels over the music.
+- **ACCEPT** then:
+  - works out the song's key from its notes. A key and its relative major or minor share every note, so it picks the one whose home note opens the most sections and ends the song;
+  - reads each section's chords from your riffs onto the chord track: a chord every half bar, its root from the lowest notes, its third the one played, else the key's own chord on that root;
+  - links repeats (one name, the same length, the same chords), so an edit to one later changes the others;
+  - keeps the rhythm guitar's notes in each section (its first 16 bars) as that section's riff for ARCHITECT. Linked copies share one;
+  - leaves every section STANDARD.
+- **Your choice when you accept:** your own tracks keep their notes when a section's chords change later, or follow the new chords. A track's choice can be changed any time from the track menu: **Keep Its Notes When Chords Change**. A track keeping its notes also stays put when the song's key changes.
+- **CANCEL** puts the SECTIONS row back as it was before FIND SECTIONS. Find and Accept are one undo step each.
+
 ## 0.305.0
 
 Round fourteen's shared options and solo, which finishes the round (the owner's 29 songs; shapes only, our names). This release also carries 0.304.0's intros, outros and transitions: 0.304.0 wasn't published because some older tests still counted the lists' old lengths.

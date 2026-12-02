@@ -818,6 +818,8 @@ namespace pr7s
                 if (track.folderData != Track::FolderData::always)
                     t->setAttribute ("folderData", (int) track.folderData);
             }
+            if (track.keepsOwnNotes)
+                t->setAttribute ("keepNotes", true);
             if (track.listColourOn)
                 t->setAttribute ("listColour", true);
             if (track.listColourAmount != Track::defaultListColourAmount)
@@ -1251,6 +1253,7 @@ namespace pr7s
                 track.folderData = (Track::FolderData) juce::jlimit (0, 2, t->getIntAttribute ("folderData"));
             }
             track.folder = juce::jmax (0, t->getIntAttribute ("folder"));
+            track.keepsOwnNotes = t->getBoolAttribute ("keepNotes");
             track.listColourOn = t->getBoolAttribute ("listColour");
             track.listColourAmount = juce::jlimit (1, 100, t->getIntAttribute ("listColourAmount", Track::defaultListColourAmount));
             track.drumLink = t->getStringAttribute ("drumLink");

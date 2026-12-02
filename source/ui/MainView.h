@@ -121,6 +121,10 @@ public:
     void openLineIdeas (std::vector<int> chordEvents = {}, bool buildSection = false);   // (0.57.0: with BUILD SECTION open)
     void openProgressions();
     void openBlueprints();   // (0.152.0) BLUEPRINTS: song layouts as presets
+    // (0.306.0) FIND THE SECTIONS: the row replaced by a draft found from the drum MIDI and the riffs (asks first when
+    // the row has blocks); ACCEPT asks whether the song's own tracks keep their notes when chords change (given: no box).
+    void findSections();
+    void acceptSections (std::optional<bool> keepOwnNotes = std::nullopt);
     BlueprintsWindow* getBlueprintsWindow() noexcept { return blueprintsWindow.get(); }
     void openKeyCheck();   // (0.84.0) KEY CHECK: notes and chords outside the key
     KeyCheckWindow* getKeyCheckWindow() noexcept { return keyCheckWindow.get(); }
