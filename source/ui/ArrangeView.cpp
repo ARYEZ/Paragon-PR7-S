@@ -893,6 +893,11 @@ void ArrangeView::paintContent (juce::Graphics& g)
         g.setColour (laneDark.overlaidWith (cycleTint));
         g.fillRect (juce::Rectangle<float> (cycleFrom, (float) Timeline::rulerHeight, cycleTo - cycleFrom, bounds.getHeight()));
     }
+    rowFills.clear();
+    bodyCycleTint = cycleTint;
+    bodyCycleFrom = cycleFrom;
+    bodyCycleTo = cycleTo;
+    const struct ForgetFills { std::vector<RowFill>& fills; ~ForgetFills() { fills.clear(); } } forgetFills { rowFills };
     for (const auto& row : rows)
     {
         const auto lane = juce::Rectangle<float> (0.0f, rowTop (row), bounds.getWidth(), (float) row.height);
@@ -905,6 +910,7 @@ void ArrangeView::paintContent (juce::Graphics& g)
             rowColour = juce::Colour (0xff09070a);
         g.setColour (rowColour);
         g.fillRect (lane);
+        rowFills.push_back ({ lane.getY(), lane.getBottom(), rowColour });
         // (0.174.0) The cycle's tint as solid colour in each row (the owner's choice: a see-through fill
         // over the whole height cost 3-4 ms a redraw on the software renderer).
         const auto tinted = [&] (juce::Colour c) { return c.overlaidWith (cycleTint); };
@@ -986,7 +992,6 @@ void ArrangeView::paintContent (juce::Graphics& g)
     paintFolders (g);   // (0.50.0) folders' blocks
 
     // The cycle range over the lanes, faintly: since 0.174.0 drawn solid in the rows' own fills above.
-    paintKeepShade (g);   // (0.286.0) the bars a shortened block would let go, veiled down the arrangement
 
     // The parts (the one being dragged drawn where it's going; several selected: all of them).
     // (0.173.0) The take being recorded: only when its row is in what's being drawn (it walked every recorded
@@ -1168,6 +1173,9 @@ void ArrangeView::paintContent (juce::Graphics& g)
                            part, project.tracks[t].colour, false, true);
             }
 
+    // (0.286.0) The bars a shortened block would let go, veiled down the arrangement (since 0.309.0 over
+    // the parts: their bodies are solid now, so a veil under them wouldn't show).
+    paintKeepShade (g);
     paintRange (g);
 
     // (0.30.0) A split or edge being moved: where it goes, down the track and its lanes; a slip: by how much.
@@ -1613,8 +1621,31 @@ void ArrangeView::paintPart (juce::Graphics& g, juce::Rectangle<float> area, con
     // The body subdued (0.9.11, the owner asked: about 15% as bright as it
     // was), its edge in the track's colour; the title strip, the notes and
     // the waveform as bright as before.
-    g.setColour (colour.withAlpha (0.05f));
-    g.fillRoundedRectangle (area, 4.0f);
+    // (0.309.0) Solid: the row's own colour (and the cycle's tint over it) with the part's at 5 % blended in
+    // once, the same colour the see-through fill gave, drawn without blending each pixel. Outside a paint
+    // of the rows (no fills noted): see-through as before.
+    const auto centre = area.getCentreY();
+    const auto under = std::find_if (rowFills.begin(), rowFills.end(), [centre] (const RowFill& f) { return centre >= f.top && centre < f.bottom; });
+    if (under == rowFills.end())
+    {
+        g.setColour (colour.withAlpha (0.05f));
+        g.fillRoundedRectangle (area, 4.0f);
+    }
+    else
+    {
+        const auto body = colour.withAlpha (0.05f);
+        g.setColour (under->colour.overlaidWith (body));
+        g.fillRoundedRectangle (area, 4.0f);
+        if (bodyCycleTo > bodyCycleFrom && area.getRight() > bodyCycleFrom && area.getX() < bodyCycleTo)
+        {
+            juce::Graphics::ScopedSaveState saved (g);
+            g.reduceClipRegion (juce::Rectangle<float> (bodyCycleFrom, area.getY() - 1.0f, bodyCycleTo - bodyCycleFrom, area.getHeight() + 2.0f)
+                                    .getSmallestIntegerContainer());
+            g.setColour (under->colour.overlaidWith (bodyCycleTint).overlaidWith (body));
+            g.fillRoundedRectangle (area, 4.0f);
+        }
+        ++solidBodies;
+    }
     g.setColour (colour.withAlpha (0.45f));
     g.drawRoundedRectangle (area.reduced (0.5f), 4.0f, 1.0f);
     auto band = area.withHeight (15.0f);

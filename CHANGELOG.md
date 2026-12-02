@@ -2,6 +2,14 @@
 
 Each version's notes appear on its GitHub Release page.
 
+## 0.309.0
+
+**Solid part bodies in the arrangement** (the last item of the optimization round). The sound is unchanged.
+
+- A part's body is now drawn in one solid colour: its row's colour (with the cycle's tint where the part lies in the cycle) and the part's own colour mixed in once. It's the same colour the see-through body gave, but the screen no longer blends every pixel of every part, which costs most on wide windows across several screens.
+- The difference you can see: the bar and beat lines (and marker lines) no longer show faintly through a part's body.
+- KEEP BARS (shortening a section) now veils the parts in the bars that would go, not only the empty rows; under a solid body the veil wouldn't show.
+
 ## 0.308.0
 
 **The rest of the optimization round** (what 0.307.0 left for later). The sound is unchanged.

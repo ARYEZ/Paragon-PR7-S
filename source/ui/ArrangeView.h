@@ -534,6 +534,14 @@ public:
     float trackTop (int trackId) const;
     const std::vector<Timeline::Row>& rowsNow (std::vector<Timeline::Row>& made) const;
     mutable const std::vector<Timeline::Row>* rowsInPaint = nullptr;   // (set while painting)
+    // (0.309.0) Each row's fill as the paint drew it (top, bottom, colour) and the cycle's tint and
+    // stretch: a part's body is drawn solid in its row's colour blended with its own, not see-through.
+    struct RowFill { float top, bottom; juce::Colour colour; };
+    mutable std::vector<RowFill> rowFills;
+    mutable juce::Colour bodyCycleTint;
+    mutable float bodyCycleFrom = 0.0f, bodyCycleTo = 0.0f;
+    mutable int solidBodies = 0;   // (tests: bodies drawn solid)
+    int getSolidBodiesDrawn() const { return solidBodies; }
     // What's drawn beyond what's being redrawn, so the lines crossing into it are the same (0.34.4).
     static constexpr float rowMargin = 40.0f, curveMargin = 64.0f;
     // A MIDI file being dragged in (0.18.1): where it will land, lit in the family's gradient.
