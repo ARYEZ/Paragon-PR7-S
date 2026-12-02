@@ -569,8 +569,13 @@ namespace pr7s
 
         juce::CriticalSection lock;
         static constexpr double lockRetrySeconds = 0.0005;   // (0.190.0)
+        static constexpr double smallWaveSeconds = 0.00004;  // (0.307.0) a channel pass under this runs on the audio thread
         std::atomic<int> lockRetriesWon { 0 };
         std::vector<std::unique_ptr<TrackState>> tracks;
+        // (0.307.0) The tracks' ids in the same order, for findTrack (it ran several times per track per block
+        // over the scattered TrackStates): changed with `tracks`, under the lock (noteTrackIds).
+        std::vector<int> trackIds;
+        void noteTrackIds();
         int eventBuilds = 0;   // (message thread)
         int clipBuilds = 0;    // (message thread)
         Settings settings;

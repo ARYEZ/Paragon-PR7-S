@@ -351,10 +351,19 @@ namespace pr7s
 
     Engine::TrackState* Engine::findTrack (int id) const
     {
-        for (const auto& track : tracks)
-            if (track->id == id)
-                return track.get();
+        // (0.307.0) Over the ids side by side (one cache line holds sixteen), not the TrackStates themselves.
+        jassert (trackIds.size() == tracks.size());
+        for (size_t i = 0; i < trackIds.size(); ++i)
+            if (trackIds[i] == id)
+                return tracks[i].get();
         return nullptr;
+    }
+
+    void Engine::noteTrackIds()
+    {
+        trackIds.resize (tracks.size());
+        for (size_t i = 0; i < tracks.size(); ++i)
+            trackIds[i] = tracks[i]->id;
     }
 
     Engine::TrackState* Engine::destinationOf (const TrackState& track) const noexcept
@@ -570,6 +579,7 @@ namespace pr7s
             else
             {
                 tracks.push_back (std::move (incoming));
+                noteTrackIds();
                 wave.reserve (tracks.size() + 16);   // (0.34.5: room for a wave of them, made here, not on the audio thread)
             }
         }
@@ -593,6 +603,7 @@ namespace pr7s
                 {
                     removed = std::move (*it);
                     tracks.erase (it);
+                    noteTrackIds();
                     break;
                 }
         }
@@ -635,6 +646,7 @@ namespace pr7s
         const juce::ScopedLock sl (lock);
         if (findTrack (trackId) == nullptr)
             tracks.push_back (std::move (incoming));
+        noteTrackIds();
         wave.reserve (tracks.size() + 16);   // (0.34.5: room for a wave of them, made here, not on the audio thread)
     }
 
@@ -648,6 +660,7 @@ namespace pr7s
         const juce::ScopedLock sl (lock);
         if (findTrack (trackId) == nullptr)
             tracks.push_back (std::move (incoming));
+        noteTrackIds();
         wave.reserve (tracks.size() + 16);   // (0.34.5: room for a wave of them, made here, not on the audio thread)
     }
 
@@ -789,6 +802,7 @@ namespace pr7s
             prepareTrack (*silent);
             const juce::ScopedLock sl (lock);
             tracks.push_back (std::move (silent));
+            noteTrackIds();
             wave.reserve (tracks.size() + 16);   // (0.34.5: room for a wave of them, made here, not on the audio thread)
         }
 
@@ -1178,9 +1192,14 @@ namespace pr7s
         if (! (masterEqSettings == project.masterEq))
             masterDesign = designEq (project.masterEq, sampleRate);
         std::vector<std::optional<EqDesign>> designs (prepared.size());
+        // (0.307.0) Each prepared track's engine and song track found before the lock (only the message thread
+        // changes either list): the lock held only to assign.
+        std::vector<std::pair<TrackState*, const Track*>> found (prepared.size());
         for (size_t i = 0; i < prepared.size(); ++i)
-            if (const auto* track = findTrack (prepared[i].id))
-                if (const auto* t = project.findTrack (prepared[i].id); t != nullptr && ! (track->eqSettings == t->eq))
+            found[i] = { findTrack (prepared[i].id), project.findTrack (prepared[i].id) };
+        for (size_t i = 0; i < prepared.size(); ++i)
+            if (const auto* track = found[i].first)
+                if (const auto* t = found[i].second; t != nullptr && ! (track->eqSettings == t->eq))
                     designs[i] = designEq (t->eq, sampleRate);
 
         const juce::ScopedLock sl (lock);
@@ -1202,7 +1221,7 @@ namespace pr7s
         masterStripSettings = project.masterStrip;      // (0.248.0)
         masterAutomated = masterLanesMix;
         for (size_t pi = 0; pi < prepared.size(); ++pi)
-            if (auto& p = prepared[pi]; auto* track = findTrack (p.id))
+            if (auto& p = prepared[pi]; auto* track = found[pi].first)
             {
                 if (p.midiRoom > 0)
                 {
@@ -1220,7 +1239,7 @@ namespace pr7s
                 }
                 if (! p.clipsKept)
                     std::swap (track->clips, p.clips);  // likewise the old clips
-                if (const auto* t = project.findTrack (p.id))
+                if (const auto* t = found[pi].second)
                 {
                     // (0.50.0) A channel's role follows the song: a folder with its group channel on is a group.
                     if (t->isChannel())
@@ -2173,6 +2192,20 @@ namespace pr7s
             {
                 oneByOne();
                 continue;
+            }
+            // (0.307.0) A pass of channels that usually take next to nothing (groups and FX returns without
+            // heavy inserts): on this thread, not by waking every helper (each then spins a while). The mixing
+            // below is in the tracks' order either way: the same sum to the bit.
+            if (pass > 0)
+            {
+                auto usual = 0.0;
+                for (const auto* t : wave)
+                    usual += t->usualSeconds;
+                if (usual < smallWaveSeconds)
+                {
+                    oneByOne();
+                    continue;
+                }
             }
             // (0.83.1) The heaviest first (by each track's usual time): tasks are claimed in order, so a
             // heavy instrument late in the list started last and the block waited on it alone. Sorted in

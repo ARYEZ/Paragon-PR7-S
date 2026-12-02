@@ -371,6 +371,8 @@ private:
     double shownCycleStart = -1.0, shownCycleEnd = -1.0;
     bool shownCycleOn = false;
     void repaintCycleChange();
+    void repaintNotesBand (const pr7s::Part&, bool keysToo);   // (0.307.0) a note drag's step: only what it covers
+    juce::Rectangle<int> notesBand;
     enum class Gesture { none, position, audition, band, muteBand, move, resize, resizeStart, draw, erase, velocity, velocityHandle,
                          controllerDraw, controllerErase, controllerBand, controllerMove, controllerHandle, controllerLine, laneResize,
                          cycle, cycleLeft, cycleRight, cycleMove };   // (0.81.0) the ruler's cycle strip

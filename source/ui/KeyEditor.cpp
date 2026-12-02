@@ -1402,6 +1402,37 @@ void KeyEditor::setVelocities (float fromX, float toX, float y)
     repaint();
 }
 
+void KeyEditor::repaintNotesBand (const pr7s::Part& part, bool keysToo)
+{
+    // (0.307.0) A note drag's step: only the stretch across the editor the dragged notes cover, before and after
+    // (top to bottom: their rows, their velocity bars and lanes), the stretch the step before covered, and the
+    // info line. It redrew the whole editor (5760 wide at 200 %) on every mouse event.
+    auto lo = std::numeric_limits<float>::max(), hi = std::numeric_limits<float>::lowest();
+    const auto take = [&] (const pr7s::Note& n)
+    {
+        lo = juce::jmin (lo, xForBeat (part.start + n.start));
+        hi = juce::jmax (hi, xForBeat (part.start + n.start + n.length));
+    };
+    for (const auto i : dragging)
+    {
+        if (juce::isPositiveAndBelow (i, (int) working.size())) take (working[(size_t) i]);
+        if (juce::isPositiveAndBelow (i, (int) original.size())) take (original[(size_t) i]);
+    }
+    if (lo > hi)
+    {
+        repaint();
+        return;
+    }
+    const auto margin = 24.0f + glowReach;   // (a drum diamond's half width, the guides' glow)
+    const auto left = (int) std::floor (lo - margin), right = (int) std::ceil (hi + margin);
+    const juce::Rectangle<int> band (left, 0, juce::jmax (1, right - left), getHeight());
+    repaint (notesBand.isEmpty() ? band : band.getUnion (notesBand));
+    notesBand = band;
+    repaint (0, 0, getWidth(), infoHeight);
+    if (keysToo)
+        repaint (0, 0, sideWidth + listWidth(), getHeight());
+}
+
 void KeyEditor::startAudition (int pitch, float velocity)
 {
     // Heard through the track's instrument, as the on-screen keyboard is
@@ -1612,6 +1643,7 @@ void KeyEditor::mouseMove (const juce::MouseEvent& event)
 
 void KeyEditor::mouseDown (const juce::MouseEvent& event)
 {
+    notesBand = {};   // (0.307.0)
     if (event.position.y < (float) infoHeight && event.position.x >= (float) sideWidth)
         return;   // (0.38.0) the info line: its values are typed with a double-click
     const auto point = event.position;
@@ -1955,10 +1987,11 @@ void KeyEditor::mouseDrag (const juce::MouseEvent& event)
                 else
                     working[(size_t) i].pitch += semitones;
             }
-            if (working[(size_t) anchor].pitch != auditioning)
+            const auto pitchMoved = working[(size_t) anchor].pitch != auditioning;
+            if (pitchMoved)
                 startAudition (working[(size_t) anchor].pitch, working[(size_t) anchor].velocity);
             refreshPanel();
-            repaint();
+            repaintNotesBand (*part, pitchMoved);
             return;
         }
 
@@ -1974,7 +2007,7 @@ void KeyEditor::mouseDrag (const juce::MouseEvent& event)
             for (const auto i : dragging)
                 working[(size_t) i].length = juce::jmax (shortest, original[(size_t) i].length + change);
             refreshPanel();
-            repaint();
+            repaintNotesBand (*part, false);
             return;
         }
 
@@ -2001,7 +2034,7 @@ void KeyEditor::mouseDrag (const juce::MouseEvent& event)
                 working[(size_t) i].length = o.length - change;
             }
             refreshPanel();
-            repaint();
+            repaintNotesBand (*part, false);
             return;
         }
 

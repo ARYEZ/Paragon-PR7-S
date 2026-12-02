@@ -105,6 +105,7 @@ add_executable(ParagonPR7STests
     MyRiffLaneTests.cpp
     BlockRiffTests.cpp
     FindSectionsTests.cpp
+    Speed0307Tests.cpp
     RiffFinderTests.cpp
     SongKeyTests.cpp
     BlueprintTests.cpp

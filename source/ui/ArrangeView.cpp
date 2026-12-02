@@ -1902,8 +1902,11 @@ void ArrangeView::updateCursor (const juce::MouseEvent& event)
         const auto bend = tool == Tool::select ? curveHandleAt (row->busId, row->laneIndex, event.position) : -1;
         if (bend != hoverCurve.point || row->busId != hoverCurve.busId || row->laneIndex != hoverCurve.laneIndex)
         {
+            // (0.307.0) Only the old handle's place and the new one's: it redrew the whole lane (the view's width),
+            // and moving to another lane left the first lane's handle drawn.
+            repaint (hoverCurveArea (hoverCurve));
             hoverCurve = { row->busId, row->laneIndex, bend };
-            repaint (getLaneArea (row->busId, row->laneIndex).expanded (0.0f, 4.0f).toNearestIntEdges());
+            repaint (hoverCurveArea (hoverCurve));
         }
         const auto h = pointSelection.busId == row->busId && pointSelection.laneIndex == row->laneIndex && tool == Tool::select
                            ? pointHandleAt (event.position, event.mods.isAltDown()) : PointHandle::none;
@@ -1926,8 +1929,8 @@ void ArrangeView::updateCursor (const juce::MouseEvent& event)
     }
     if (hoverCurve.point >= 0)
     {
+        repaint (hoverCurveArea (hoverCurve));   // (0.307.0: the handle's place, not the whole view)
         hoverCurve.point = -1;
-        repaint();
     }
     if (tool == Tool::split)
     {
@@ -2205,6 +2208,7 @@ void ArrangeView::mouseDown (const juce::MouseEvent& event)
     dragPart = part;
     dragCopies = drag == Drag::move && event.mods.isAltDown();   // Alt copies (Ctrl locks the direction)
     dragTrack = dragTargetTrack = hit->first;
+    dragBand = {};   // (0.307.0)
     dragTargetLane = -1;
     dragStartBeat = timeline.beatForX (event.position.x);
     dragOriginalStart = dragNewStart = part.start;
@@ -2413,7 +2417,7 @@ void ArrangeView::mouseDrag (const juce::MouseEvent& event)
                 dragTargetTrack = overTrack->id;   // (not an FX or group channel: no parts there)
             // Onto a lane of takes (0.29.0): that lane.
             dragTargetLane = dragTargetTrack == trackAtY (event.position.y) && ! alongOnly ? laneAtY (event.position.y) : -1;
-            repaint();
+            repaintDragBand();
             break;
         }
         case Drag::resize:
@@ -2422,7 +2426,7 @@ void ArrangeView::mouseDrag (const juce::MouseEvent& event)
             if (dragPart.isAudio())
                 if (const auto data = studio.getAudio (dragPart.audioFile))   // no further than the recording goes
                     dragNewLength = juce::jmin (dragNewLength, project.tempoMap().beatAfter (dragPart.start, data->seconds() - dragPart.audioOffset) - dragPart.start);
-            repaint();
+            repaintDragBand();
             break;
         case Drag::sizeStart:
         case Drag::sizeEnd:
@@ -2464,7 +2468,7 @@ void ArrangeView::mouseDrag (const juce::MouseEvent& event)
                         c.start = juce::jmax (0.0, c.start - delta);
                         dragPart.controllers.push_back (c);
                     }
-                repaint();
+                repaintDragBand();
                 break;
             }
             const auto earliest = juce::jmax (0.0, tempo.beatAt (tempo.secondsAt (dragOriginalStart) - original.audioOffset));
@@ -2473,7 +2477,7 @@ void ArrangeView::mouseDrag (const juce::MouseEvent& event)
             dragPart.length = end - start;
             dragPart.audioOffset = juce::jmax (0.0, original.audioOffset + tempo.secondsBetween (dragOriginalStart, start));
             dragPart.fadeIn = juce::jmin (dragPart.fadeIn, tempo.secondsBetween (start, end));
-            repaint();
+            repaintDragBand();
             break;
         }
         case Drag::fadeIn:
@@ -2486,7 +2490,7 @@ void ArrangeView::mouseDrag (const juce::MouseEvent& event)
                 dragPart.fadeIn = juce::jlimit (0.0, clipSeconds - dragPart.fadeOut, tempo.secondsBetween (dragPart.start, beat));
             else
                 dragPart.fadeOut = juce::jlimit (0.0, clipSeconds - dragPart.fadeIn, tempo.secondsBetween (beat, dragPart.end()));
-            repaint();
+            repaintDragBand();
             break;
         }
         case Drag::points:
@@ -2557,7 +2561,53 @@ void ArrangeView::sizeDrag (const juce::MouseEvent&, double beat, double grid)
             pr7s::moveStartWithContents (dragPart, start, tempo);
         }
     }
-    repaint();
+    repaintDragBand();
+}
+
+juce::Rectangle<int> ArrangeView::hoverCurveArea (const HoverCurve& h) const
+{
+    // Where the hovered bend handle is drawn (ArrangeAutomation's paint): its ring between two points and the quick
+    // scaling bar at the lane's top over their middle; nothing when none.
+    if (h.point < 1)
+        return {};
+    const auto* lane = laneFor (h.busId, h.laneIndex);
+    if (lane == nullptr || h.point >= (int) editPointsOf (*lane).size())
+        return {};
+    const auto& points = editPointsOf (*lane);
+    const auto area = getLaneArea (h.busId, h.laneIndex);
+    const auto x = (timeline.xForBeat (points[(size_t) h.point - 1].beat) + timeline.xForBeat (points[(size_t) h.point].beat)) * 0.5f;
+    const auto handle = getCurveHandle (h.busId, h.laneIndex, h.point);
+    const auto lo = juce::jmin (x, handle.x) - 14.0f, hi = juce::jmax (x, handle.x) + 14.0f;
+    return juce::Rectangle<float> (lo, area.getY() - 4.0f, hi - lo, area.getHeight() + 8.0f).getSmallestIntegerContainer();
+}
+
+void ArrangeView::repaintDragBand()
+{
+    // (0.307.0) A part drag's step (one part moved, resized, trimmed, faded or sized): only the stretch across the
+    // view the part covers where it was and where it's drawn now, top to bottom (whatever row it's on), and the
+    // stretch the step before covered. It redrew the whole view (5760 wide) on every mouse event. Several parts
+    // moving together: the whole view as before.
+    if (drag == Drag::move && getSelectedParts().size() > 1)
+    {
+        repaint();
+        return;
+    }
+    const auto* track = studio.getProject().findTrack (dragTrack);
+    if (track == nullptr || ! juce::isPositiveAndBelow (selection.index, (int) track->parts.size()))
+    {
+        repaint();
+        return;
+    }
+    const auto& original = track->parts[(size_t) selection.index];
+    const auto movedOrResized = drag == Drag::move || drag == Drag::resize;
+    const auto newStart = movedOrResized ? dragNewStart : dragPart.start;
+    const auto newEnd = movedOrResized ? dragNewStart + dragNewLength : dragPart.end();
+    const auto lo = juce::jmin (timeline.xForBeat (original.start), timeline.xForBeat (newStart));
+    const auto hi = juce::jmax (timeline.xForBeat (original.end()), timeline.xForBeat (newEnd));
+    const auto left = (int) std::floor (lo - 8.0f), right = (int) std::ceil (hi + 8.0f);
+    const juce::Rectangle<int> band (left, 0, juce::jmax (1, right - left), getHeight());
+    repaint (dragBand.isEmpty() ? band : band.getUnion (dragBand));
+    dragBand = band;
 }
 
 void ArrangeView::mouseUp (const juce::MouseEvent& event)

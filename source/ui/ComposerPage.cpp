@@ -462,12 +462,13 @@ void ComposerPage::refresh (bool rehear)
     {
         composed = pr7s::composeLayers (state, spans, context);
         composedFrom = fingerprint;
+        // (0.203.0) The fills' names, for the open bars' labels. (0.307.0) Made only when what they come from
+        // changed (the state, the context and the chords are all in the fingerprint), not on every refresh.
+        fillsShown.clear();
+        if (state.lane (ComposerLayer::drums).hasBarLocks() && state.lane (ComposerLayer::drums).fill.isNotEmpty())
+            fillsShown = pr7s::composerFills (state, context, &spans);
     }
     ideas = composed;
-    // (0.203.0) The fills' names, for the open bars' labels.
-    fillsShown.clear();
-    if (state.lane (ComposerLayer::drums).hasBarLocks() && state.lane (ComposerLayer::drums).fill.isNotEmpty())
-        fillsShown = pr7s::composerFills (state, context, &spans);
     if (chordsChanged && std::any_of (taken.begin(), taken.end(), [] (const auto& t) { return t.has_value(); }))
     {
         for (auto& t : taken)
@@ -4130,7 +4131,7 @@ void ComposerPage::timerCallback()
             if (status != text)
             {
                 status = text;
-                repaint();
+                repaint (0, 0, getWidth(), headerHeight);   // (0.307.0: the header's status line, not the whole page)
             }
         }
     }

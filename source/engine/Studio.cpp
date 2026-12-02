@@ -13945,6 +13945,12 @@ namespace pr7s
         {
             if (track.frozen || track.keepsOwnNotes || ! isPitchedTrack (track))
                 continue;
+            // (0.307.0) Looked at first without writing (shared with the undo history): a track with no note in the
+            // stretch isn't copied.
+            const auto& looked = std::as_const (track.parts);
+            if (std::none_of (looked.begin(), looked.end(), [&inside] (const Part& part)
+                              { return std::any_of (part.notes.begin(), part.notes.end(), [&] (const Note& n) { return inside (part.start + n.start); }); }))
+                continue;
             for (auto& part : track.parts)
                 for (auto& n : part.notes)
                     if (inside (part.start + n.start))
@@ -17466,6 +17472,9 @@ namespace pr7s
             return out;
         };
         auto groups = 0;
+        std::vector<decltype (relativeChords (0))> relative;   // (0.307.0: each block's once)
+        for (size_t i = 0; i < sections.blocks.size(); ++i)
+            relative.push_back (relativeChords (i));
         for (size_t i = 0; i < sections.blocks.size(); ++i)
         {
             if (sections.blocks[i].link > 0 || chordsOf[i].empty())
@@ -17473,7 +17482,7 @@ namespace pr7s
             std::vector<size_t> same;
             for (size_t j = i + 1; j < sections.blocks.size(); ++j)
                 if (sections.blocks[j].link == 0 && sections.blocks[j].name == sections.blocks[i].name
-                    && sections.blocks[j].bars == sections.blocks[i].bars && relativeChords (j) == relativeChords (i))
+                    && sections.blocks[j].bars == sections.blocks[i].bars && relative[j] == relative[i])
                     same.push_back (j);
             if (same.empty())
                 continue;
@@ -17532,7 +17541,8 @@ namespace pr7s
         for (auto& t : project.tracks)
             if (t.kind == Track::Kind::instrument && isPitchedTrack (t))
             {
-                const auto hasNotes = std::any_of (t.parts.begin(), t.parts.end(), [] (const Part& p) { return ! p.notes.empty(); });
+                const auto& parts = std::as_const (t.parts);   // (0.307.0: read only: a non-const look copied every track's parts)
+                const auto hasNotes = std::any_of (parts.begin(), parts.end(), [] (const Part& p) { return ! p.notes.empty(); });
                 if (hasNotes && t.keepsOwnNotes != keepOwnNotes)
                     t.keepsOwnNotes = keepOwnNotes;
                 if (hasNotes && keepOwnNotes)

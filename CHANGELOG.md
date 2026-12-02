@@ -2,6 +2,29 @@
 
 Each version's notes appear on its GitHub Release page.
 
+## 0.307.0
+
+**A full optimization pass.** Three reviewers read the code separately: the audio engine; the rest of the studio's work (ARCHITECT, saving, linked sections, FIND SECTIONS); and the screen drawing. Every finding was checked in the code before anything changed. The sound is unchanged: mixing still happens in the same order, so the output is identical to the bit.
+
+**Dragging is lighter on the screen:**
+- Moving, resizing, trimming, fading or sizing a part in the arrangement redraws only the stretch the part covers, where it was and where it is now. It used to redraw the whole arrangement, 5760 px wide on your three screens, on every mouse movement.
+- Moving or resizing notes in the MIDI editor does the same.
+- The automation bend handle redraws only its own spot. Moving from one lane to another no longer leaves the first lane's handle drawn.
+
+**The audio engine:**
+- Tracks are found from a compact list of ids, several times per track per block.
+- A pass of group and FX channels that usually take next to nothing runs on the main audio thread instead of waking every helper thread. Waking them costs time, and each helper then spins for a while.
+- An edit holds the engine's lock for less time: the lookups are done before the lock is taken.
+
+**ARCHITECT:**
+- The FILLS list is made only when what it comes from changes, not on every refresh.
+- The section-type lists (about a thousand of them) are found by name through an index instead of a walk.
+- While FIND A RIFF searches, only the status line redraws.
+
+**Less copying:** a key change and FIND SECTIONS' ACCEPT no longer copy the tracks they don't change.
+
+**The BOOSTER** no longer refreshes while hidden.
+
 ## 0.306.0
 
 **FIND SECTIONS:** an older song (opened from a DAWproject, or any song with MIDI) laid out on the SECTIONS row so ARCHITECT can work with it.

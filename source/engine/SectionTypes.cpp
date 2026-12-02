@@ -1,4 +1,5 @@
 #include "engine/SectionTypes.h"
+#include <unordered_map>
 
 #include "engine/SongSections.h"
 #include "engine/LaneWorlds.h"
@@ -3370,21 +3371,36 @@ namespace pr7s
         }
     }
 
+    namespace
+    {
+        // (0.307.0) A type's row in round3Lists by name (the first row of that name, as the walk found), made once:
+        // every lookup walked about a thousand rows with string compares, several times per lane composed.
+        const Round3Lists* round3Row (const juce::String& type)
+        {
+            static const std::unordered_map<std::string, size_t> index = []
+            {
+                std::unordered_map<std::string, size_t> made;
+                const auto& lists = round3Lists();
+                for (size_t i = 0; i < lists.size(); ++i)
+                    made.emplace (lists[i].name, i);   // (keeps the first)
+                return made;
+            }();
+            const auto found = index.find (type.trim().toUpperCase().toStdString());
+            return found == index.end() ? nullptr : &round3Lists()[found->second];
+        }
+    }
+
     bool isRound3Type (const juce::String& type)
     {
-        const auto t = type.trim().toUpperCase();
-        for (const auto& list : round3Lists())
-            if (t == list.name)
-                return true;
-        return false;
+        return round3Row (type) != nullptr;
     }
 
     juce::StringArray round3Approaches (const juce::String& type, ComposerLayer layer)
     {
         using L = ComposerLayer;
-        const auto t = type.trim().toUpperCase();
-        for (const auto& list : round3Lists())
-            if (t == list.name)
+        if (const auto* row = round3Row (type))
+        {
+            const auto& list = *row;
                 switch (layer)
                 {
                     case L::guitar: return list.guitar;
@@ -3395,6 +3411,7 @@ namespace pr7s
                     case L::acoustic: return list.acoustic;   // (0.194.0: the acoustic-led types)
                     default: return {};
                 }
+        }
         return {};
     }
 

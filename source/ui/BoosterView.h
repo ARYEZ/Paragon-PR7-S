@@ -32,7 +32,7 @@ public:
     void mouseDoubleClick (const juce::MouseEvent&) override;   // on a number: type it
 
 private:
-    void timerCallback() override { refresh(); }
+    void timerCallback() override { if (isShowing()) refresh(); }   // (0.307.0: not while hidden)
     void send (bool undoable);
     pr7s::Booster current() const;
 

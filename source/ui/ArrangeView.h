@@ -552,6 +552,8 @@ public:
     void repaint();
     void repaint (int x, int y, int width, int height);
     void repaint (juce::Rectangle<int>);
+    void repaintDragBand();          // (0.307.0) a part drag's step: only the stretch it covers
+    juce::Rectangle<int> dragBand;
     bool isScrollCacheActive() const;
     void setScrollCacheForTests (std::optional<bool> on) { scrollCacheForced = on; }
     int getScrollCacheColumnsDrawn() const noexcept { return cacheColumnsDrawn; }   // (tests) screen columns drawn last paint
@@ -728,6 +730,7 @@ private:
     bool ctrlToggle = false;                   // a Ctrl-click on a point: toggled on release if it didn't move
     std::vector<int> bandBefore;               // the points selected when a Shift/Ctrl box began
     struct HoverCurve { int busId = 0, laneIndex = -1, point = -1; } hoverCurve;   // the bend handle the mouse is on
+    juce::Rectangle<int> hoverCurveArea (const HoverCurve&) const;   // (0.307.0) where it's drawn
     juce::Point<float> lineEnd;
     bool automationDoubleClick (const juce::MouseEvent&);
     void paintPointHandles (juce::Graphics&, const Timeline::Row&) const;
