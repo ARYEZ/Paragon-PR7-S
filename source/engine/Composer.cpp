@@ -38346,6 +38346,212 @@ namespace pr7s
             }
 
             //------------------------------------------------------------------
+            // (0.306.0) Round fourteen's shared options (the owner's 29 songs; shapes only, our names): new writers here, and
+            // eighteen of this round's types' own options shared as they are (extraOptionLayer's round3Written).
+            static const juce::StringArray& shared306 (ComposerLayer l)
+            {
+                static const juce::StringArray guitar { "EACH NOTE STRUCK TWICE, A SIXTEENTH LINE", "THREE ROOTS AND THE HALF STEP, EVERY BEAT", "ROOT AND OCTAVE, THE OCTAVE SOFT" };
+                static const juce::StringArray bass { "DOTTED ROOT, A SHORT PUSH ON TWO-AND AND FOUR-AND" };
+                static const juce::StringArray keys { "PIANO: OCTAVE ROOT ON ONE, THEN DYADS AND OCTAVES IN TURN", "BROKEN CHORD EIGHTHS, THE TOP CLIMBING AT THE END",
+                                                      "CHORD ROLLED IN OVER THREE SIXTEENTHS, HELD THE BAR" };
+                static const juce::StringArray drums { "FOUR ON THE FLOOR, A TOM ON THREE-AND", "KICK ONE, TWO-A, THREE-E, THREE-AND, TAMBOURINE SIXTEENTHS",
+                                                       "BALLAD BEAT, PEDAL HAT ON ONE-E AND THREE-E" };
+                static const juce::StringArray none;
+                switch (l)
+                {
+                    case ComposerLayer::guitar: return guitar;
+                    case ComposerLayer::bass: return bass;
+                    case ComposerLayer::chords: return keys;
+                    case ComposerLayer::drums: return drums;
+                    default: return none;
+                }
+            }
+
+            std::optional<LineIdea> guitar306 (const juce::String& n) const
+            {
+                if (! shared306 (ComposerLayer::guitar).contains (n))
+                    return std::nullopt;
+                auto out = idea (LineIdea::Part::rhythm, n.toLowerCase(), {});
+                if (n == "EACH NOTE STRUCK TWICE, A SIXTEENTH LINE")
+                {
+                    out.description = "A sixteenth line where every note is struck twice (the root, the minor third, the root four times, the fourth, the sixth, the fourth, the fifth); every second bar its first half an octave down, then held";
+                    static constexpr std::array<int, 8> pairs { 0, 3, 0, 0, 5, 9, 5, 7 };
+                    for (int bar = 0; bar < bars; ++bar)
+                    {
+                        const auto root = barRoot (bar) + 12;
+                        if (bar % 2 == 1)
+                        {
+                            for (int k = 0; k < 8; ++k)
+                                add (out, bar * bpb + k * s16, s16 * 0.9, root - 12 + pairs[(size_t) k / 2], hard());
+                            add (out, bar * bpb + 8 * s16, 8 * s16 * 0.95, root + 7, hard());
+                            continue;
+                        }
+                        for (int k = 0; k < 16; ++k)
+                            add (out, bar * bpb + k * s16, s16 * 0.9, root + pairs[(size_t) k / 2], hard());
+                    }
+                    return out;
+                }
+                if (n == "THREE ROOTS AND THE HALF STEP, EVERY BEAT")
+                {
+                    out.description = "Power chords on every sixteenth: three roots and the half step up on every beat; every fourth bar opening with a climbing run";
+                    static constexpr std::array<int, 8> run { 0, 0, 1, 3, 3, 2, 3, 5 };
+                    for (int bar = 0; bar < bars; ++bar)
+                    {
+                        const auto root = barRoot (bar);
+                        for (int k = 0; k < 16; ++k)
+                        {
+                            const auto step = bar % 4 == 3 && k < 8 ? run[(size_t) k] : (k % 4 == 3 ? 1 : 0);
+                            power (out, bar * bpb + k * s16, s16 * 0.85, root + step, k % 4 == 0 ? hard() : muted(), false);
+                        }
+                    }
+                    return out;
+                }
+                if (n == "ROOT AND OCTAVE, THE OCTAVE SOFT")
+                {
+                    out.description = "Power-chord eighths with the octave above doubled softly on a second guitar";
+                    for (int bar = 0; bar < bars; ++bar)
+                    {
+                        const auto root = barRoot (bar);
+                        each16 (eighths, bar * bpb, [&] (double t, int)
+                        {
+                            power (out, t, e * 0.88, root, hard(), false);
+                            harmony250 (out, t, e * 0.88, root + 12, soft() * 0.7f);
+                            harmony250 (out, t, e * 0.88, root + 19, soft() * 0.7f);
+                        });
+                    }
+                    return out;
+                }
+                return std::nullopt;
+            }
+
+            std::optional<LineIdea> bass306 (const juce::String& n) const
+            {
+                if (n != "DOTTED ROOT, A SHORT PUSH ON TWO-AND AND FOUR-AND")
+                    return std::nullopt;
+                auto out = idea (LineIdea::Part::bass, n.toLowerCase(), "The low root held five and a half sixteenths, a short root on 2-and, again from 3, a short pickup on 4-and into the next root");
+                for (int bar = 0; bar < bars; ++bar)
+                {
+                    const auto root = bassRoot (bar * bpb);
+                    const auto o = (double) bar * bpb;
+                    add (out, o, 5.5 * s16, root, 0.84f);
+                    add (out, o + 6 * s16, s16 * 0.8, root, 0.7f);
+                    add (out, o + 8 * s16, 5.5 * s16, root, 0.84f);
+                    add (out, o + 14 * s16, s16 * 0.8, nextBass240 (bar), 0.7f);
+                }
+                return out;
+            }
+
+            std::optional<LineIdea> keys306 (const juce::String& n) const
+            {
+                if (! shared306 (ComposerLayer::chords).contains (n))
+                    return std::nullopt;
+                auto out = idea (LineIdea::Part::chords, n.toLowerCase(), {});
+                if (n == "PIANO: OCTAVE ROOT ON ONE, THEN DYADS AND OCTAVES IN TURN")
+                {
+                    out.description = "A piano: the root in octaves on 1 under a high chord, then eighths in turn, a high third or fourth dyad on the beats and the low octave on the ands; every fourth bar eighths from 1";
+                    for (int bar = 0; bar < bars; ++bar)
+                    {
+                        const auto& chord = chordOfBar (bar);
+                        const auto low = rootNear (chord, 36, 47);
+                        const auto high = rootNear (chord, 60, 71);
+                        const auto all = bar % 4 == 3;
+                        if (! all)
+                        {
+                            for (const auto p : { low, low + 12 })
+                                add (out, bar * bpb, q * 0.95, p, 0.5f);
+                            for (const auto p : shape240 (bar, 60))
+                                add (out, bar * bpb, q * 0.95, p, 0.44f);
+                        }
+                        for (int k8 = all ? 0 : 2; k8 < 8; ++k8)
+                        {
+                            const auto t = bar * bpb + k8 * e;
+                            if (k8 % 2 == 0)
+                                for (const auto p : { high + chordThird (chord), high + 7 })
+                                    add (out, t, e * 0.9, p, 0.46f);
+                            else
+                                for (const auto p : { low, low + 12 })
+                                    add (out, t, e * 0.9, p, 0.42f);
+                        }
+                    }
+                    return out;
+                }
+                if (n == "BROKEN CHORD EIGHTHS, THE TOP CLIMBING AT THE END")
+                {
+                    out.description = "Broken-chord eighths: the bass note on 1, the third and fifth above in turn, then the sixth and seventh climbing on 3-and and 4, the bass note again on 4-and";
+                    for (int bar = 0; bar < bars; ++bar)
+                    {
+                        const auto& chord = chordOfBar (bar);
+                        const auto low = rootNear (chord, 43, 54);
+                        const auto third = low + 12 + chordThird (chord), fifth = low + 12 + chordFifth (chord);
+                        const std::array<int, 8> tones { low, third, fifth, third, fifth, scaleStep (key, fifth, 1), scaleStep (key, fifth, 2), low };
+                        for (int k8 = 0; k8 < 8; ++k8)
+                            add (out, bar * bpb + k8 * e, e * 0.95, tones[(size_t) k8], 0.44f);
+                    }
+                    return out;
+                }
+                if (n == "CHORD ROLLED IN OVER THREE SIXTEENTHS, HELD THE BAR")
+                {
+                    out.description = "Strings: the chord's three notes entering bottom to top a sixteenth apart, held to the bar's end";
+                    for (int bar = 0; bar < bars; ++bar)
+                    {
+                        const auto shape = shape240 (bar, 56);
+                        for (size_t i = 0; i < shape.size() && i < 3; ++i)
+                            add (out, bar * bpb + (double) i * s16, bpb - (double) i * s16 - 0.02, shape[i], 0.4f);
+                    }
+                    return out;
+                }
+                return std::nullopt;
+            }
+
+            std::optional<LineIdea> drums306 (const juce::String& n) const
+            {
+                if (! shared306 (ComposerLayer::drums).contains (n))
+                    return std::nullopt;
+                auto out = idea (LineIdea::Part::drums, n.toLowerCase(), {});
+                auto play = [&] (int b, const char* p, int note, float v) { each16 (p, b * bpb, [&] (double t, int k) { hit (out, t, note, k % 4 == 0 ? v : v * 0.82f); }); };
+                constexpr int tambourine = 54;
+                if (n == "FOUR ON THE FLOOR, A TOM ON THREE-AND")
+                {
+                    out.description = "Kick quarters, a snare on 2 and 4, one tom on 3-and (every other bar a second on 4-and), no hats, a crash every twelve bars";
+                    for (int b = 0; b < bars; ++b)
+                    {
+                        play (b, quarters, GmDrum::kick, 0.86f);
+                        play (b, backbeat, GmDrum::snare, 0.9f);
+                        play (b, "----------x-----", GmDrum::tomMid, 0.76f);
+                        if (b % 2 == 1)
+                            play (b, "--------------x-", GmDrum::tomLow, 0.76f);
+                        if (b % 12 == 0)
+                            hit (out, b * bpb, GmDrum::crash, 0.82f);
+                    }
+                    return out;
+                }
+                if (n == "KICK ONE, TWO-A, THREE-E, THREE-AND, TAMBOURINE SIXTEENTHS")
+                {
+                    out.description = "A kick on 1, 2-a, 3-e and 3-and (every other bar a pickup on 4-a), snare on 2 and 4, open hats on 1-and and 3-and, tambourine on every sixteenth";
+                    for (int b = 0; b < bars; ++b)
+                    {
+                        play (b, b % 2 == 0 ? "x------x-xx----x" : "x------x-xx-----", GmDrum::kick, 0.86f);
+                        play (b, backbeat, GmDrum::snare, 0.9f);
+                        play (b, "----x-------x--x", GmDrum::closedHat, 0.46f);
+                        play (b, "--x-------x-----", GmDrum::openHat, 0.52f);
+                        play (b, "xxxxxxxxxxxxxxxx", tambourine, 0.32f);
+                    }
+                    return out;
+                }
+                if (n == "BALLAD BEAT, PEDAL HAT ON ONE-E AND THREE-E")
+                {
+                    out.description = "A ballad beat: a kick on 1 and 3, snare on 2 and 4, closed hat eighths, the pedal hat on 1-e and 3-e, a crash every four bars";
+                    for (int b = 0; b < bars; ++b)
+                    {
+                        kit (out, b, "x-------x-------", backbeat, GmDrum::closedHat, eighths);
+                        play (b, "-x-------x------", GmDrum::pedalHat, 0.4f);
+                    }
+                    return out;
+                }
+                return std::nullopt;
+            }
+
+            //------------------------------------------------------------------
             // (0.304.0) Round fourteen's intros and outros (the owner's 29 songs; shapes only, our names): each lane's options.
             static constexpr const char* groups304 = "xx-xxx-xxx-xxxx=";
             // The call-and-answer stretched by half: a 48-sixteenth cycle; each hit's place and length, and its step.
@@ -41054,6 +41260,8 @@ namespace pr7s
                 auto text = [&] (const char* t) { out.description = t; };
                 if (n == "OUT")
                     return silent (r, "guitar");
+                if (auto round14s = guitar306 (n))   // (0.306.0: round fourteen's shared options)
+                    return *round14s;
                 if (auto round14d = guitar304 (n))   // (0.304.0: round fourteen's intros and outros)
                     return *round14d;
                 if (auto round14c = guitar303 (n))   // (0.303.0: round fourteen's pre-choruses, post-choruses, bridges and breakdowns)
@@ -45734,6 +45942,8 @@ namespace pr7s
                     return out;
                 };
                 if (n == "OUT") return silent (b, "bass");
+                if (auto round14s = bass306 (n))   // (0.306.0: round fourteen's shared options)
+                    return *round14s;
                 if (auto round14d = bass304 (n))   // (0.304.0: round fourteen's intros and outros)
                     return *round14d;
                 if (auto round14c = bass303 (n))   // (0.303.0: round fourteen's pre-choruses, post-choruses, bridges and breakdowns)
@@ -47189,6 +47399,8 @@ namespace pr7s
                 const auto k = LineIdea::Part::chords;
                 if (n == "SILENT")
                     return silent (k, "keys");
+                if (auto round14s = keys306 (n))   // (0.306.0: round fourteen's shared options)
+                    return *round14s;
                 if (auto round14d = keys304 (n))   // (0.304.0: round fourteen's intros and outros)
                     return *round14d;
                 if (auto round14c = keys303 (n))   // (0.303.0: round fourteen's pre-choruses, post-choruses, bridges and breakdowns)
@@ -48236,6 +48448,8 @@ namespace pr7s
                         bar (b);
                     return out;
                 };
+                if (auto round14s = drums306 (n))   // (0.306.0: round fourteen's shared options)
+                    return *round14s;
                 if (auto round14d = drums304 (n))   // (0.304.0: round fourteen's intros and outros)
                     return *round14d;
                 if (auto round14c = drums303 (n))   // (0.303.0: round fourteen's pre-choruses, post-choruses, bridges and breakdowns)
@@ -51303,9 +51517,11 @@ namespace pr7s
                     "ROOT AND CHORD GRABS", "EIGHTH CHORDS, EVERY CHANGE TIED IN FROM FOUR-AND",
                     "FOUR-NOTE CELL FOLLOWING THE CHORDS", "PIANO EIGHTHS, ROOT UNDER A MOVING TOP", "ROOT AND FLAT SEVEN ROCKING, A THIRD UP ON THREE-AND",
                     // (0.298.0) Round thirteen: two of its types' own drum options, shared as their writers play them.
-                    "PEDAL-HAT SIXTEENTHS, CONGAS AND COWBELL, NO BACKBEAT", "KICK EIGHTHS ALL THROUGH, CRASHING BACKBEAT" };
+                    "PEDAL-HAT SIXTEENTHS, CONGAS AND COWBELL, NO BACKBEAT", "KICK EIGHTHS ALL THROUGH, CRASHING BACKBEAT",
+                    // (0.306.0) Round fourteen: its types' own options, shared as their writers play them.
+                    "KICK ON E-AND-A, CRASH ON EVERY BEAT", "DOTTED CRASHES, THEN KICK AND SNARE TOGETHER IN EIGHTHS", "SNARE AND CRASH EIGHTHS, KICK BURSTS IN THE GAPS", "KICK ON EVERY EIGHTH BUT ONE AND THREE", "SNARE ON TWO, TWO-A AND THREE-AND, NO FOUR", "KICK ONE, TWO-AND, THREE, CABASA EIGHTHS", "KICK ON THE PUSH EVERY OTHER BAR, CLOSED HATS", "STACKED FOURTHS STABS IN A TWO-BAR RHYTHM", "FOURTH DYAD HELD ON EVERY QUARTER", "TOP NOTE HELD ON ONE AND THREE, FIFTH ON THE ANDS", "ONE NOTE A BAR, PUSHED IN ON FOUR-AND", "NEIGHBOUR BOUNCE ON THE ANDS", "CHROMATIC CLIMB TO THE FIFTH ONLY" };
                 if (round3Written.contains (n) || Round3::shared217().contains (n) || Round3::shared218 (l).contains (n) || Round3::shared237 (l).contains (n)
-                    || Round3::shared245 (l).contains (n) || Round3::shared259 (l).contains (n) || Round3::shared298 (l).contains (n))   // (0.217.0, 0.218.0: round eight's options)
+                    || Round3::shared245 (l).contains (n) || Round3::shared259 (l).contains (n) || Round3::shared298 (l).contains (n) || Round3::shared306 (l).contains (n))   // (0.217.0, 0.218.0: round eight's options)
                 {
                     Round3 forced (s, spans, c);
                     forced.forcedName = n;

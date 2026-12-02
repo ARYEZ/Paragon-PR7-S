@@ -286,6 +286,7 @@ namespace pr7s
             // (0.299.0) round thirteen's styles
             case SoloStyle::sparseCriesLickTrill: case SoloStyle::longNotePickupsToPeaks: case SoloStyle::pickupNotesHighPushes: case SoloStyle::stopStartRiffingThrees:
                 return "MELODIC";
+            case SoloStyle::rollingCellsFlickedHolds:   // (0.307.0)
             case SoloStyle::stutteredSixteenthsInThrees: case SoloStyle::heldPeaksTripletFalls:
                 return "FAST RUNS & CELLS";
             case SoloStyle::bentDyadsCyclingCell:

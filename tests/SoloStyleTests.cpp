@@ -80,7 +80,7 @@ namespace
 
 TEST_CASE ("0.66.0: solo style names are ours, round trip, and never a player's", "[solo][solostyles]")
 {
-    REQUIRE (soloStyles().size() == 147);   // (0.207.0: twenty more; 0.162.0: eight more; 0.136.0: seven more) (0.116.0: ten more; 0.128.0: four more; 0.129.0: seven more; 0.133.0: eleven more; 0.134.0: fifteen more; 0.135.0: twenty-one more)
+    REQUIRE (soloStyles().size() == 148);   // (0.207.0: twenty more; 0.162.0: eight more; 0.136.0: seven more) (0.116.0: ten more; 0.128.0: four more; 0.129.0: seven more; 0.133.0: eleven more; 0.134.0: fifteen more; 0.135.0: twenty-one more)
     CHECK (soloStyles().front() == SoloStyle::automatic);
     for (const auto s : soloStyles())
     {
@@ -160,7 +160,8 @@ TEST_CASE ("0.66.0: every solo style writes a whole solo that builds and ends on
             const auto wanted = style == SoloStyle::riffDoubleStopUnison ? 0
                               : style == SoloStyle::twinThirdsSingalong ? 8
                               : style == SoloStyle::threesAcrossBlocks || style == SoloStyle::riffTalkCallStab || style == SoloStyle::tremoloThenTalk
-                                || style == SoloStyle::riffStutterBreak || style == SoloStyle::swayingThirdsTheme ? 9 : -1;
+                                || style == SoloStyle::riffStutterBreak || style == SoloStyle::swayingThirdsTheme
+                                || style == SoloStyle::rollingCellsFlickedHolds ? 9 : -1;   // (0.307.0: falls to the low tonic, as its song)
             if (wanted >= 0)
                 CHECK (sounding == wanted);
             else
@@ -525,7 +526,7 @@ namespace
 
 TEST_CASE ("0.116.0: the new solo styles are there, with our names", "[solo][solostyles][solo116]")
 {
-    REQUIRE (soloStyles().size() == 147);   // (0.207.0: twenty more; 0.162.0: eight more; 0.128.0: four more; 0.129.0: seven more; 0.133.0: eleven more; 0.134.0: fifteen more)
+    REQUIRE (soloStyles().size() == 148);   // (0.207.0: twenty more; 0.162.0: eight more; 0.128.0: four more; 0.129.0: seven more; 0.133.0: eleven more; 0.134.0: fifteen more)
     for (const auto* name : { "SINGING BENDS", "SHUFFLE CONVERSATION", "SLOW BUILD WITH RAKES", "FALLING MAJOR MELODY", "SUNG IN THE GAPS",
                               "ROLLING SEQUENCES", "LAID-BACK SWEET BENDS", "THEME EVERY ROUND", "TWO SPEEDS", "LICK TWICE TO END" })
         CHECK (soloStyleNamed (name) != SoloStyle::automatic);
@@ -2227,7 +2228,7 @@ namespace
 
 TEST_CASE ("0.207.0: round six's solo styles are there, with our names and BY STYLE's metalcore takes", "[solo][solostyles][solo207]")
 {
-    REQUIRE (soloStyles().size() == 147);
+    REQUIRE (soloStyles().size() == 148);
     for (const auto* name : { "HOLD, PEDAL, TWIN, STORM", "PANELS OVER THE CHUG", "SEQUENCE SOLO, THEN TWIN ARPEGGIOS", "TRILL, THEN HOLD",
                               "WAH WAVES", "MAJOR RUB OVER A MINOR RIFF", "OCTAVE LEAPS & CRIES", "LATE CALLS, BENT HOME",
                               "CELLS UP, SHAKE THE TOP", "STOP-TIME DOUBLE STOPS", "PICKUP INTO CHORD STABS, RUNS TO LAND",
@@ -2890,4 +2891,32 @@ TEST_CASE ("0.299.0: round thirteen's solo styles", "[solo][solostyles][solo299]
         CHECK (soloStyleNamed (soloStyleName (s)) == s);
         CHECK (soloGroupOrder().contains (soloGroupOf (s)));
     }
+}
+
+TEST_CASE ("0.307.0: round fourteen's solo style", "[solo][solostyles][solo307]")
+{
+    const auto spans = amBars (16);
+    const auto& tuning = GuitarTuning::all()[0];
+    std::set<juce::String> seen;
+    for (int variation = 0; variation < 3; ++variation)
+    {
+        INFO ("variation " << variation);
+        const auto solo = composeSolo (SoloStyle::rollingCellsFlickedHolds, spans, 4.0, tuning, {}, variation);
+        REQUIRE (solo.notes.size() >= 40u);
+        juce::String k;
+        int early = 0, middle = 0;
+        for (const auto& n : solo.notes)
+        {
+            CHECK (n.beat >= 0.0);
+            CHECK (n.beat + n.length <= 64.0 + 1.0e-6);
+            CHECK (n.length >= 0.12);
+            early += n.beat < 16.0 ? 1 : 0;
+            middle += n.beat >= 16.0 && n.beat < 32.0 ? 1 : 0;
+            k << n.pitch << "@" << juce::roundToInt (n.beat * 96.0) << ";";
+        }
+        CHECK (early > middle);   // (dense cells first, the flicked holds sparser)
+        seen.insert (k);
+        CHECK (soloStyleNamed (soloStyleName (SoloStyle::rollingCellsFlickedHolds)) == SoloStyle::rollingCellsFlickedHolds);
+    }
+    CHECK (seen.size() >= 2u);
 }

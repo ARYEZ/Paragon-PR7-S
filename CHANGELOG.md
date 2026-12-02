@@ -2,6 +2,18 @@
 
 Each version's notes appear on its GitHub Release page.
 
+## 0.305.0
+
+Round fourteen's shared options and solo, which finishes the round (the owner's 29 songs; shapes only, our names). This release also carries 0.304.0's intros, outros and transitions: 0.304.0 wasn't published because some older tests still counted the lists' old lengths.
+
+**Shared options** (offered under any section type, in the lane's option list):
+- Guitar: EACH NOTE STRUCK TWICE, A SIXTEENTH LINE; THREE ROOTS AND THE HALF STEP, EVERY BEAT; ROOT AND OCTAVE, THE OCTAVE SOFT; CHROMATIC CLIMB TO THE FIFTH ONLY.
+- Bass (before LOCKED WITH THE KICK): DOTTED ROOT, A SHORT PUSH ON TWO-AND AND FOUR-AND; ONE NOTE A BAR, PUSHED IN ON FOUR-AND; NEIGHBOUR BOUNCE ON THE ANDS.
+- Keys: PIANO: OCTAVE ROOT ON ONE, THEN DYADS AND OCTAVES IN TURN; BROKEN CHORD EIGHTHS, THE TOP CLIMBING AT THE END; CHORD ROLLED IN OVER THREE SIXTEENTHS, HELD THE BAR; STACKED FOURTHS STABS IN A TWO-BAR RHYTHM; FOURTH DYAD HELD ON EVERY QUARTER; TOP NOTE HELD ON ONE AND THREE, FIFTH ON THE ANDS.
+- Drums: FOUR ON THE FLOOR, A TOM ON THREE-AND; KICK ONE, TWO-A, THREE-E, THREE-AND, TAMBOURINE SIXTEENTHS; BALLAD BEAT, PEDAL HAT ON ONE-E AND THREE-E; KICK ON E-AND-A, CRASH ON EVERY BEAT; DOTTED CRASHES, THEN KICK AND SNARE TOGETHER IN EIGHTHS; SNARE AND CRASH EIGHTHS, KICK BURSTS IN THE GAPS; KICK ON EVERY EIGHTH BUT ONE AND THREE; SNARE ON TWO, TWO-A AND THREE-AND, NO FOUR; KICK ONE, TWO-AND, THREE, CABASA EIGHTHS; KICK ON THE PUSH EVERY OTHER BAR, CLOSED HATS.
+
+**Solo style:** ROLLING CELLS, FLICKED HOLDS, BEAT TURNS: three-note scale cells in sixteenths climbing a step each beat and a bar falling home; a high note held and flicked a half step over and a step under; triplet pairs and a bar of tenths (a second guitar); a four-note turn on every beat landing higher each time; a scale run falling to the low tonic. Only one of the 29 songs has a guitar solo.
+
 ## 0.304.0
 
 Round fourteen's intros, outros and transitions (the owner's new songs; shapes only, our names).

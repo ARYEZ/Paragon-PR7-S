@@ -3121,14 +3121,14 @@ TEST_CASE ("0.111.0: intro and outro types, every lane's options a different par
                                              "FALLING OCTAVE PEDAL",   // (0.117.0)
                                              "EVERY OTHER BAR EMPTY", "SINGLE-NOTE BAR, CHORD BAR" };   // (0.124.0)
     const auto intro = sectionTypesFor ("Intro");
-    REQUIRE (intro.size() == intros.size() + 3 + 8 + 8 + 6 + 7 + 2 + 2 + 6 + 13 + 7 + 18);   // (0.143.0: eight more; 0.151.0: eight; 0.185.0: six; 0.198.0: seven)
+    REQUIRE (intro.size() == intros.size() + 3 + 8 + 8 + 6 + 7 + 2 + 2 + 6 + 13 + 7 + 18 + 5);   // (0.143.0: eight more; 0.151.0: eight; 0.185.0: six; 0.198.0: seven)
     for (size_t i = 0; i < intros.size(); ++i)
         CHECK (intro[i].name == intros[i]);
-    CHECK (intro[intros.size() + 3 + 8 + 8 + 6 + 7 + 2 + 6 + 13 + 7 + 18].name == "DRONING");
+    CHECK (intro[intros.size() + 3 + 8 + 8 + 6 + 7 + 2 + 6 + 13 + 7 + 18 + 5].name == "DRONING");
     for (const auto* name : { "Outro", "Ending", "Coda", "Tag" })
     {
         const auto outro = sectionTypesFor (name);
-        REQUIRE (outro.size() == outros.size() + 2 + 8 + 4 + 2 + 5 + 2 + 11 + 6 + 2 + 8);   // (0.143.0: eight more; 0.151.0: four; 0.185.0: two; 0.198.0: five)
+        REQUIRE (outro.size() == outros.size() + 2 + 8 + 4 + 2 + 5 + 2 + 11 + 6 + 2 + 8 + 3);   // (0.143.0: eight more; 0.151.0: four; 0.185.0: two; 0.198.0: five)
         for (size_t i = 0; i < outros.size(); ++i)
             CHECK (outro[i].name == outros[i]);
     }
@@ -5144,10 +5144,10 @@ TEST_CASE ("0.145.0: the drums and keys options from the 61 songs under every na
     const auto spans = cleanSpans();   // (A minor: Am F C G, a bar each, 8 bars)
     const auto drums = extraApproaches (ComposerLayer::drums);
     const auto keys = extraApproaches (ComposerLayer::chords);
-    CHECK (drums.size() == 9 + 11 + 12 + 7 + 7 + 11 + 1 + 10 + 20 + 11 + 16 + 25 + 8 + 20);   // (0.298.0: 20 more)   // (0.259.0: 25 more)   // (0.218.0: twenty more)   // (0.199.0: ten more)   // (0.195.0: one more)   // (0.193.0: eleven more)   // (0.186.0: seven more)   // (0.172.0: seven more)   // (0.155.0: eleven more drums, fifteen more keys)
-    CHECK (keys.size() == 5 + 15 + 12 + 2 + 6 + 5 + 1 + 8 + 9 + 9 + 13 + 3 + 1);   // (0.298.0: one more)   // (0.259.0: 13 more)   // (0.218.0: eight more)   // (0.199.0: one more)   // (0.193.0: five more)   // (0.186.0: six more)
-    CHECK (extraApproaches (ComposerLayer::guitar).size() == 27 + 12 + 3 + 2 + 46 + 7 + 7 + 11 + 5 + 2);   // (0.298.0: two more)   // (0.259.0: 11 more)   // (0.217.0: 46 more)   // (0.193.0: two more)   // (0.186.0: three more)   // (0.172.0: twelve more)   // (0.158.0: round four's riff kinds; 0.159.0: 21 more)
-    CHECK (extraApproaches (ComposerLayer::bass).size() == 8 + 2 + 4 + 6 + 2 + 3 + 11 + 2 + 4);   // (0.298.0: four more)   // (0.259.0: 11 more)   // (0.218.0: six more)   // (0.193.0: four more)   // (0.160.0: in front of LOCKED WITH THE KICK; 0.186.0: two more)
+    CHECK (drums.size() == 9 + 11 + 12 + 7 + 7 + 11 + 1 + 10 + 20 + 11 + 16 + 25 + 8 + 20 + 10);   // (0.298.0: 20 more)   // (0.259.0: 25 more)   // (0.218.0: twenty more)   // (0.199.0: ten more)   // (0.195.0: one more)   // (0.193.0: eleven more)   // (0.186.0: seven more)   // (0.172.0: seven more)   // (0.155.0: eleven more drums, fifteen more keys)
+    CHECK (keys.size() == 5 + 15 + 12 + 2 + 6 + 5 + 1 + 8 + 9 + 9 + 13 + 3 + 1 + 6);   // (0.298.0: one more)   // (0.259.0: 13 more)   // (0.218.0: eight more)   // (0.199.0: one more)   // (0.193.0: five more)   // (0.186.0: six more)
+    CHECK (extraApproaches (ComposerLayer::guitar).size() == 27 + 12 + 3 + 2 + 46 + 7 + 7 + 11 + 5 + 2 + 4);   // (0.298.0: two more)   // (0.259.0: 11 more)   // (0.217.0: 46 more)   // (0.193.0: two more)   // (0.186.0: three more)   // (0.172.0: twelve more)   // (0.158.0: round four's riff kinds; 0.159.0: 21 more)
+    CHECK (extraApproaches (ComposerLayer::bass).size() == 8 + 2 + 4 + 6 + 2 + 3 + 11 + 2 + 4 + 3);   // (0.298.0: four more)   // (0.259.0: 11 more)   // (0.218.0: six more)   // (0.193.0: four more)   // (0.160.0: in front of LOCKED WITH THE KICK; 0.186.0: two more)
 
     // Under STANDARD (no named type) nothing is added.
     {
@@ -5933,8 +5933,8 @@ TEST_CASE ("0.185.0: round six's intro and outro types, every lane's options a d
     const std::vector<juce::String> outros { "HORN LINE ALONE, CRASH ON ONE", "TWO ROOTS AND A RUNG CHORD" };
     const auto intro = sectionTypesFor ("Intro");
     const auto outro = sectionTypesFor ("Outro");
-    REQUIRE (intro.size() == 31 + 3 + 6 + 7 + 2 + 2 + 6 + 13 + 7 + 18);   // (0.198.0: seven more)
-    REQUIRE (outro.size() == 24 + 2 + 2 + 5 + 2 + 11 + 6 + 2 + 8);   // (0.198.0: five more)
+    REQUIRE (intro.size() == 31 + 3 + 6 + 7 + 2 + 2 + 6 + 13 + 7 + 18 + 5);   // (0.198.0: seven more)
+    REQUIRE (outro.size() == 24 + 2 + 2 + 5 + 2 + 11 + 6 + 2 + 8 + 3);   // (0.198.0: five more)
     for (size_t i = 0; i < intros.size(); ++i)
     {
         CHECK (intro[31 + i].name == intros[i]);   // (after 0.151.0's)
@@ -6276,7 +6276,7 @@ TEST_CASE ("0.160.0: round four's bass versions, in front of LOCKED WITH THE KIC
     const char* names[] = { "DOUBLES THE GUITAR'S HIGH NOTES, OCTAVES DOWN", "PLAYS ONLY THE HEAD", "KEEPS THE CHORUS RHYTHM", "CARVED SIXTEENTH LINE",
                             "EIGHTHS, PICKUP INTO EACH BAR", "A NOTE A BAR, FALLING FROM THE KEY'S NOTE", "CHROMATIC EIGHTHS AROUND THE ROOT",
                             "DOTTED FIGURE WITH THE KICK" };
-    CHECK (extraApproaches (ComposerLayer::bass).size() == 8 + 2 + 4 + 6 + 2 + 3 + 11 + 2 + 4);   // (0.298.0: four more)   // (0.259.0: 11 more)   // (0.218.0: six more)   // (0.186.0: two more; 0.193.0: four more)
+    CHECK (extraApproaches (ComposerLayer::bass).size() == 8 + 2 + 4 + 6 + 2 + 3 + 11 + 2 + 4 + 3);   // (0.298.0: four more)   // (0.259.0: 11 more)   // (0.218.0: six more)   // (0.186.0: two more; 0.193.0: four more)
     // Under every named type whose bass ends with LOCKED WITH THE KICK: there, just in front of it; else not at all.
     auto typed = 0;
     for (const auto* section : { "Verse", "Chorus", "Bridge", "Breakdown", "Intro", "Outro", "Pre-Chorus" })
@@ -8715,9 +8715,9 @@ TEST_CASE ("0.198.0: round seven's intro and outro types, every lane's options a
     const std::set<juce::String> withLead { "NYLON DOUBLES THE INTRO, THEN LEAVES" };
     const auto intro = sectionTypesFor ("Intro");
     const auto outro = sectionTypesFor ("Outro");
-    CHECK (intro[intro.size() - 18 - 7 - 13 - 6 - 3 - 2 - 2 - intros.size() - 1].name == "TWO ROOTS AND A RUNG CHORD");
+    CHECK (intro[intro.size() - 5 - 18 - 7 - 13 - 6 - 3 - 2 - 2 - intros.size() - 1].name == "TWO ROOTS AND A RUNG CHORD");
     CHECK (intro[intro.size() - 2].name == "DRONING");
-    CHECK (outro[outro.size() - 8 - 2 - 6 - 11 - 2 - 2 - outros.size() - 1].name == "TWO ROOTS AND A RUNG CHORD");
+    CHECK (outro[outro.size() - 3 - 8 - 2 - 6 - 11 - 2 - 2 - outros.size() - 1].name == "TWO ROOTS AND A RUNG CHORD");
     CHECK (outro[outro.size() - 2].name == "DRONING");
     const auto key = [] (const LineIdea& idea)
     {
@@ -8729,12 +8729,12 @@ TEST_CASE ("0.198.0: round seven's intro and outro types, every lane's options a
     std::vector<std::pair<juce::String, juce::String>> all;   // (section, type)
     for (size_t i = 0; i < intros.size(); ++i)
     {
-        CHECK (intro[intro.size() - 18 - 7 - 13 - 6 - 3 - 2 - 2 - intros.size() + i].name == intros[i]);   // (before 0.216.0's two, DRONING, OPEN CHORDS)
+        CHECK (intro[intro.size() - 5 - 18 - 7 - 13 - 6 - 3 - 2 - 2 - intros.size() + i].name == intros[i]);   // (before 0.216.0's two, DRONING, OPEN CHORDS)
         all.push_back ({ "Intro", intros[i] });
     }
     for (size_t i = 0; i < outros.size(); ++i)
     {
-        CHECK (outro[outro.size() - 8 - 2 - 6 - 11 - 2 - 2 - outros.size() + i].name == outros[i]);   // (before DRONING, STABS)
+        CHECK (outro[outro.size() - 3 - 8 - 2 - 6 - 11 - 2 - 2 - outros.size() + i].name == outros[i]);   // (before DRONING, STABS)
         all.push_back ({ "Outro", outros[i] });
     }
     CHECK (sectionTypeNamed ("Ending", "STRUM OFF THE ONE TO THE END").has_value());
@@ -11871,9 +11871,9 @@ TEST_CASE ("0.257.0: round eleven's intros and outros, every lane's options a di
     const auto intro = sectionTypesFor ("Intro");
     const auto outro = sectionTypesFor ("Outro");
     for (size_t i = 0; i < intros.size(); ++i)
-        CHECK (intro[intro.size() - 2 - 18 - 7 - intros.size() + i].name == intros[i]);
+        CHECK (intro[intro.size() - 2 - 5 - 18 - 7 - intros.size() + i].name == intros[i]);
     for (size_t i = 0; i < outros.size(); ++i)
-        CHECK (outro[outro.size() - 2 - 8 - 2 - outros.size() + i].name == outros[i]);
+        CHECK (outro[outro.size() - 2 - 3 - 8 - 2 - outros.size() + i].name == outros[i]);
     CHECK (intro[intro.size() - 2].name == "DRONING");
     CHECK (outro[outro.size() - 2].name == "DRONING");
     const auto key = [] (const LineIdea& idea)
@@ -13522,7 +13522,7 @@ TEST_CASE ("0.295.0: round thirteen's intro and outro types, every lane's option
     for (size_t i = 0; i < intros.size(); ++i)
         CHECK (intro[intro.size() - 2 - 5 - intros.size() + i].name == intros[i]);
     for (size_t i = 0; i < outros.size(); ++i)
-        CHECK (outro[outro.size() - 2 - outros.size() + i].name == outros[i]);
+        CHECK (outro[outro.size() - 2 - 3 - outros.size() + i].name == outros[i]);
     CHECK (intro[intro.size() - 2].name == "DRONING");
     CHECK (outro[outro.size() - 2].name == "DRONING");
     CHECK (outro[outro.size() - 1].name == "STABS");
@@ -14301,4 +14301,48 @@ TEST_CASE ("0.305.0: round fourteen's transitions", "[sections][transitions][tra
         CHECK (seen.insert (k).second);
         CHECK (sameNotes (all[(size_t) ComposerLayer::melody], none[(size_t) ComposerLayer::melody]));
     }
+}
+
+TEST_CASE ("0.306.0: round fourteen's shared options, under every type", "[sections][types][shared306]")
+{
+    const ComposerContext c;
+    const auto spans = cleanSpans();   // (A minor: Am F C G, a bar each, 8 bars)
+    const std::vector<std::pair<ComposerLayer, std::vector<juce::String>>> names {
+        { ComposerLayer::guitar, { "EACH NOTE STRUCK TWICE, A SIXTEENTH LINE", "THREE ROOTS AND THE HALF STEP, EVERY BEAT", "ROOT AND OCTAVE, THE OCTAVE SOFT",
+                                   "CHROMATIC CLIMB TO THE FIFTH ONLY" } },
+        { ComposerLayer::drums, { "FOUR ON THE FLOOR, A TOM ON THREE-AND", "KICK ONE, TWO-A, THREE-E, THREE-AND, TAMBOURINE SIXTEENTHS", "BALLAD BEAT, PEDAL HAT ON ONE-E AND THREE-E",
+                                  "KICK ON E-AND-A, CRASH ON EVERY BEAT", "DOTTED CRASHES, THEN KICK AND SNARE TOGETHER IN EIGHTHS", "SNARE AND CRASH EIGHTHS, KICK BURSTS IN THE GAPS",
+                                  "KICK ON EVERY EIGHTH BUT ONE AND THREE", "SNARE ON TWO, TWO-A AND THREE-AND, NO FOUR", "KICK ONE, TWO-AND, THREE, CABASA EIGHTHS",
+                                  "KICK ON THE PUSH EVERY OTHER BAR, CLOSED HATS" } },
+        { ComposerLayer::bass, { "DOTTED ROOT, A SHORT PUSH ON TWO-AND AND FOUR-AND", "ONE NOTE A BAR, PUSHED IN ON FOUR-AND", "NEIGHBOUR BOUNCE ON THE ANDS" } },
+        { ComposerLayer::chords, { "PIANO: OCTAVE ROOT ON ONE, THEN DYADS AND OCTAVES IN TURN", "BROKEN CHORD EIGHTHS, THE TOP CLIMBING AT THE END",
+                                   "CHORD ROLLED IN OVER THREE SIXTEENTHS, HELD THE BAR", "STACKED FOURTHS STABS IN A TWO-BAR RHYTHM", "FOURTH DYAD HELD ON EVERY QUARTER",
+                                   "TOP NOTE HELD ON ONE AND THREE, FIFTH ON THE ANDS" } } };
+    ComposerState s;
+    applySectionType (s, "Verse", "MACHINE LOOP, BASS RIFF, GUITARS OUT");
+    for (const auto& [l, list] : names)
+    {
+        const auto options = sectionApproaches (s, l);
+        const auto choices = composerChoices (l, s, spans, c);
+        REQUIRE (choices.size() == (size_t) options.size());
+        std::set<juce::String> seen;
+        for (const auto& name : list)
+        {
+            INFO (composerLayerName (l) << ": " << name);
+            const auto at = options.indexOf (name);
+            REQUIRE (at >= 0);
+            const auto& idea = choices[(size_t) at];
+            CHECK (! idea.notes.empty());
+            juce::String k;
+            for (const auto& n : idea.notes)
+            {
+                k << n.pitch << "@" << juce::roundToInt (n.beat * 96.0) << ";";
+                CHECK (n.beat < 32.0 - 1.0e-6);
+                CHECK (n.pitch > 0);
+                CHECK (n.pitch < 128);
+            }
+            CHECK (seen.insert (k).second);
+        }
+    }
+    CHECK (sectionApproaches (s, ComposerLayer::bass)[sectionApproaches (s, ComposerLayer::bass).size() - 1] == "LOCKED WITH THE KICK");
 }

@@ -75,7 +75,8 @@ namespace pr7s
                                  // (0.260.0) round eleven's songs
                                  fifthSeesawInThrees, chromaticSighsDown, tuneInQuartersFourTimes, unisonTwinRunsDown, stutterTrillClimb, repeatedNotesDownTheScale, dottedRepeatsWholeTone, triadCellsQuarterWalk,
                                  cellsTurnsSweepsBarByBar, twinPickupsChromaticTurns, cleanDoubleStopsThenTwinThirds, runsThenASweepOnEveryChord, chromaticClimbsTwinTremolo, heldFlutterDiminishedCells,   // (0.270.0)
-                                 sparseCriesLickTrill, stutteredSixteenthsInThrees, longNotePickupsToPeaks, heldPeaksTripletFalls, bentDyadsCyclingCell, stopStartRiffingThrees, pickupNotesHighPushes };   // (0.299.0)
+                                 sparseCriesLickTrill, stutteredSixteenthsInThrees, longNotePickupsToPeaks, heldPeaksTripletFalls, bentDyadsCyclingCell, stopStartRiffingThrees, pickupNotesHighPushes,
+                                 rollingCellsFlickedHolds };   // (0.307.0)   // (0.299.0)
     const std::vector<SoloStyle>& soloStyles();      // automatic first
     juce::String soloStyleName (SoloStyle);          // "BY STYLE", "SOARING BENDS", "ROCK 'N' ROLL SWAGGER", "TAP & DIVE", "BLUES HAMMER",
                                                      // "SCREAM & DIVE", "THRASH FIRE", "PINCH SQUEAL", "PROG PRECISION",
