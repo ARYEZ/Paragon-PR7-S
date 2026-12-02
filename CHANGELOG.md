@@ -2,6 +2,24 @@
 
 Each version's notes appear on its GitHub Release page.
 
+## 0.302.0
+
+Round fourteen's choruses: thirteen chorus types from the owner's new songs (shapes only, our names), each with options for every lane, at the end of the chorus's TYPE menu:
+
+- THREE ROOT HITS, THE FOURTH RUNG HIGH, TWO OFF-BEAT TRIPLES ANSWER
+- CHUG CELLS, A HIGH TREMOLO FOURTH ON FOUR
+- EIGHTH CHORDS, A SOFT SECOND GUITAR ON THE DOTTED GRID
+- SNARE AND CRASH ON EVERY EIGHTH, KICK BURSTS BETWEEN
+- THREE-SIXTEENTH STABS, THEN A CLIMBING EIGHTH TAIL
+- THE BAND IN ON TWO EVERY OTHER BAR, CRASH EIGHTHS ACROSS THE BAR LINE
+- STACCATO EIGHTHS ROUND THE TRITONE OVER KICK AND TOM TOGETHER
+- ROOT EIGHTHS, THEN A FLICKED ARPEGGIO HELD (a ballad chorus: acoustic and piano, no kit)
+- POWER-CHORD PAIRS ON ONE AND THREE, SIDESTICK ON THE E'S AND A'S
+- CRASH EIGHTHS OVER EVERY-EIGHTH KICKS, POWER CHORDS TWO A BAR
+- RUNG ON ONE AND TWO-AND OVER BUSY STRUMS
+- PUSHED CHANGES ON THREE AND FOUR-AND, OPEN-HAT EIGHTHS
+- TWELVE-EIGHT BALLAD, A SECOND GUITAR ROLLING UP (a twelve-eight feel written on the triplet grid in 4/4)
+
 ## 0.301.0
 
 Round fourteen begins: the owner's 29 new songs, read for their shapes only (our own names; no song is copied). This release adds twelve verse types, each with its own options for every lane:
