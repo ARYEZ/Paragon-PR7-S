@@ -126,7 +126,13 @@ namespace pr7s
                      { "CLAPS JUST AFTER TWO AND FOUR", "Four on the floor, the snare gone: claps a sixteenth after 2 and 4, the pedal hat on every a, keys stabbing round the beat over root eighths", RiffFlavour::openChords, {}, pre },
                      { "GALLOP INTO EIGHTHS OVER SIXTEENTH BASS", "Each bar opens on a three-sixteenth gallop then plain eighths over root sixteenths, the fourth bar climbing into the next chord", RiffFlavour::openChords, {}, pre },
                      { "A BAR RUNG, THEN THREE PICKUP CHORDS", "One chord rung a whole bar, then a bar empty until three pickup chords into the next; the second time two pickups, then the figure", RiffFlavour::openChords, {}, pre },
-                     { "EVERY BAR PUSHED, CRASHES ON TWO, THREE, FOUR", "Each new chord arrives on the and of 4 and rings over the bar line, the bass on 2, 3 and the push, the kick on the pushes, crashes riding the beats after", RiffFlavour::openChords, {}, pre } };
+                     { "EVERY BAR PUSHED, CRASHES ON TWO, THREE, FOUR", "Each new chord arrives on the and of 4 and rings over the bar line, the bass on 2, 3 and the push, the kick on the pushes, crashes riding the beats after", RiffFlavour::openChords, {}, pre },
+                     // (0.303.0) Round fourteen (the owner's 29 songs; shapes only, our names).
+                     { "KICK AND SNARE TAKING SIX SIXTEENTHS IN TURN, CRASH EIGHTHS", "Kick and snare taking the sixteenths in turn in sixes under crash eighths, guitar and bass on half-bar cells of five", RiffFlavour::openChords, {}, pre },
+                     { "SIXTEENTHS CLIMBING A HALF STEP EACH BEAT", "A bar of low sixteenths climbing a half step each beat over kick sixteenths, then a syncopated answer bar", RiffFlavour::openChords, {}, pre },
+                     { "DOTTED, QUARTER, EIGHTH, ROUND EVERY THREE BEATS", "One chord rung for six, four and two sixteenths, round every three beats across the bar lines, the kick and a fourth dyad with it", RiffFlavour::openChords, {}, pre },
+                     { "RUNG CHORDS ON THE THREE-THREE-FOUR-THREE, A HIGH BENT PAIR ON FOUR", "A chord a bar struck on 1, 1-a, 2-and and 3-and and cut before 4, where a second guitar plays a high pair; the bass steps down in whole notes", RiffFlavour::openChords, {}, pre },
+                     { "VERSE BEAT, MARACA SIXTEENTHS AND HATS JOIN, OFF-BEAT SAW", "The verse's beat with maracas on every sixteenth and hats joining, a low bass on the off eighths, a muted pendulum", RiffFlavour::openChords, {}, pre } };
             for (auto& t : sectionTypesFor ("Verse"))   // (0.118.0: the whole verse list, its new types too)
                 types.push_back (std::move (t));
             return types;
@@ -194,7 +200,11 @@ namespace pr7s
                 // (0.292.0) Round thirteen.
                 { "KICK EIGHTHS, CRASH ON ONE AND FOUR, TOM ANSWERS", "A build with the kick on every eighth and no backbeat, the band hitting on 1 and 4 and letting it ring, toms answering in one bar and snare pairs in the next", r, {}, i },
                 { "TWO LOW BURSTS A BAR, THE KIT ON THE BURSTS", "Two bursts of low root sixteenths, four then five, and a single hit on the last sixteenth, the kick and snare inside the bursts, silence between", r, {}, i },
-                { "SIXTEENTH CALL, CUT SHORT ANSWER", "A bar of sixteenth riff round the root and its dark neighbours, then the same riff stopping after beat 2, the drums going on through the gap", r, {}, i } };
+                { "SIXTEENTH CALL, CUT SHORT ANSWER", "A bar of sixteenth riff round the root and its dark neighbours, then the same riff stopping after beat 2, the drums going on through the gap", r, {}, i },
+                // (0.303.0) Round fourteen.
+                { "STACCATO EIGHTHS PUSHED INTO EACH BAR, NO KICK ON ONE OR THREE", "Clipped eighths with each bar's last eighth the next chord rung over the line, the kick on every eighth but 1 and 3, a snare on 3", r, {}, i },
+                { "SPARSE TRITONE SINGLE NOTES, BASS OUT", "Sparse low single notes round the flat five, nothing else but a kick with each", r, {}, i },
+                { "FOUR ON THE FLOOR, SNARE AND CLAP, A NEIGHBOUR BASS ON THE ANDS", "A dance post-chorus: four on the floor, snare and clap, a bass bouncing on the ands with a neighbour note, a keys figure over a held dyad", r, {}, i } };
             const auto before = sectionTypesFor (base == "Post-Chorus" ? juce::String ("Chorus") : juce::String ("Bridge"));
             types.insert (types.end(), before.begin(), before.end());
             return types;
@@ -942,6 +952,19 @@ namespace pr7s
                          { "BAND HOLDS, BASS STABS UP HIGH, SIXTEENTH HATS", "The guitars holding one soft chord a bar, the bass stabbing two high notes a dotted eighth apart, sixteenth hats, the last two bars building in threes", r, {}, b },
                          { "NINE-BEAT RIFF OVER FOUR-FOUR", "Bass and guitar in unison on one slow riff nine beats long, so over four it starts a beat later each time, a plain beat under it", r, {}, b },
                          { "SWAY TO THE FLAT SIX OVER A SIXTEENTH DRONE", "One chord a bar swaying between the section's chord and the same chord with its fifth raised a half step, over one note in sixteenths and a sparse kit", r, {}, b },
+                         // (0.303.0) Round fourteen (the owner's 29 songs; shapes only, our names).
+                         { "THREE CHORDS ACROSS THE BAR, A RUNG BAR, TWO TREMOLO BARS", "Four bars round: three chords as half-note triplets, the last rung through a bar, then two bars of high tremolo", r, {}, b },
+                         { "OCTAVE QUARTERS, THEN SIXTEENTHS CLIMBING BY HALF STEPS", "Low single notes: a bar of quarters leaping from the octave, then sixteenths climbing by half steps in fours, half time under it", r, {}, b },
+                         { "LEAPING EIGHTH LINE UNDER A ONE-NOTE TREMOLO", "An eighth line leaping round the root under a high one-note tremolo that falls every other bar, the kit building over four bars", r, {}, b },
+                         { "TREMOLO SWITCHING BETWEEN TWO NOTES IN SIXES AND FOURS", "Sixteenths switching between the root and the fourth in groups of six and four, a second guitar's chord held over, whole-note bass", r, {}, b },
+                         { "GUITARS OUT: CLEAN HIGH EIGHTHS, BASS PUSHED IN EACH BAR, TOM GROOVE", "The heavy guitars out: one clean high note in eighths, the bass pushed into each bar on 4-and, a tom groove", r, {}, b },
+                         { "OCTAVE GALLOP WITH A HALF-STEP RUB, THE INTERVAL WIDENING", "A gallop on the root pedal, the top note rubbing a half step above the octave, the interval widening over the section", r, {}, b },
+                         { "THE BAND CRASHES IN: UNISON CHORDS WITH A PICKUP UNDER, KEYS FALLING BY QUARTERS", "Guitar and bass in unison on a two-bar figure with a pickup a fourth under, a twin line falling from the seventh, keys falling by quarters", r, {}, b },
+                         { "TWO HITS, A FOUR-AND PUSH, THEN EIGHTHS", "A two-bar cell: hits on 1, 1-and and 4 and the next chord pushed on 4-and, then eighths of it; the last two bars straight eighths", r, {}, b },
+                         { "HIGH ROOT, FIFTH, LOW ROOT CASCADE OVER SWELLING DYAD EIGHTHS", "A lead cascading round the high root, the fifth and the root an octave down over dyad eighths that swell across each bar", r, {}, b },
+                         { "FOUR ON THE FLOOR, OPEN HAT ON THE BEAT, CLOSED HATS BETWEEN", "A build with no snare: four on the floor, open hats on the beats and closed between, muted dyad eighths, the key's third in eighths over", r, {}, b },
+                         { "OCTAVE STRINGS ROCKING ROOT AND FIFTH, A LOW DIP EVERY THIRD", "A twelve-eight feel in 4/4: strings in octaves rocking root and fifth on the triplet grid over the chord rung twice a bar", r, {}, b },
+                         { "HAT PAIRS, OPEN HATS ON THE ANDS, NO KICK OR SNARE, RISING ARPEGGIO", "No kick or snare: hat pairs with open hats on the ands, a clean arpeggio ringing up two octaves and back, a soft pad", r, {}, b },
                          creep, open, droning };
             }
             case 4:
@@ -1029,6 +1052,11 @@ namespace pr7s
                          { "BASS ON TWO AND FOUR UNDER HIGH QUARTERS", "High chords on every quarter, the bass only on 2 and 4, the kick on 1 and the snare on 3: nothing doubled", r, {}, d },
                          { "TWO-BAR CLUSTER RIFF, CRASH ON ONE AND THREE", "A dense chromatic cluster riff over two bars, the second leaving 1 empty, a crash on 1 and 3 every bar", r, {}, d },
                          { "THREE DOTTED STABS, THEN SPACE", "Three stabs a dotted eighth apart and three beats of nothing, a broken answer every other bar, toms in the gaps", r, {}, d },
+                         // (0.303.0) Round fourteen (the owner's 29 songs; shapes only, our names).
+                         { "KIT AND PERCUSSION ALONE, THEN THE GUITARS ANSWER", "The kit and low toms alone on one figure for half the section, then the guitars and bass answer in its gaps", r, {}, d },
+                         { "BASS ALONE, A THREE-BAR ROOT-AND-FOURTH CYCLE", "The bass alone, loud, on a three-bar cycle of the low root and its fourth", r, {}, d },
+                         { "THE BAND DROPS TO THE STRING SEESAW", "Everything drops out but strings seesawing in sixteenths between the chord's fifth and third, louder from halfway", r, {}, d },
+                         { "CLEAN ARPEGGIO OVER BASS EIGHTHS, DRUMS OUT", "A clean arpeggio ringing over a held root, the bass in eighths walking down every other bar, no drums", r, {}, d },
                          heavy, staccato };
             }
             case 5:
@@ -3009,6 +3037,55 @@ namespace pr7s
                   { "SILENT", "HELD PADS" }, { "OPEN-HAT EIGHTHS, KICK ON THREE-AND AND FOUR-AND", "CLOSED-HAT EIGHTHS, KICK ON THREE-AND AND FOUR-AND" } },
                 { "TWELVE-EIGHT BALLAD, A SECOND GUITAR ROLLING UP", { "CHORD RUNG TWICE A BAR, A SECOND GUITAR ROLLING ROOT-FIFTH-OCTAVE", "CHORD RUNG TWICE A BAR" }, { "ROOT HELD, TWO TRIPLET PICKUPS", "ROOTS HELD", "LOCKED WITH THE KICK" },
                   { "SILENT", "HELD PADS" }, { "TRIPLET BALLAD BEAT, OPEN HATS", "TRIPLET BALLAD BEAT, RIDE" }, {}, { "TRIPLET STRUM, THE SECOND PLACE SKIPPED" } },
+                // (0.303.0) Round fourteen's pre-choruses, post-choruses, bridges and breakdowns (the owner's 29 songs; shapes only, our names).
+                { "KICK AND SNARE TAKING SIX SIXTEENTHS IN TURN, CRASH EIGHTHS", { "HALF-BAR CELLS OF FIVE, THE LAST HELD", "HALF-BAR CELLS OF FIVE ON THE ROOT" }, { "THE HALF-BAR CELLS' LOW NOTES", "ROOTS HELD", "LOCKED WITH THE KICK" },
+                  { "SILENT", "HELD PADS" }, { "KICK AND SNARE TRADING IN SIXES, CRASH EIGHTHS", "KICK AND SNARE TRADING IN SIXES, RIDE EIGHTHS" } },
+                { "SIXTEENTHS CLIMBING A HALF STEP EACH BEAT", { "LOW SIXTEENTHS UP A HALF STEP A BEAT, A HELD ANSWER BAR", "LOW SIXTEENTHS UP A HALF STEP A BEAT, EVERY BAR" }, { "THE CLIMB AN OCTAVE UNDER", "ROOTS HELD", "LOCKED WITH THE KICK" },
+                  { "SILENT", "HELD PADS" }, { "KICK SIXTEENTHS, THEN A SYNCOPATED ANSWER BAR", "KICK SIXTEENTHS ALL THROUGH" } },
+                { "DOTTED, QUARTER, EIGHTH, ROUND EVERY THREE BEATS", { "ONE CHORD RUNG IN SIX, FOUR AND TWO ACROSS THE BARS", "ONE CHORD RUNG EVERY THREE BEATS" }, { "THE THREE-BEAT CELL'S LONG NOTES", "ROOTS HELD", "LOCKED WITH THE KICK" },
+                  { "FOURTH DYAD ON THE THREE-BEAT CELL", "SILENT" }, { "KICK WITH THE THREE-BEAT CELL, RIDE ON THREE AND FOUR", "KICK WITH THE THREE-BEAT CELL, RIDE QUARTERS" } },
+                { "RUNG CHORDS ON THE THREE-THREE-FOUR-THREE, A HIGH BENT PAIR ON FOUR", { "RUNG ON ONE, ONE-A, TWO-AND, THREE-AND, A HIGH PAIR ON FOUR", "RUNG ON ONE, ONE-A, TWO-AND, THREE-AND" }, { "WHOLE NOTES STEPPING DOWN FROM THE FLAT SIX", "ROOTS HELD", "LOCKED WITH THE KICK" },
+                  { "SILENT", "HELD PADS" }, { "KICK ON ONE, ONE-A, TWO-AND, THREE, RIDE ON THE ANDS", "KICK ON ONE, ONE-A, TWO-AND, THREE, HATS ON THE ANDS" } },
+                { "VERSE BEAT, MARACA SIXTEENTHS AND HATS JOIN, OFF-BEAT SAW", { "MUTED PENDULUM: TOP NOTE AND THE FIFTH UNDER", "MUTED PENDULUM, THE TOP NOTE ONLY" }, { "OFF-BEAT LOW ROOT, AN OCTAVE JOINS HALFWAY", "ROOTS HELD", "LOCKED WITH THE KICK" },
+                  { "PLUCKED TOP NOTE EIGHTHS", "SILENT" }, { "VERSE BEAT WITH MARACA SIXTEENTHS, A FILL TO END", "VERSE BEAT, HATS ONLY" } },
+                { "STACCATO EIGHTHS PUSHED INTO EACH BAR, NO KICK ON ONE OR THREE", { "CLIPPED EIGHTHS, THE NEXT CHORD RUNG OVER EACH BAR LINE", "CLIPPED EIGHTHS, NO PUSH" }, { "LEGATO EIGHTHS WITH THE PUSHES", "ROOTS HELD", "LOCKED WITH THE KICK" },
+                  { "SILENT", "HELD PADS" }, { "KICK ON EVERY EIGHTH BUT ONE AND THREE", "KICK ON EVERY EIGHTH BUT ONE AND THREE, CLOSED HATS" } },
+                { "SPARSE TRITONE SINGLE NOTES, BASS OUT", { "LOW ROOT, FLAT FIVE, FLAT TWO, FIFTH HELD", "LOW ROOT AND FLAT FIVE ONLY" }, { "OUT", "ROOTS HELD", "LOCKED WITH THE KICK" },
+                  { "SILENT", "HELD PADS" }, { "A KICK WITH EACH NOTE", "KIT OUT, A SOFT CYMBAL SWELL EVERY FOUR BARS" } },
+                { "FOUR ON THE FLOOR, SNARE AND CLAP, A NEIGHBOUR BASS ON THE ANDS", { "QUIET MUTED ROOT EIGHTHS", "OUT" }, { "NEIGHBOUR BOUNCE ON THE ANDS", "ROOTS HELD", "LOCKED WITH THE KICK" },
+                  { "TOP NOTE HELD ON ONE AND THREE, FIFTH ON THE ANDS", "LOW DYAD HELD ONLY" }, { "FOUR ON THE FLOOR, SNARE AND CLAP, A CLAVE BAR", "FOUR ON THE FLOOR, NO CLAP" } },
+                { "KIT AND PERCUSSION ALONE, THEN THE GUITARS ANSWER", { "OUT, THEN FLAT-TWO ANSWERS IN THE DRUMS' GAPS", "OUT, THEN THE FLAT TWO RUNG" }, { "OUT, THEN THE ANSWERS' ROOTS", "ROOTS HELD", "LOCKED WITH THE KICK" },
+                  { "SILENT", "HELD PADS" }, { "KIT AND TOMS IN ONE FIGURE", "KIT FIGURE, NO TOMS" } },
+                { "BASS ALONE, A THREE-BAR ROOT-AND-FOURTH CYCLE", { "OUT", "A CHORD ON EACH CYCLE'S FIRST BEAT" }, { "THREE-BAR CYCLE ON THE ROOT AND FOURTH", "LOCKED WITH THE KICK" },
+                  { "SILENT", "HELD PADS" }, { "KIT OUT, A SOFT CYMBAL SWELL EVERY FOUR BARS", "SOFT KICK AND SIDESTICK ON THE BEATS" } },
+                { "THE BAND DROPS TO THE STRING SEESAW", { "OUT", "A SOFT CHORD EACH BAR" }, { "OUT", "LOCKED WITH THE KICK" },
+                  { "STRING SEESAW IN SIXTEENTHS, LOUDER HALFWAY", "STRING SEESAW IN OCTAVES" }, { "KIT OUT, A SOFT CYMBAL SWELL EVERY FOUR BARS", "SOFT KICK AND SIDESTICK ON THE BEATS" } },
+                { "CLEAN ARPEGGIO OVER BASS EIGHTHS, DRUMS OUT", { "CLEAN ARPEGGIO OVER A HELD ROOT", "CLEAN ARPEGGIO, THE ROOT NOT HELD" }, { "ROOT EIGHTHS, A WALK DOWN EVERY OTHER BAR", "ROOTS HELD", "LOCKED WITH THE KICK" },
+                  { "SILENT", "HELD PADS" }, { "KIT OUT, A SOFT CYMBAL SWELL EVERY FOUR BARS", "SOFT KICK AND SIDESTICK ON THE BEATS" } },
+                { "THREE CHORDS ACROSS THE BAR, A RUNG BAR, TWO TREMOLO BARS", { "HALF-NOTE TRIPLET CHORDS, A RUNG BAR, HIGH TREMOLO", "HALF-NOTE TRIPLET CHORDS, THEN RUNG" }, { "THE ROOTS OF THE TRIPLET CHORDS", "ROOTS HELD", "LOCKED WITH THE KICK" },
+                  { "SILENT", "HELD PADS" }, { "CRASH AND KICK ON THE TRIPLET CHORDS, A WASH, THEN KICK SIXTEENTHS", "CRASH AND KICK ON THE TRIPLET CHORDS, A WASH, THEN A BACKBEAT" } },
+                { "OCTAVE QUARTERS, THEN SIXTEENTHS CLIMBING BY HALF STEPS", { "OCTAVE LEAP QUARTERS, THEN HALF-STEP FOURS", "OCTAVE LEAP QUARTERS ONLY" }, { "THE QUARTERS AND FOURS AN OCTAVE UNDER", "ROOTS HELD", "LOCKED WITH THE KICK" },
+                  { "SILENT", "HELD PADS" }, { "HALF TIME RIDE, KICK SIXTEENTHS UNDER THE CLIMB", "HALF TIME RIDE, NO KICK RUN" } },
+                { "LEAPING EIGHTH LINE UNDER A ONE-NOTE TREMOLO", { "LEAPING EIGHTH LINE ON THE ROOT, FIFTH AND SIXTH", "THE LEAPING LINE IN POWER CHORDS" }, { "THE ROOT HELD UNDER THE LINE", "ROOTS HELD", "LOCKED WITH THE KICK" },
+                  { "SILENT", "HELD PADS" }, { "A HIT, QUARTER HATS, THEN BEATS AND A FILL", "QUARTER HATS, A FILL EVERY FOURTH BAR" }, { "HIGH ONE-NOTE TREMOLO, THEN A HELD FALL", "HIGH ONE-NOTE TREMOLO ALL THROUGH" } },
+                { "TREMOLO SWITCHING BETWEEN TWO NOTES IN SIXES AND FOURS", { "TREMOLO ROOT AND FOURTH IN SIXES AND FOURS, A HELD CHORD OVER", "TREMOLO IN SIXES AND FOURS ALONE" }, { "WHOLE-NOTE ROOTS", "ROOTS HELD", "LOCKED WITH THE KICK" },
+                  { "SILENT", "HELD PADS" }, { "RIDE EIGHTHS, KICK ON ONE AND TWO-AND, SNARE ON THREE", "RIDE QUARTERS, SNARE ON THREE" } },
+                { "GUITARS OUT: CLEAN HIGH EIGHTHS, BASS PUSHED IN EACH BAR, TOM GROOVE", { "CLEAN THIRD IN EIGHTHS, A HALF STEP UNDER TO END EACH BAR", "CLEAN THIRD IN EIGHTHS" }, { "ONE NOTE A BAR, PUSHED IN ON FOUR-AND", "ROOTS HELD", "LOCKED WITH THE KICK" },
+                  { "SILENT", "HELD PADS" }, { "TOM GROOVE, SNARE ON THREE, A CRASH BAR EVERY FOURTH", "TOMS ON THE BEATS, SNARE ON THREE" } },
+                { "OCTAVE GALLOP WITH A HALF-STEP RUB, THE INTERVAL WIDENING", { "GALLOP DYADS: OCTAVE AND FLAT NINE, WIDENING", "GALLOP DYADS: OCTAVE AND FLAT NINE" }, { "A BURST, THEN OUT, THEN THE GALLOP ON THE ROOT AND HALF STEP", "ROOTS HELD", "LOCKED WITH THE KICK" },
+                  { "SILENT", "HELD PADS" }, { "KICK WITH EVERY GALLOP HIT, A CRASH EACH BAR", "KICK ON THE BEATS, A CRASH EACH BAR" } },
+                { "THE BAND CRASHES IN: UNISON CHORDS WITH A PICKUP UNDER, KEYS FALLING BY QUARTERS", { "UNISON CHORDS WITH A FOURTH-UNDER PICKUP", "UNISON CHORDS, NO PICKUP" }, { "THE UNISON CHORDS' ROOTS", "ROOTS HELD", "LOCKED WITH THE KICK" },
+                  { "QUARTERS FALLING FIFTH, FOURTH, THIRD", "HELD PADS" }, { "KICK WITH THE UNISON HITS, A CRASH EVERY BAR", "KICK ON ONE AND THREE, A CRASH EVERY BAR" }, { "FALLING LINE FROM THE SEVENTH, THEN HELD", "SILENT" } },
+                { "TWO HITS, A FOUR-AND PUSH, THEN EIGHTHS", { "HITS ON ONE, ONE-AND, FOUR, A PUSH, THEN EIGHTHS", "HITS ON ONE, ONE-AND, FOUR AND THE PUSH ONLY" }, { "ROOT EIGHTHS STRAIGHT THROUGH", "ROOTS HELD", "LOCKED WITH THE KICK" },
+                  { "SILENT", "HELD PADS" }, { "PEDAL HAT SIXTEENTHS, A BUSY CRASH BAR", "RIDE EIGHTHS, A BUSY CRASH BAR" } },
+                { "HIGH ROOT, FIFTH, LOW ROOT CASCADE OVER SWELLING DYAD EIGHTHS", { "DYAD EIGHTHS SWELLING, SUS ON THE SECOND BAR", "DYAD EIGHTHS, EVEN" }, { "ROOT EIGHTHS UNDER THE SWELL", "ROOTS HELD", "LOCKED WITH THE KICK" },
+                  { "SILENT", "HELD PADS" }, { "OPEN-HAT EIGHTHS, KICK ON THREE-AND AND FOUR-AND", "CLOSED-HAT EIGHTHS, KICK ON THREE-AND AND FOUR-AND" }, { "HIGH ROOT, FIFTH, LOW ROOT CASCADE", "THE CASCADE EVERY OTHER BAR" } },
+                { "FOUR ON THE FLOOR, OPEN HAT ON THE BEAT, CLOSED HATS BETWEEN", { "MUTED DYAD EIGHTHS, A SECOND GUITAR ON THE ROOT", "MUTED DYAD EIGHTHS" }, { "OUT", "ROOT QUARTERS UNDER THE BUILD", "LOCKED WITH THE KICK" },
+                  { "SILENT", "HELD PADS" }, { "FOUR ON THE FLOOR, OPEN HAT ON THE BEATS, CLOSED BETWEEN", "FOUR ON THE FLOOR, CLOSED HATS BETWEEN, NO OPEN HAT" }, { "THE KEY'S THIRD IN EIGHTHS, A STEP DOWN AND BACK", "SILENT" } },
+                { "OCTAVE STRINGS ROCKING ROOT AND FIFTH, A LOW DIP EVERY THIRD", { "CHORD RUNG TWICE A BAR", "OUT" }, { "ROOT HELD EACH HALF BAR", "ROOTS HELD", "LOCKED WITH THE KICK" },
+                  { "STRINGS ROCKING ROOT AND FIFTH IN TRIPLETS", "HELD PADS" }, { "TRIPLET BALLAD BEAT, RIDE", "TRIPLET BALLAD BEAT, OPEN HATS" } },
+                { "HAT PAIRS, OPEN HATS ON THE ANDS, NO KICK OR SNARE, RISING ARPEGGIO", { "RINGING ARPEGGIO UP TWO OCTAVES AND BACK", "RINGING ARPEGGIO, UP ONE BAR, DOWN THE NEXT" }, { "A ROOT A BAR FROM HALFWAY", "ROOTS HELD", "LOCKED WITH THE KICK" },
+                  { "HELD PADS", "SILENT" }, { "HAT PAIRS, OPEN ON THE ANDS, NO KICK OR SNARE", "HAT PAIRS ONLY" } },
                 // (0.289.0) Round thirteen's verses, part two.
                 { "A BUSY BAR, THEN TWO CHORDS AND A HIGH ANSWER", { "BUSY MUTED BAR, TWO RUNG CHORDS, EIGHTHS EVERY THIRD PAIR", "BUSY MUTED BAR, TWO RUNG CHORDS" }, { "BUSY BAR'S ROOTS, THEN ONE HELD ROOT", "ROOTS HELD", "LOCKED WITH THE KICK" },
                   { "SILENT", "HELD PADS" }, { "BUSY KICK BAR, THEN A BACKBEAT BAR", "BUSY KICK BAR, THEN A HALF-TIME BAR" }, { "HIGH ROOT OR FLAT SEVEN ON THREE AND FOUR", "SILENT" } },
