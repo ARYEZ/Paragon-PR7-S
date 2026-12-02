@@ -569,7 +569,7 @@ void KeyEditor::fitToPart()
         return;
     const auto area = getNotesArea();
     const auto width = juce::jmax (100.0f, area.getWidth() - 20.0f);
-    pixelsPerBeat = juce::jlimit (12.0, 400.0, (double) width / juce::jmax (1.0, part->length));
+    pixelsPerBeat = juce::jlimit (leastPixelsPerBeat(), 400.0, (double) width / juce::jmax (1.0, part->length));
     firstBeat = juce::jmax (earliestFirstBeat(), part->start - (drumViewOn ? (double) rowHeight / pixelsPerBeat : 0.0));   // (drums: the first hit's whole diamond)
 
     // The notes in the middle, up and down (or round middle C for an empty part).
@@ -709,10 +709,18 @@ void KeyEditor::zoomRows (bool in)
     repaint();
 }
 
+double KeyEditor::leastPixelsPerBeat() const
+{
+    // (0.300.0, the owner: G "doesn't let me see much at all") Out until the whole song fits across the notes,
+    // never past 0.25 px a beat; 12 (the old floor) when the song already fits at it.
+    const auto width = (double) juce::jmax (100.0f, getNotesArea().getWidth());
+    return juce::jlimit (0.25, 12.0, width / juce::jmax (1.0, Timeline::scrollLength (studio)));
+}
+
 void KeyEditor::zoom (bool in)
 {
     const auto cursor = studio.getEngine().getPosition();
-    pixelsPerBeat = juce::jlimit (12.0, 600.0, in ? pixelsPerBeat * Timeline::zoomStep : pixelsPerBeat / Timeline::zoomStep);
+    pixelsPerBeat = juce::jlimit (leastPixelsPerBeat(), 600.0, in ? pixelsPerBeat * Timeline::zoomStep : pixelsPerBeat / Timeline::zoomStep);
     firstBeat = juce::jmax (earliestFirstBeat(), cursor - (double) getNotesArea().getWidth() * 0.5 / pixelsPerBeat);
     refreshScrollBars();
     repaint();
@@ -1838,7 +1846,7 @@ void KeyEditor::mouseDrag (const juce::MouseEvent& event)
                 rulerZooming = true;
             if (rulerZooming)
             {
-                pixelsPerBeat = juce::jlimit (12.0, 600.0, rulerZoomFrom * std::pow (2.0, (double) dy / ArrangeView::rulerZoomPixelsPerDouble)   /* (0.78.1: down zooms in) */);
+                pixelsPerBeat = juce::jlimit (leastPixelsPerBeat(), 600.0, rulerZoomFrom * std::pow (2.0, (double) dy / ArrangeView::rulerZoomPixelsPerDouble)   /* (0.78.1: down zooms in) */);
                 firstBeat = juce::jmax (earliestFirstBeat(), rulerZoomBeat - (double) (downAt.x - (float) (sideWidth + listWidth())) / pixelsPerBeat);
                 setMouseCursor (juce::MouseCursor::UpDownResizeCursor);
                 refreshScrollBars();
@@ -2196,7 +2204,7 @@ void KeyEditor::mouseWheelMove (const juce::MouseEvent& event, const juce::Mouse
         // Zoom round the mouse: the beat under it stays put.
         const auto x = juce::jmax (getNotesArea().getX(), event.position.x);
         const auto beat = beatForX (x);
-        pixelsPerBeat = juce::jlimit (12.0, 600.0, pixelsPerBeat * (wheel.deltaY > 0.0f ? 1.25 : 0.8));
+        pixelsPerBeat = juce::jlimit (leastPixelsPerBeat(), 600.0, pixelsPerBeat * (wheel.deltaY > 0.0f ? 1.25 : 0.8));
         firstBeat = juce::jmax (earliestFirstBeat(), beat - (x - getNotesArea().getX()) / pixelsPerBeat);
     }
     else if (event.mods.isShiftDown() || std::abs (wheel.deltaX) > std::abs (wheel.deltaY))
@@ -2892,8 +2900,14 @@ void KeyEditor::paintNotes (juce::Graphics& g)
             g.fillRect (juce::Rectangle<float> (xForBeat (beat), area.getY(), 1.0f, area.getHeight()));
         }
     // Bars and beats by the signature in force (0.45.0).
+    // (0.300.0) Zoomed far out, every 2nd, 4th... bar line only, so they don't crowd into one colour.
+    int barEvery = 1;
+    while (signatures.barLengthAt (firstBeat) * barEvery * pixelsPerBeat < 6.0 && barEvery < 4096)
+        barEvery *= 2;
     for (auto barIndex = signatures.barAt (juce::jmax (firstBeat, beatForX (area.getX()) - 1.0)); signatures.beatOfBar (barIndex) <= last; ++barIndex)
     {
+        if (barIndex % barEvery != 0)
+            continue;
         const auto& signature = signatures.segmentOfBar (barIndex).event;
         const auto start = signatures.beatOfBar (barIndex);
         const auto beats = signature.unit() * pixelsPerBeat >= 10.0 ? signature.numerator : 1;

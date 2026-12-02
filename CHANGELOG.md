@@ -2,6 +2,14 @@
 
 Each version's notes appear on its GitHub Release page.
 
+## 0.300.0
+
+**The MIDI editor zooms all the way out.** G (and the mouse wheel and the ruler drag) used to stop at a fixed limit: with the editor at its 200% size that showed only about 20 bars across a 1920-wide screen. Now it goes on out until the whole song fits across the notes, so you can see a whole long part, or the song around it, at once. H zooms back in as before.
+
+- When zoomed far out, the bar lines thin out (every 2nd, 4th, 8th bar...) instead of crowding into a solid block.
+- Shift+F still fits the part you're editing.
+- Can't be checked here: how it feels on your three screens.
+
 ## 0.299.1
 
 **UPDATE NOW works on a PC whose .cmd files have no program set.** On your PC, UPDATE NOW opened Windows' "Select an app to open this .cmd file" box instead of installing. The update's helper is a small .cmd script, and PR7-S left it to Windows to know how to run that kind of file; on your PC that setting had been lost (another program you installed can do that), so Windows asked which app to open it with. PR7-S now hands the script straight to Windows' own Command Prompt (cmd.exe), which runs it whatever the file settings say.

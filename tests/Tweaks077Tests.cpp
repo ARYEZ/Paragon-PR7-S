@@ -384,3 +384,32 @@ TEST_CASE ("0.77.4: the MIDI editor's scroll bar across sits under the notes, ov
     CHECK (velocities.getBottom() <= (float) editor.getHeight() + 0.5f);
     CHECK (across.getBottom() < (float) editor.getHeight() - 20.0f);   // well off the bottom edge
 }
+
+TEST_CASE ("0.300.0: G in the MIDI editor zooms out until the whole song fits", "[ui][zoomout300]")
+{
+    Finish::set (Finish::Type::pearlWhite, false);
+    Studio studio (false);
+    MainView view (studio);
+    view.setSize (1500, 1300);
+    const auto track = studio.getProject().tracks[0].id;
+    // A long song: a part out at bar 200 (beat 800).
+    studio.addPart (track, { 0.0, 4.0, "Riff", { { 0.0, 1.0, 60, 0.8f } } });
+    studio.addPart (track, { 800.0, 4.0, "End", { { 0.0, 1.0, 62, 0.8f } } });
+    studio.dispatchPendingMessages();
+    view.getArrangeView().select (track, 0);
+    view.openKeyEditor();
+    studio.dispatchPendingMessages();
+    REQUIRE (view.isKeyEditorOpen());
+    auto& editor = view.getKeyEditor();
+
+    for (int i = 0; i < 40; ++i)
+        CHECK (editor.keyPressed (juce::KeyPress ('g', {}, 'g')));
+    // Past the old floor (12 px a beat), down to the whole song across the notes.
+    CHECK (editor.getPixelsPerBeat() < 12.0);
+    CHECK_THAT (editor.getPixelsPerBeat(), WithinAbs (editor.leastPixelsPerBeat(), 1.0e-9));
+    const auto& across = editor.getScrollBarAcross();
+    CHECK (across.getCurrentRangeSize() >= Timeline::scrollLength (studio) - 1.0e-6);
+    // H comes back in.
+    CHECK (editor.keyPressed (juce::KeyPress ('h', {}, 'h')));
+    CHECK (editor.getPixelsPerBeat() > editor.leastPixelsPerBeat());
+}

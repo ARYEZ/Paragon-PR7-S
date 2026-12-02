@@ -190,6 +190,7 @@ public:
     // Turns the page if the playhead is out of sight (playing, or moved while stopped). The timer calls it.
     void followPlayhead();
     double getPixelsPerBeat() const noexcept { return pixelsPerBeat; }
+    double leastPixelsPerBeat() const;   // (0.300.0) the furthest G / the wheel / the ruler zoom out: the whole song
     double getFirstBeat() const noexcept { return firstBeat; }
     void setFirstBeatForTests (double beat) { firstBeat = beat; }
     juce::ScrollBar& getScrollBarAcross() noexcept { return across; }
