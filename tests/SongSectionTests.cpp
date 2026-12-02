@@ -2340,7 +2340,7 @@ namespace
 TEST_CASE ("0.104.0: transitions: the last bar written for each, the melody untouched", "[sections][transitions]")
 {
     const auto& list = sectionTransitions();
-    REQUIRE (list.size() == 14 + 21 + 27 + 6 + 15 + 10 + 15 + 7 + 16 + 38 + 12 + 24);   // (0.199.0: ten more; 0.186.0: fifteen more; 0.172.0: six more)   // (0.144.0: 21 more; 0.154.0: 27 more)
+    REQUIRE (list.size() == 14 + 21 + 27 + 6 + 15 + 10 + 15 + 7 + 16 + 38 + 12 + 24 + 14);   // (0.199.0: ten more; 0.186.0: fifteen more; 0.172.0: six more)   // (0.144.0: 21 more; 0.154.0: 27 more)
     CHECK (list.front().name == noTransition);
     CHECK_FALSE (sectionTransitionNamed ("NONE").has_value());
     CHECK_FALSE (sectionTransitionNamed ("").has_value());
@@ -5029,7 +5029,7 @@ TEST_CASE ("0.154.0: round four's 27 transitions", "[sections][transitions][tran
                                             "TOM RUMBLE BARS", "HALF-STEP BURST BAR", "RIFF ALONE, TWO BARS", "UNISON SIXTEENTHS BAR",
                                             "SIXTEENTH SWELL, CUT SHORT", "SIX-SIXTEENTH TURNAROUND", "DROP TO KEYS AND LEAD", "CUT AT THE HALF BAR" };
     const auto& list = sectionTransitions();
-    REQUIRE (list.size() == 35 + names.size() + 6 + 15 + 10 + 15 + 7 + 16 + 38 + 12 + 24);   // (0.172.0: six more; 0.186.0: fifteen more; 0.199.0: ten more)
+    REQUIRE (list.size() == 35 + names.size() + 6 + 15 + 10 + 15 + 7 + 16 + 38 + 12 + 24 + 14);   // (0.172.0: six more; 0.186.0: fifteen more; 0.199.0: ten more)
     for (size_t i = 0; i < names.size(); ++i)
         CHECK (list[35 + i].name == names[i]);
     const auto plain = withTransition (noTransition);
@@ -7468,7 +7468,7 @@ TEST_CASE ("0.186.0: round six's transitions", "[sections][trans186]")
                             "CHORD RUNG A BAR, LAST-16TH KICK PICKUP", "UNISON HITS, THEN HELD SILENCE", "BAND HIT HELD TWO AND A HALF BEATS, RIDE PICKUP",
                             "SNARE SIXTEENTHS ON THREE INTO THE CHANGE" };
     const auto& list = sectionTransitions();
-    REQUIRE (list.size() == 68 + std::size (names) + 10 + 15 + 7 + 16 + 38 + 12 + 24);   // (0.199.0: ten more)
+    REQUIRE (list.size() == 68 + std::size (names) + 10 + 15 + 7 + 16 + 38 + 12 + 24 + 14);   // (0.199.0: ten more)
     for (size_t i = 0; i < std::size (names); ++i)
         CHECK (list[68 + i].name == names[i]);
     const auto none = withTransition ({});
@@ -8983,7 +8983,7 @@ TEST_CASE ("0.199.0: round seven's transitions", "[sections][transitions][trans1
                             "STOP AFTER TWO BEATS", "HATS ALONE BREAK", "DRUMS ALONE, BLAST, THEN THREE CHORDS", "CHROMATIC POWER-CHORD FALL",
                             "PUSHED STRUM STUTTER", "OFF-EIGHTH KICKS INTO A STOP" };
     const auto& list = sectionTransitions();
-    REQUIRE (list.size() == 83 + std::size (names) + 15 + 7 + 16 + 38 + 12 + 24);   // (0.216.0: fifteen more)
+    REQUIRE (list.size() == 83 + std::size (names) + 15 + 7 + 16 + 38 + 12 + 24 + 14);   // (0.216.0: fifteen more)
     for (size_t i = 0; i < std::size (names); ++i)
         CHECK (list[83 + i].name == names[i]);
     // Every lane with the acoustic on (it strums with the band where the shape is a strum).
@@ -9669,7 +9669,7 @@ TEST_CASE ("0.216.0: round eight's intros and transitions", "[sections][transiti
                             "SIXTEENTH PAIRS ON EVERY BEAT", "A BAR OF DYAD TREMOLO, THEN THE CHORD HELD", "ALL-LANE SIXTEENTH CELL, KICK AND OPEN HAT QUARTERS",
                             "EIGHTHS TO BEAT THREE, THEN SILENCE", "THREE EVEN STRUMS FALLING" };
     const auto& list = sectionTransitions();
-    REQUIRE (list.size() == 93 + std::size (names) + 7 + 16 + 38 + 12 + 24);
+    REQUIRE (list.size() == 93 + std::size (names) + 7 + 16 + 38 + 12 + 24 + 14);
     for (size_t i = 0; i < std::size (names); ++i)
         CHECK (list[93 + i].name == names[i]);
     const auto with = [] (const juce::String& name)
@@ -10301,7 +10301,7 @@ TEST_CASE ("0.237.0: round nine's transitions", "[sections][transitions][trans23
     const char* names[] = { "QUARTER-NOTE TRIPLET HITS INTO THE NEXT", "KICK AND OPEN HAT ON THE LAST EIGHTH", "KICK SIXTEENTHS FOR THE LAST HALF BAR",
                             "TWO BARS CLIMBING A HALF STEP", "FEEDBACK RING IN", "KICK THREE, SNARE BURSTS", "SNARE ON EVERY BEAT INTO THE STOP" };
     const auto& list = sectionTransitions();
-    REQUIRE (list.size() == 108 + std::size (names) + 16 + 38 + 12 + 24);
+    REQUIRE (list.size() == 108 + std::size (names) + 16 + 38 + 12 + 24 + 14);
     for (size_t i = 0; i < std::size (names); ++i)
         CHECK (list[108 + i].name == names[i]);
     const auto with = [] (const juce::String& name)
@@ -10875,9 +10875,9 @@ TEST_CASE ("0.243.0: round ten's intros and outros", "[sections][types][bookend2
     const auto intro = sectionTypesFor ("Intro");
     const auto outro = sectionTypesFor ("Outro");
     for (size_t i = 0; i < intros.size(); ++i)
-        CHECK (intro[intro.size() - 2 - 18 - 7 - 13 - intros.size() + i].name == intros[i]);
+        CHECK (intro[intro.size() - 2 - 5 - 18 - 7 - 13 - intros.size() + i].name == intros[i]);
     for (size_t i = 0; i < outros.size(); ++i)
-        CHECK (outro[outro.size() - 2 - 8 - 2 - 6 - outros.size() + i].name == outros[i]);
+        CHECK (outro[outro.size() - 2 - 3 - 8 - 2 - 6 - outros.size() + i].name == outros[i]);
 
     const auto key = [] (const LineIdea& idea)
     {
@@ -10974,7 +10974,7 @@ TEST_CASE ("0.244.0: round ten's transitions", "[sections][transitions][trans244
                             "BAND HITS FROM TWO-AND", "KEYS GLISSANDO INTO THE DOWNBEAT", "EVERYTHING ON ONE, HELD", "BALLAD TOM FILL BAR",
                             "ROOT SIXTEENTHS BUILD", "STOP, TWO HITS ON FOUR", "TWO BARS OF KIT ALONE" };
     const auto& list = sectionTransitions();
-    REQUIRE (list.size() == 115 + std::size (names) + 38 + 12 + 24);
+    REQUIRE (list.size() == 115 + std::size (names) + 38 + 12 + 24 + 14);
     for (size_t i = 0; i < std::size (names); ++i)
         CHECK (list[115 + i].name == names[i]);
     const auto with = [] (const juce::String& name)
@@ -11979,7 +11979,7 @@ TEST_CASE ("0.258.0: round eleven's transitions", "[sections][transitions][trans
                             "A BAR AND A HALF OF SNARE SIXTEENTHS",
                             "ONE HELD HIT, THEN A HALF-BAR SNARE FILL" };
     const auto& list = sectionTransitions();
-    REQUIRE (list.size() == 131 + std::size (names) + 12 + 24);
+    REQUIRE (list.size() == 131 + std::size (names) + 12 + 24 + 14);
     for (size_t i = 0; i < std::size (names); ++i)
         CHECK (list[131 + i].name == names[i]);
     const auto with = [] (const juce::String& name)
@@ -12692,7 +12692,7 @@ TEST_CASE ("0.268.0: round twelve's transitions", "[sections][transitions][trans
                             "DOMINANT EIGHTHS, ONE HIT, SILENCE",
                             "HELD HIT, A KICK PAIR ON THREE" };
     const auto& list = sectionTransitions();
-    REQUIRE (list.size() == 169 + std::size (names) + 24);
+    REQUIRE (list.size() == 169 + std::size (names) + 24 + 14);
     for (size_t i = 0; i < std::size (names); ++i)
         CHECK (list[169 + i].name == names[i]);
     const auto with = [] (const juce::String& name)
@@ -13520,7 +13520,7 @@ TEST_CASE ("0.295.0: round thirteen's intro and outro types, every lane's option
     const auto intro = sectionTypesFor ("Intro");
     const auto outro = sectionTypesFor ("Outro");
     for (size_t i = 0; i < intros.size(); ++i)
-        CHECK (intro[intro.size() - 2 - intros.size() + i].name == intros[i]);
+        CHECK (intro[intro.size() - 2 - 5 - intros.size() + i].name == intros[i]);
     for (size_t i = 0; i < outros.size(); ++i)
         CHECK (outro[outro.size() - 2 - outros.size() + i].name == outros[i]);
     CHECK (intro[intro.size() - 2].name == "DRONING");
@@ -13678,7 +13678,7 @@ TEST_CASE ("0.297.0: round thirteen's transitions", "[sections][transitions][tra
                             "SNARE ON ONE, TWO, THREE, TOMS, CRASH ON THE PUSH",
                             "HELD CHORD, THE KICK DOUBLING EVERY TWO BARS" };
     const auto& list = sectionTransitions();
-    REQUIRE (list.size() == 181 + std::size (names));
+    REQUIRE (list.size() == 181 + std::size (names) + 14);
     for (size_t i = 0; i < std::size (names); ++i)
         CHECK (list[181 + i].name == names[i]);
     const auto with = [] (const juce::String& name)
@@ -14171,5 +14171,134 @@ TEST_CASE ("0.303.0: round fourteen's pre-chorus, post-chorus, bridge and breakd
         const auto l = layersOf ("Bridge", "HAT PAIRS, OPEN HATS ON THE ANDS, NO KICK OR SNARE, RISING ARPEGGIO");
         CHECK (count (l[(size_t) ComposerLayer::drums], 36, 4.0, 24.0) == 0);
         CHECK (count (l[(size_t) ComposerLayer::drums], 38, 0.0, 32.0) == 0);
+    }
+}
+
+TEST_CASE ("0.304.0: round fourteen's intro and outro types, every lane's options a different part", "[sections][types][bookend304]")
+{
+    const ComposerContext c;
+    const auto spans = cleanSpans();   // (A minor: Am F C G, a bar each, 8 bars)
+    const std::vector<std::pair<juce::String, juce::String>> types {
+        { "Intro", "HATS ALONE, A BASS FIGURE EVERY TWO BARS, FOURTHS STABS JOIN" },
+        { "Intro", "UNISON GROUPS OF TWO, THREE, THREE, FOUR" },
+        { "Intro", "HIGH HALF-STEP EIGHTHS ALONE" },
+        { "Intro", "DOTTED CRASHES TWO BARS, KICK AND SNARE EIGHTHS TWO BARS" },
+        { "Intro", "MUTED DYAD EIGHTHS ALONE, THEN THE KIT AND OFF-BEAT SYNTH" },
+        { "Outro", "HATS ALONE, A BASS FIGURE EVERY TWO BARS, FOURTHS STABS JOIN" },
+        { "Outro", "THE CALL-AND-ANSWER RIFF STRETCHED TO DOTTED EIGHTHS" },
+        { "Outro", "THE KIT IN UNISON WITH A SPARSE RIFF" } };
+    const auto key = [] (const LineIdea& idea)
+    {
+        juce::String k;
+        for (const auto& n : idea.notes)
+            k << n.pitch << "@" << juce::roundToInt (n.beat * 96.0) << "/" << juce::roundToInt (n.length * 96.0) << (n.harmony ? "h" : "") << ";";
+        return k;
+    };
+    for (const auto& [section, name] : types)
+    {
+        INFO (section << ": " << name);
+        bool listed = false;
+        for (const auto& t : sectionTypesFor (section))
+            listed = listed || t.name == name;
+        CHECK (listed);
+        REQUIRE (sectionTypeCalled (name).has_value());
+        ComposerState s;
+        applySectionType (s, section, name);
+        REQUIRE (s.sectionType == name);
+        for (const auto l : composerLayers())
+        {
+            const auto options = baseSectionApproaches (s, l);
+            if (options.isEmpty())
+                continue;
+            if (l == ComposerLayer::bass)
+                CHECK (options[options.size() - 1] == "LOCKED WITH THE KICK");
+            const auto choices = composerChoices (l, s, spans, c);
+            REQUIRE (choices.size() == (size_t) sectionApproaches (s, l).size());
+            std::set<juce::String> seen;
+            for (size_t o = 0; o < choices.size(); ++o)
+            {
+                const auto option = sectionApproaches (s, l)[(int) o];
+                INFO (composerLayerName (l) << " " << o << " " << option);
+                CHECK (seen.insert (key (choices[o])).second);
+                if (option != "OUT" && option != "SILENT")
+                    CHECK (! choices[o].notes.empty());
+                for (const auto& n : choices[o].notes)
+                {
+                    CHECK (n.beat < 32.0 - 1.0e-6);
+                    CHECK (n.pitch > 0);
+                }
+            }
+        }
+    }
+    // The stretched riff runs across the bar lines: a crash every six sixteenths.
+    {
+        ComposerState st;
+        applySectionType (st, "Outro", "THE CALL-AND-ANSWER RIFF STRETCHED TO DOTTED EIGHTHS");
+        for (const auto l : composerLayers())
+            st.lane (l).approach = 0;
+        const auto l = composeLayers (st, spans, c);
+        int crashes = 0;
+        for (const auto& n : l[(size_t) ComposerLayer::drums].notes)
+            crashes += n.pitch == 49 && n.beat < 6.0 - 1.0e-6 ? 1 : 0;
+        CHECK (crashes == 4);
+    }
+}
+
+TEST_CASE ("0.305.0: round fourteen's transitions", "[sections][transitions][trans305]")
+{
+    const char* names[] = { "A SIXTEENTH-TRIPLET CHROMATIC FALL ON THREE AND FOUR",
+                            "FOUR DOTTED-EIGHTH UNISON HITS",
+                            "THE BAND SWELLS ON ONE CHORD IN SIXTEENTHS",
+                            "A BAR OF TOM SIXTEENTHS, THE BAND RINGS",
+                            "TWO BARS OF SIXTEENTH WALL, A CHORD A BAR",
+                            "ONE HIT, THEN A BROKEN SNARE-AND-TOM BAR",
+                            "KICK AND SNARE ON EVERY BEAT, THEN SNARE EIGHTHS INTO SIXTEENTHS",
+                            "ONE KICK, THEN SNARE AND CLAP ON FOUR",
+                            "TWO BARS OUT, THEN A SNARE AND FLOOR-TOM BURST",
+                            "HELD CHORD, KICK QUARTERS, A SNARE PICKUP",
+                            "TOMS AND KICKS FROM TWO-A OUT OF SILENCE",
+                            "A HIT, A BAR AND A HALF OF AIR, SNARE AND TOM ON FOUR",
+                            "HAT PICKUP OUT OF SILENCE",
+                            "FLOOR-TOM QUARTERS BUILD, STOPPING ON TWO-AND" };
+    const auto& list = sectionTransitions();
+    REQUIRE (list.size() == 205 + std::size (names));
+    for (size_t i = 0; i < std::size (names); ++i)
+        CHECK (list[205 + i].name == names[i]);
+    const auto with = [] (const juce::String& name)
+    {
+        ComposerState s;
+        s.transition = name;
+        s.lane (ComposerLayer::acoustic).on = true;
+        return composeLayers (s, cleanSpans(), ComposerContext {});
+    };
+    const std::array<ComposerLayer, 5> lanes { ComposerLayer::chords, ComposerLayer::bass, ComposerLayer::guitar, ComposerLayer::drums, ComposerLayer::acoustic };
+    const auto none = with ({});
+    std::set<juce::String> seen;
+    for (const auto* name : names)
+    {
+        INFO (name);
+        REQUIRE (sectionTransitionNamed (name).has_value());
+        CHECK (transitionGroupOrder().contains (transitionGroupOf (name)));
+        const auto all = with (name);
+        auto changed = false;
+        juce::String k;
+        for (const auto l : lanes)
+        {
+            changed = changed || ! sameNotes (all[(size_t) l], none[(size_t) l]);
+            for (const auto& n : all[(size_t) l].notes)
+            {
+                k << (int) l << ":" << n.pitch << "@" << juce::roundToInt (n.beat * 96.0) << ";";
+                CHECK (n.beat + n.length <= 32.0 + 1.0e-6);
+                CHECK (n.length > 0.0);
+                CHECK (n.pitch > 0);
+                if (n.beat < 24.0 - 1.0e-6)
+                    CHECK (std::find_if (none[(size_t) l].notes.begin(), none[(size_t) l].notes.end(),
+                                         [&n] (const LineNote& o) { return o.beat == n.beat && o.pitch == n.pitch; })
+                           != none[(size_t) l].notes.end());
+            }
+        }
+        CHECK (changed);
+        CHECK (seen.insert (k).second);
+        CHECK (sameNotes (all[(size_t) ComposerLayer::melody], none[(size_t) ComposerLayer::melody]));
     }
 }

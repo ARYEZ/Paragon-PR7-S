@@ -321,6 +321,12 @@ namespace pr7s
                          { "ROOT, TWO AND FLAT THREE CHURNING", "Bass and guitar churning in eighths on the bottom three notes of the minor scale, then the four", r, {}, b },
                          { "FIVE-EIGHTH CELL OVER FOUR-FOUR", "A cell of four eighths and a rest running across the bar lines on the low string, the floor tom doubling it", r, {}, b },
                          { "MELODY ON THE BEATS, INNER STRINGS ALTERNATING", "A fingerpicked acoustic: a bass and melody note together on the beat, two inner strings alternating in sixteenths between", r, {}, b },
+                         // (0.304.0) Round fourteen (the owner's 29 songs; shapes only, our names).
+                         { "HATS ALONE, A BASS FIGURE EVERY TWO BARS, FOURTHS STABS JOIN", "No kick or snare: hats on 1 and 3, a high bass figure every two bars then the low root held, keys of stacked fourths joining halfway", r, {}, b },
+                         { "UNISON GROUPS OF TWO, THREE, THREE, FOUR", "Guitar, bass and kit on one figure of sixteenth groups of two, three, three and four, then kick sixteenths and a snare run", r, {}, b },
+                         { "HIGH HALF-STEP EIGHTHS ALONE", "A high note and the half step under it in eighths, alone; the band comes in under it halfway", r, {}, b },
+                         { "DOTTED CRASHES TWO BARS, KICK AND SNARE EIGHTHS TWO BARS", "Four bars round: snare and crash on the dotted quarters, a broken bar, then kick and snare together on every eighth, under the clipped riff", r, {}, b },
+                         { "MUTED DYAD EIGHTHS ALONE, THEN THE KIT AND OFF-BEAT SYNTH", "Muted dyad eighths alone, then four on the floor with a clap on 4 and a synth on the off eighths", r, {}, b },
                          droning, open };
             }
             case 1:
@@ -1134,6 +1140,10 @@ namespace pr7s
                          { "SIX EIGHTHS, THEN A TWO-HIT PICKUP", "Six eighth chords and a silent 4, then a bar of nothing but a two-hit pickup, a tremolo and cymbals washing the gaps", r, {}, b },
                          { "UNISON STREAM WITH HOLES, OPEN HAT SIXTEENTHS", "The whole band on one sixteenth riff with holes, the kick with it, an open hat on every sixteenth, crash and china into the hole", r, {}, b },
                          { "KICK PAIRS, A PUSH BAR EVERY FOURTH", "Crash quarters over kick pairs and root eighths, high shapes ringing, every fourth bar a push through the second half, one hit to end", r, {}, b },
+                         // (0.304.0) Round fourteen (the owner's 29 songs; shapes only, our names).
+                         { "HATS ALONE, A BASS FIGURE EVERY TWO BARS, FOURTHS STABS JOIN", "No kick or snare: hats on 1 and 3, a high bass figure every two bars then the low root held, keys of stacked fourths joining halfway", r, {}, b },
+                         { "THE CALL-AND-ANSWER RIFF STRETCHED TO DOTTED EIGHTHS", "The chorus's call and answer with every hit and length half again as long, so it runs across the bar lines; a crash every six sixteenths", r, {}, b },
+                         { "THE KIT IN UNISON WITH A SPARSE RIFF", "A sparse syncopated riff with kick, snare and floor tom on every hit and nothing else; the last bar two hits and out", r, {}, b },
                          droning, stabs };
             }
             case 6: return { driving, droning };
@@ -3086,6 +3096,21 @@ namespace pr7s
                   { "STRINGS ROCKING ROOT AND FIFTH IN TRIPLETS", "HELD PADS" }, { "TRIPLET BALLAD BEAT, RIDE", "TRIPLET BALLAD BEAT, OPEN HATS" } },
                 { "HAT PAIRS, OPEN HATS ON THE ANDS, NO KICK OR SNARE, RISING ARPEGGIO", { "RINGING ARPEGGIO UP TWO OCTAVES AND BACK", "RINGING ARPEGGIO, UP ONE BAR, DOWN THE NEXT" }, { "A ROOT A BAR FROM HALFWAY", "ROOTS HELD", "LOCKED WITH THE KICK" },
                   { "HELD PADS", "SILENT" }, { "HAT PAIRS, OPEN ON THE ANDS, NO KICK OR SNARE", "HAT PAIRS ONLY" } },
+                // (0.304.0) Round fourteen's intros and outros (the owner's 29 songs; shapes only, our names).
+                { "HATS ALONE, A BASS FIGURE EVERY TWO BARS, FOURTHS STABS JOIN", { "OUT", "A LOW CHORD HELD FROM HALFWAY" }, { "A HIGH THREE-NOTE FIGURE, THEN THE LOW ROOT HELD", "ROOTS HELD", "LOCKED WITH THE KICK" },
+                  { "STACKED FOURTHS STABS IN A TWO-BAR RHYTHM", "STACKED FOURTHS HELD" }, { "HATS ALONE, A BEAT SHAPE FROM HALFWAY", "HATS ON ONE AND THREE ONLY" } },
+                { "UNISON GROUPS OF TWO, THREE, THREE, FOUR", { "UNISON GROUPS OF 2, 3, 3, 4, A HALF STEP AT THE END", "UNISON GROUPS OF 2, 3, 3, 4 ON THE ROOT" }, { "THE UNISON GROUPS", "ROOTS HELD", "LOCKED WITH THE KICK" },
+                  { "SILENT", "HELD PADS" }, { "KICK, SNARE AND FLOOR TOM ON THE GROUPS, THEN KICK SIXTEENTHS", "KICK AND CRASH ON THE GROUPS" } },
+                { "HIGH HALF-STEP EIGHTHS ALONE", { "HIGH HALF-STEP EIGHTHS, THE BAND UNDER FROM HALFWAY", "HIGH HALF-STEP EIGHTHS ALONE ALL THROUGH" }, { "OUT, THEN THE ROOT FROM HALFWAY", "ROOTS HELD", "LOCKED WITH THE KICK" },
+                  { "SILENT", "HELD PADS" }, { "OUT, THEN A BACKBEAT FROM HALFWAY", "OUT, THEN KICK EIGHTHS FROM HALFWAY" } },
+                { "DOTTED CRASHES TWO BARS, KICK AND SNARE EIGHTHS TWO BARS", { "CLIPPED AND HELD EIGHTHS, A FOUR-BAR RIFF", "CLIPPED EIGHTHS ON THE ROOT" }, { "THE CLIPPED RIFF'S ROOTS", "ROOTS HELD", "LOCKED WITH THE KICK" },
+                  { "SILENT", "HELD PADS" }, { "DOTTED CRASHES, THEN KICK AND SNARE TOGETHER IN EIGHTHS", "DOTTED CRASHES ALL THROUGH" } },
+                { "MUTED DYAD EIGHTHS ALONE, THEN THE KIT AND OFF-BEAT SYNTH", { "MUTED DYAD EIGHTHS", "MUTED DYAD EIGHTHS, A SECOND GUITAR ON THE ROOT" }, { "OUT, THEN HELD PUSHES FROM HALFWAY", "ROOTS HELD", "LOCKED WITH THE KICK" },
+                  { "OFF-BEAT SYNTH ROOT FROM HALFWAY", "SILENT" }, { "OUT, THEN FOUR ON THE FLOOR WITH A CLAP ON FOUR", "OUT, THEN A PLAIN BEAT FROM HALFWAY" } },
+                { "THE CALL-AND-ANSWER RIFF STRETCHED TO DOTTED EIGHTHS", { "THE THREE HITS AND TRIPLES STRETCHED BY HALF", "STRETCHED HITS ON THE ROOT ONLY" }, { "THE STRETCHED HITS", "ROOTS HELD", "LOCKED WITH THE KICK" },
+                  { "SILENT", "HELD PADS" }, { "KICK ON THE STRETCHED HITS, A CRASH EVERY SIX SIXTEENTHS", "KICK ON THE STRETCHED HITS, RIDE" } },
+                { "THE KIT IN UNISON WITH A SPARSE RIFF", { "SPARSE SYNCOPATED CHORDS, THE LAST A HALF STEP UP", "SPARSE SYNCOPATED CHORDS ON THE ROOT" }, { "THE SPARSE HITS", "ROOTS HELD", "LOCKED WITH THE KICK" },
+                  { "SILENT", "HELD PADS" }, { "KICK, SNARE AND FLOOR TOM ON EVERY HIT ONLY", "KICK AND FLOOR TOM ON EVERY HIT" } },
                 // (0.289.0) Round thirteen's verses, part two.
                 { "A BUSY BAR, THEN TWO CHORDS AND A HIGH ANSWER", { "BUSY MUTED BAR, TWO RUNG CHORDS, EIGHTHS EVERY THIRD PAIR", "BUSY MUTED BAR, TWO RUNG CHORDS" }, { "BUSY BAR'S ROOTS, THEN ONE HELD ROOT", "ROOTS HELD", "LOCKED WITH THE KICK" },
                   { "SILENT", "HELD PADS" }, { "BUSY KICK BAR, THEN A BACKBEAT BAR", "BUSY KICK BAR, THEN A HALF-TIME BAR" }, { "HIGH ROOT OR FLAT SEVEN ON THREE AND FOUR", "SILENT" } },
@@ -4120,6 +4145,21 @@ namespace pr7s
             { "CRASH HITS, THEN THE BAND OFF THE ONE", "A bar of crash-and-snare hits on 2, 3, 3-and and 4 over the guitar's eighths, then a bar with beat 1 empty, the band back on 1-and" },
             { "SNARE ON ONE, TWO, THREE, TOMS, CRASH ON THE PUSH", "The last bar snare quarters, two toms, then the kick and crash on 4-and pushing the next chord in" },
             { "HELD CHORD, THE KICK DOUBLING EVERY TWO BARS", "One low chord held two bars while only the kick plays, faster every half bar up to sixteenths, the bell on each half" },
+            // (0.305.0) Round fourteen (the owner's 29 songs; shapes only, our names).
+            { "A SIXTEENTH-TRIPLET CHROMATIC FALL ON THREE AND FOUR", "The last bar's second half six power chords in sixteenth triplets falling a half step each from the flat five to the flat two, a snare and tom on each" },
+            { "FOUR DOTTED-EIGHTH UNISON HITS", "The last bar four band hits a dotted eighth apart (a half step up, a minor third up, the root twice), kick, snare and crash on each" },
+            { "THE BAND SWELLS ON ONE CHORD IN SIXTEENTHS", "The last bar every lane on the next chord in sixteenths, the snare with them, all swelling in loudness into the next block" },
+            { "A BAR OF TOM SIXTEENTHS, THE BAND RINGS", "The last bar three toms on every sixteenth, no kick, snare or cymbal, the band's first figure then ringing" },
+            { "TWO BARS OF SIXTEENTH WALL, A CHORD A BAR", "The last two bars every lane in sixteenths, a chord a bar (the chord, then a flat six up), kick sixteenths and snare eighths" },
+            { "ONE HIT, THEN A BROKEN SNARE-AND-TOM BAR", "One band hit and a bar of kick, ride and a late snare, then a bar of the drums alone on a broken snare and tom figure" },
+            { "KICK AND SNARE ON EVERY BEAT, THEN SNARE EIGHTHS INTO SIXTEENTHS", "A bar of kick and snare on every beat, then snare eighths into rising sixteenths, the band's chords on each beat" },
+            { "ONE KICK, THEN SNARE AND CLAP ON FOUR", "The last bar one kick on 1 and nothing until a snare and clap on 4, the band holding" },
+            { "TWO BARS OUT, THEN A SNARE AND FLOOR-TOM BURST", "One kick and crash, the keys alone for a bar and a beat, then snare and floor tom together and toms down into the next block" },
+            { "HELD CHORD, KICK QUARTERS, A SNARE PICKUP", "Three eighth hits and two toms, then one chord held a bar over kick quarters and a snare pickup on 4" },
+            { "TOMS AND KICKS FROM TWO-A OUT OF SILENCE", "Two silent bars but for the drums coming in on 2-a of the last: toms, kicks and snares in a broken run into the next block" },
+            { "A HIT, A BAR AND A HALF OF AIR, SNARE AND TOM ON FOUR", "One band hit with kick and crash, a bar and a half of nothing, then a tom and a snare with a crash on 4" },
+            { "HAT PICKUP OUT OF SILENCE", "Two silent bars, then two closed hats and an open one leading into the next block's downbeat" },
+            { "FLOOR-TOM QUARTERS BUILD, STOPPING ON TWO-AND", "A bar of floor-tom quarters and toms over muted eighths, then the band and toms on three eighths and silence from 2-and" },
         };
         return list;
     }
