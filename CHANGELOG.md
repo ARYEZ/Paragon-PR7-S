@@ -2,6 +2,25 @@
 
 Each version's notes appear on its GitHub Release page.
 
+## 0.301.0
+
+Round fourteen begins: the owner's 29 new songs, read for their shapes only (our own names; no song is copied). This release adds twelve verse types, each with its own options for every lane:
+
+- ROOT ON THE BEAT, THE CHORD A HALF STEP UP ON THE E
+- TWO CHORDS A HALF STEP APART IN DOTTED HALVES
+- FIVE-AND-FOUR BURSTS, A HALF-STEP TAIL
+- CHROMATIC CREEP IN A STOP-START CELL
+- STACCATO RIFF OVER A KICK-AND-FLOOR-TOM STOMP
+- TWO HITS AND HALF A BAR OF AIR, A HIGH LINE FALLING OVER A PEDAL
+- FALLING THREE-CHORD CELL IN EIGHTHS, THE BASS WITH HOLES
+- CHROMATIC CLIMB TO THE FIFTH, A SWELLING HIGH TRIAD
+- KICK AND SNARE ONLY, MUTED PENDULUM UNDER A HELD KEYS CHORD
+- ARPEGGIO WITH THE CHANGE PUSHED ON TWO-AND, SIDESTICK BACKBEAT
+- KICK FOLLOWS THE PUSH EVERY OTHER BAR
+- LOUD-SOFT POWER EIGHTHS IN 3+3+2, A MOVING TOP DYAD
+
+They sit in the verse's TYPE menu before DRONING and SPARSE. Everything is in 4/4.
+
 ## 0.300.0
 
 **The MIDI editor zooms all the way out.** G (and the mouse wheel and the ruler drag) used to stop at a fixed limit: with the editor at its 200% size that showed only about 20 bars across a 1920-wide screen. Now it goes on out until the whole song fits across the notes, so you can see a whole long part, or the song around it, at once. H zooms back in as before.
