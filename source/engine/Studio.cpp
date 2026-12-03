@@ -16031,6 +16031,114 @@ namespace pr7s
         return true;
     }
 
+    std::vector<SongSection> Studio::edgeMoveOf (int index, bool atStart, int delta) const
+    {
+        auto blocks = project.songSections.blocks;
+        if (! juce::isPositiveAndBelow (index, (int) blocks.size()) || delta == 0)
+            return blocks;
+        const auto linked = project.songSections.linkedWith (index);
+        const auto isLinked = [&linked] (int i) { return std::find (linked.begin(), linked.end(), i) != linked.end(); };
+        // Every copy moves its edge by the same bars: the tightest room of them all.
+        for (const auto i : linked)
+        {
+            const auto& b = blocks[(size_t) i];
+            const auto end = b.firstBar + b.bars;
+            int least, most;   // the delta's range for this copy
+            if (atStart)
+            {
+                least = juce::jmax (-b.firstBar, b.bars - mostSectionBars);
+                most = b.bars - leastSectionBars;
+                if (i > 0)
+                {
+                    const auto& prev = blocks[(size_t) i - 1];
+                    const auto prevEnd = prev.firstBar + prev.bars;
+                    const auto canTake = ! isLinked (i - 1) && prev.shortBeats() == 0;   // (its own SHORT BAR stays)
+                    least = juce::jmax (least, (canTake ? prev.firstBar + leastSectionBars : prevEnd) - b.firstBar);
+                }
+            }
+            else
+            {
+                if (b.shortBeats() > 0)
+                    return blocks;   // (its short bar's signature is at its last bar)
+                least = leastSectionBars - b.bars;
+                most = mostSectionBars - b.bars;
+                if (i + 1 < (int) blocks.size())
+                {
+                    const auto& next = blocks[(size_t) i + 1];
+                    const auto nextEnd = next.firstBar + next.bars;
+                    most = juce::jmin (most, (isLinked (i + 1) ? next.firstBar : nextEnd - leastSectionBars) - end);
+                }
+            }
+            delta = juce::jlimit (juce::jmin (least, 0), juce::jmax (most, 0), delta);
+        }
+        if (delta == 0)
+            return blocks;
+        std::vector<int> unlinked;
+        for (const auto i : linked)
+        {
+            auto& b = blocks[(size_t) i];
+            if (atStart)
+            {
+                b.firstBar += delta;
+                b.bars -= delta;
+                if (i > 0)
+                    if (auto& prev = blocks[(size_t) i - 1]; prev.firstBar + prev.bars > b.firstBar)
+                    {
+                        prev.bars = b.firstBar - prev.firstBar;
+                        unlinked.push_back (i - 1);
+                    }
+            }
+            else
+            {
+                b.bars += delta;
+                const auto end = b.firstBar + b.bars;
+                if (i + 1 < (int) blocks.size())
+                    if (auto& next = blocks[(size_t) i + 1]; next.firstBar < end)
+                    {
+                        next.bars = next.firstBar + next.bars - end;
+                        next.firstBar = end;
+                        unlinked.push_back (i + 1);
+                    }
+            }
+        }
+        // A block that gave up bars no longer matches its copies: it leaves its link (one left alone leaves it too).
+        for (const auto i : unlinked)
+        {
+            const auto link = blocks[(size_t) i].link;
+            if (link <= 0)
+                continue;
+            blocks[(size_t) i].link = 0;
+            int left = 0, last = -1;
+            for (int k = 0; k < (int) blocks.size(); ++k)
+                if (blocks[(size_t) k].link == link)
+                {
+                    ++left;
+                    last = k;
+                }
+            if (left == 1)
+                blocks[(size_t) last].link = 0;
+        }
+        return blocks;
+    }
+
+    bool Studio::moveSongSectionEdge (int index, bool atStart, int delta)
+    {
+        auto moved = edgeMoveOf (index, atStart, delta);
+        auto& blocks = project.songSections.blocks;
+        if (moved.size() != blocks.size())
+            return false;
+        auto same = true;
+        for (size_t i = 0; i < moved.size(); ++i)
+            same = same && moved[i].firstBar == blocks[i].firstBar && moved[i].bars == blocks[i].bars && moved[i].link == blocks[i].link;
+        if (same)
+            return false;
+        blocks = std::move (moved);
+        linksReset = true;    // (no copy's music is copied into the others: they now cover other bars)
+        chordsReset = true;   // (nor rewritten for the chords they take in)
+        changed();
+        return true;
+    }
+
     bool Studio::renameSongSection (int index, const juce::String& name)
     {
         auto& blocks = project.songSections.blocks;

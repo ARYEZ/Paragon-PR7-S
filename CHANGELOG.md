@@ -2,6 +2,16 @@
 
 Each version's notes appear on its GitHub Release page.
 
+## 0.311.0
+
+**Section edges as the reference DAW's events, and hitpoints only for the WARP tool.**
+
+- Dragging a SECTIONS block's left or right edge now moves only that edge: no other block is pushed later and nothing in the song moves. Grow a block into the one next to it and that one gives up those bars (its other edge stays, at least a bar is left); grow it into a gap and the gap's bars are taken in. Linked copies move their edge together, and a block that gives up bars leaves its linked copies (it no longer matches them).
+- The edge is easier to catch and follows at once: within 8 px of it (was 5), from just outside the block too (a press in the gap beside a block's edge grabbed nothing before), on blocks 10 px wide and up, and it moves from the first couple of pixels instead of six. It still lands on the nearest bar line.
+- A block ending on a SHORT BAR keeps its end (its short bar belongs at its last bar). The length menu (shorter / longer by bars) is unchanged.
+- Hitpoints (the thin pearl flags with a triangle on top) show only while the WARP tool is on, where they're used. They showed on any selected audio clip before.
+- A test that failed by chance on Linux (its temporary folder's random name once held the word it searched for) now names its folder from letters no searched word uses; 0.310.0 had no Linux zip for it.
+
 ## 0.310.0
 
 **Plug-ins moved to a new folder are found again.** You moved every plug-in to G:\Paragon Studio\Plugins so they can update themselves; a song saved before that remembers each plug-in's old path.

@@ -1462,6 +1462,12 @@ namespace pr7s
         static SectionDrop dropAmong (const std::vector<SongSection>& others, int bars, int bar);
         bool setSongSectionBars (int index, int bars, int keepFrom = 0);   // (0.286.0) shorter: keeps `bars` bars from `keepFrom` bars in, moved to its start; the rest of its music goes
         bool setSongSectionStart (int index, int firstBar);
+        // (0.311.0, the owner: edges "as Cubase does") A block's edge dragged by `delta` bars: only its window over the
+        // song changes (and its linked copies' by the same bars), nothing in the song moves and no block is pushed; one
+        // it runs into gives up those bars (its other edge kept, at least a bar left; unlinked from its copies). A
+        // block ending on a SHORT BAR keeps its end. `edgeMoveOf` is the blocks as they'd be (the drag's preview).
+        std::vector<SongSection> edgeMoveOf (int index, bool atStart, int delta) const;
+        bool moveSongSectionEdge (int index, bool atStart, int delta);
         bool setSongSectionEnd (int index, int bars);   // (0.285.0) its right edge moved: shorter leaves its music in the song (in the gap), longer as setSongSectionBars   // (0.284.0) its left edge moved, its end kept; the music stays where it is in the song (a linked block: all of them by the same bars)    // what follows moves by the change (a linked block: all of them)
         bool renameSongSection (int index, const juce::String& name);   // (a linked block: all of them)
         bool duplicateSongSection (int index, bool linked = true);      // a copy after it, its music copied (0.91.0: linked)

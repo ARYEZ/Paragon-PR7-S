@@ -18,7 +18,8 @@ namespace
     // subfolder), a MIDI file, a track preset, a song and a file that isn't media.
     struct MediaFolder
     {
-        // Letters only: the search reads folder names, and a random hex name once held "808".
+        // Letters only: the search reads folder names, and a random hex name once held "808". (0.311.0) Only q x z j
+        // v w: no word a test searches for can be made of them (a random "big" once matched every file).
         juce::File root = lettersOnlyFolder();
 
         static juce::File lettersOnlyFolder()
@@ -28,7 +29,7 @@ namespace
             {
                 juce::String name ("pr7s-mediabay-");
                 for (int i = 0; i < 10; ++i)
-                    name << (juce::juce_wchar) ('a' + random.nextInt (26));
+                    name << (juce::juce_wchar) juce::String ("qxzjvw")[random.nextInt (6)];
                 auto f = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile (name);
                 if (! f.exists())
                     return f;

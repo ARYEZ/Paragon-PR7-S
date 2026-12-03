@@ -363,7 +363,7 @@ public:
     // (0.283.0) The bar (from 0) a dragged block would start on if let go now (-1: no drag).
     int getSectionDragTarget() const noexcept { return drag == Drag::sectionMove && dragMoved ? sectionDragTo : -1; }
     int sectionEdgeAt (juce::Point<float> at, bool& atStart) const;   // (0.284.0) a block whose edge is under the mouse, else -1
-    static constexpr float sectionEdgeGrab = 5.0f;
+    static constexpr float sectionEdgeGrab = 8.0f;
     void changeSectionType (int index, const juce::String& type);   // (0.94.0: asks first when HUB SETTINGS says so)
     void showSectionMenu (int index);                            // -1: the row's own menu (add a section)
     // (0.103.0) A block's editor (a right-click on it): name, type, length, the song's key and the block's chords.
@@ -767,7 +767,8 @@ private:
     int sectionDragFrom = -1, sectionDragTo = -1;   // (0.283.0: To is the bar it would start on)
     int sectionGrabBars = 0;                        // the bar grabbed, from the block's first
     float sectionDownX = 0.0f;
-    int sectionResizeStart = 0, sectionResizeBars = 0;   // (0.284.0) a dragged edge's block as it would be let go
+    int sectionEdgeDelta = 0;                                  // (0.311.0) a dragged edge's move in bars
+    std::vector<pr7s::SongSection> sectionResizePreview;      // the blocks as they'd be let go (Studio::edgeMoveOf)
     bool isSectionResizing() const noexcept { return drag == Drag::sectionStart || drag == Drag::sectionEnd; }
     int keepId = 0, keepBars = 0, keepFrom = 0, keepGrab = 0;   // (0.286.0) the block being shortened (by id)
     juce::TextButton keepKey { "KEEP" }, keepCancelKey { "CANCEL" };

@@ -58,19 +58,11 @@ std::vector<int> ArrangeView::shownSectionStarts() const
                 starts[(size_t) i] = drop.starts[(size_t) k++];
         starts[(size_t) sectionDragFrom] = drop.start;
     }
-    else if (isSectionResizing() && dragMoved && juce::isPositiveAndBelow (sectionDragFrom, count))
+    else if (isSectionResizing() && dragMoved && sectionResizePreview.size() == blocks.size())
     {
-        // (0.284.0) Its edge on the way: a longer block pushes what it runs into, as the length does when let go.
-        starts[(size_t) sectionDragFrom] = sectionResizeStart;
-        if (drag == Drag::sectionEnd)
-        {
-            auto end = sectionResizeStart + sectionResizeBars;
-            for (int i = sectionDragFrom + 1; i < count; ++i)
-            {
-                starts[(size_t) i] = juce::jmax (starts[(size_t) i], end);
-                end = starts[(size_t) i] + blocks[(size_t) i].bars;
-            }
-        }
+        // (0.311.0) Its edge on the way: the blocks as they'd be let go.
+        for (int i = 0; i < count; ++i)
+            starts[(size_t) i] = sectionResizePreview[(size_t) i].firstBar;
     }
     return starts;
 }
@@ -107,7 +99,7 @@ juce::Rectangle<float> ArrangeView::getSectionBounds (int index) const
         return {};
     const auto& signatures = studio.getSignatureMap();   // (0.229.0: the kept map, not a new one per block)
     const auto bar = shownSectionStarts()[(size_t) index];
-    const auto bars = isSectionResizing() && dragMoved && index == sectionDragFrom ? sectionResizeBars : blocks[(size_t) index].bars;
+    const auto bars = isSectionResizing() && dragMoved && sectionResizePreview.size() == blocks.size() ? sectionResizePreview[(size_t) index].bars : blocks[(size_t) index].bars;
     const auto x1 = timeline.xForBeat (signatures.beatOfBar (bar));
     const auto x2 = timeline.xForBeat (signatures.beatOfBar (bar + bars));
     return { x1 + 1.0f, area.getY(), juce::jmax (3.0f, x2 - x1 - 2.0f), area.getHeight() };
@@ -129,7 +121,7 @@ std::vector<ArrangeView::SectionPlaceShown> ArrangeView::sectionPlacesShown() co
     {
         const auto& b = blocks[(size_t) i];
         const auto bar = starts[(size_t) i];
-        const auto bars = isSectionResizing() && dragMoved && i == sectionDragFrom ? sectionResizeBars : b.bars;
+        const auto bars = isSectionResizing() && dragMoved && sectionResizePreview.size() == blocks.size() ? sectionResizePreview[(size_t) i].bars : b.bars;
         const auto x1 = timeline.xForBeat (signatures.beatOfBar (bar));
         const auto x2 = timeline.xForBeat (signatures.beatOfBar (bar + bars));
         out[(size_t) i] = { { x1 + 1.0f, area.getY(), juce::jmax (3.0f, x2 - x1 - 2.0f), area.getHeight() }, number++ };
@@ -235,7 +227,7 @@ int ArrangeView::sectionBarLineAt (float x) const
 
 int ArrangeView::sectionEdgeAt (juce::Point<float> at, bool& atStart) const
 {
-    // (0.284.0) Within 5 px of a block's edge, on blocks wide enough to keep their middle for moving; two blocks
+    // (0.284.0) Within 8 px (0.311.0; was 5) of a block's edge, inside or outside it, on blocks wide enough to keep their middle for moving; two blocks
     // end to end: the nearer edge.
     const auto shown = sectionPlacesShown();
     auto best = -1;
@@ -243,7 +235,7 @@ int ArrangeView::sectionEdgeAt (juce::Point<float> at, bool& atStart) const
     for (int i = 0; i < (int) shown.size(); ++i)
     {
         const auto bounds = shown[(size_t) i].bounds;
-        if (bounds.getWidth() < 16.0f || at.y < bounds.getY() || at.y > bounds.getBottom())
+        if (bounds.getWidth() < 10.0f || at.y < bounds.getY() || at.y > bounds.getBottom())
             continue;
         if (const auto d = std::abs (at.x - bounds.getRight()); d < nearest)
         {
@@ -430,26 +422,26 @@ bool ArrangeView::sectionDown (const juce::MouseEvent& event)
         }
         cancelKeep();
     }
+    // (0.284.0, the owner) An edge: dragged, the block longer or shorter. (0.311.0) Looked for before the block under
+    // the mouse: a press just outside a block's edge (in a gap) grabs it too.
+    auto atStart = false;
+    if (const auto edge = sectionEdgeAt (event.position, atStart); edge >= 0)
+    {
+        selectSection (edge);
+        drag = atStart ? Drag::sectionStart : Drag::sectionEnd;
+        dragMoved = false;
+        sectionDragFrom = edge;
+        sectionEdgeDelta = 0;
+        sectionResizePreview.clear();
+        sectionDownX = event.position.x;
+        return true;
+    }
     if (hit < 0)
     {
         selectSection (-1);
         return true;
     }
     selectSection (hit);
-    // (0.284.0, the owner) An edge: dragged, the block longer or shorter.
-    auto atStart = false;
-    if (const auto edge = sectionEdgeAt (event.position, atStart); edge >= 0)
-    {
-        selectSection (edge);
-        const auto& b = studio.getSongSections().blocks[(size_t) edge];
-        drag = atStart ? Drag::sectionStart : Drag::sectionEnd;
-        dragMoved = false;
-        sectionDragFrom = edge;
-        sectionResizeStart = b.firstBar;
-        sectionResizeBars = b.bars;
-        sectionDownX = event.position.x;
-        return true;
-    }
     if (const auto place = studio.getSongSectionPlace (hit))
         studio.setPosition (place->start);   // (a click goes to the part's start, as a marker's does)
     drag = Drag::sectionMove;
@@ -463,7 +455,8 @@ bool ArrangeView::sectionDown (const juce::MouseEvent& event)
 
 void ArrangeView::sectionDrag (const juce::MouseEvent& event)
 {
-    if (! dragMoved && std::abs (event.position.x - sectionDownX) < dragStart)
+    // (0.311.0) An edge follows from the first pixels (a block's move still waits for 6 px: a click goes to it).
+    if (! dragMoved && std::abs (event.position.x - sectionDownX) < (isSectionResizing() ? 2.0f : dragStart))
         return;
     dragMoved = true;
     if (drag == Drag::sectionKeep)
@@ -474,26 +467,18 @@ void ArrangeView::sectionDrag (const juce::MouseEvent& event)
     }
     if (isSectionResizing())
     {
+        // (0.311.0) The edge follows the mouse to the nearest bar line; the blocks shown as they'd be let go
+        // (Studio::edgeMoveOf: only windows change, one run into gives up its bars).
         const auto& all = studio.getSongSections().blocks;
         if (! juce::isPositiveAndBelow (sectionDragFrom, (int) all.size()))
             return;
         const auto& b = all[(size_t) sectionDragFrom];
-        const auto line = sectionBarLineAt (event.position.x);
-        auto start = b.firstBar, bars = b.bars;
-        if (drag == Drag::sectionEnd)
-            bars = juce::jlimit (pr7s::leastSectionBars, pr7s::mostSectionBars, line - b.firstBar);
-        else
+        const auto atStart = drag == Drag::sectionStart;
+        const auto delta = sectionBarLineAt (event.position.x) - (atStart ? b.firstBar : b.firstBar + b.bars);
+        if (delta != sectionEdgeDelta || sectionResizePreview.empty())
         {
-            // Earlier, never past the block before; later, at least a bar left.
-            const auto end = b.firstBar + b.bars;
-            const auto prevEnd = sectionDragFrom > 0 ? all[(size_t) sectionDragFrom - 1].firstBar + all[(size_t) sectionDragFrom - 1].bars : 0;
-            start = juce::jlimit (juce::jmax (prevEnd, end - pr7s::mostSectionBars), end - pr7s::leastSectionBars, line);
-            bars = end - start;
-        }
-        if (start != sectionResizeStart || bars != sectionResizeBars)
-        {
-            sectionResizeStart = start;
-            sectionResizeBars = bars;
+            sectionEdgeDelta = delta;
+            sectionResizePreview = studio.edgeMoveOf (sectionDragFrom, atStart, delta);
             repaint();
         }
         return;
@@ -523,18 +508,14 @@ void ArrangeView::sectionUp()
     if (isSectionResizing())
     {
         const auto atStart = drag == Drag::sectionStart;
-        const auto index = sectionDragFrom, start = sectionResizeStart, bars = sectionResizeBars;
+        const auto index = sectionDragFrom, delta = sectionEdgeDelta;
         const auto moved = dragMoved;
         drag = Drag::none;
         dragMoved = false;
         sectionDragFrom = sectionDragTo = -1;
-        if (moved && index >= 0)
-        {
-            if (atStart)
-                studio.setSongSectionStart (index, start);
-            else
-                studio.setSongSectionEnd (index, bars);
-        }
+        sectionResizePreview.clear();
+        if (moved && index >= 0 && delta != 0)
+            studio.moveSongSectionEdge (index, atStart, delta);
         repaint();
         return;
     }

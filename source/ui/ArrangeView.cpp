@@ -1742,9 +1742,9 @@ void ArrangeView::paintPart (juce::Graphics& g, juce::Rectangle<float> area, con
         for (const auto in : { true, false })
             g.fillRect (fadeHandle (area, part, in));
 
-        // (0.32.0) The selected clip's hitpoints (the manual: "shown for the selected event, provided
-        // that the zoom factor is high enough"): thin pearl lines, a small triangle at their top.
-        if ((selected || tool == Tool::warp) && part.id != 0)
+        // (0.32.0) The clip's hitpoints: thin pearl lines, a small triangle at their top. (0.311.0, the owner) Only
+        // while the WARP tool is on, where they're used (they showed on any selected clip before).
+        if (tool == Tool::warp && part.id != 0)
         {
             const auto hits = studio.getPartHitpoints (part.id);
             auto roomy = true;
