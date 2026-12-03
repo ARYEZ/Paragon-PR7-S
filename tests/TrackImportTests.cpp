@@ -439,3 +439,27 @@ TEST_CASE ("Snapshot: Import Tracks from Project's Import Options dialog (0.271.
     }
     juce::LookAndFeel::setDefaultLookAndFeel (nullptr);
 }
+
+TEST_CASE ("0.312.0: automation the source wasn't reading isn't read here either", "[trackimport][mutehold]")
+{
+    Studio studio (false);
+    auto source = sourceSong();
+    // Pad: a mute lane the source song wasn't reading (R off), and the track muted by its M.
+    auto& pad = source.project.tracks[4];
+    REQUIRE (pad.name == "Pad");
+    pad.automationRead = false;
+    pad.mute = true;
+    AutomationLane mute;
+    mute.target = AutomationLane::Target::mute;
+    mute.points = { { 0.0, 0.0f }, { 8.0, 1.0f } };
+    pad.automation = { mute };
+    juce::String report;
+    REQUIRE (studio.importTracks (source, { { 1, 0 }, { 5, 0 } }, {}, report));
+    const auto* imported = named (studio, "Pad");
+    REQUIRE (imported != nullptr);
+    CHECK (imported->automation.size() == 1);
+    CHECK_FALSE (imported->automationRead);   // (0.311.0 turned it on: the lane then decided mute over the M)
+    const auto* lead = named (studio, "Lead");
+    REQUIRE (lead != nullptr);
+    CHECK (lead->automationRead);             // the source read Lead's lanes: read here too
+}

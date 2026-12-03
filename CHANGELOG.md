@@ -2,6 +2,15 @@
 
 Each version's notes appear on its GitHub Release page.
 
+## 0.312.0
+
+Your report: imported vocal tracks said MUTED but played at full volume until halfway through the chorus.
+
+- **Why:** Import Tracks from Project turned R (read automation) on for every track that brought automation with it, even if the old song wasn't reading it. Your vocals had a mute automation lane that was off until mid-chorus and on from there. With R on, that lane decided mute and the M button was ignored, so the vocals played until the lane's point.
+- **Imports read automation as the old song did:** an imported track's R is on only if it was on in the song it came from.
+- **M works over a mute lane:** clicking M on a track whose mute lane is being read is now heard from the play position until the lane's next point, then the lane takes over again. Stopping or moving the play position hands mute back to the lane.
+- **The track list says what you hear:** MUTED, MUTED BY ITS LANE, or MUTED, ITS LANE PLAYS IT (the M is on but the lane is playing the track).
+
 ## 0.311.0
 
 **Section edges as the reference DAW's events, and hitpoints only for the WARP tool.**

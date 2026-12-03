@@ -223,7 +223,7 @@ public:
         const auto flag = [&add] (bool on) { add (on ? "1" : "0"); };
         add (t.name);
         add (juce::String (t.colour.getARGB()));
-        flag (t.disabled); flag (t.mute); flag (soloed (t)); flag (t.solo); flag (t.armed); flag (t.frozen);
+        flag (t.disabled); flag (t.mute); flag (heardMute (t)); flag (soloed (t)); flag (t.solo); flag (t.armed); flag (t.frozen);
         flag (t.isFolder()); flag (t.folderOpen); flag (t.folderGroup); flag (t.isChannel()); flag (t.isGroup()); flag (t.isAudio());
         flag (t.monitor); flag (t.showLanes); flag (t.automationOpen); flag (t.automationRead); flag (t.automationWrite);
         flag (t.listColourOn);
@@ -241,16 +241,41 @@ public:
         return look;
     }
 
+    // (0.312.0) Muted as heard: while R reads a mute lane, the lane (or a click held over it) decides.
+    bool readsMuteLane (const pr7s::Track& t) const
+    {
+        if (! t.automationRead)
+            return false;
+        for (const auto& lane : t.automation)
+            if (lane.target == pr7s::AutomationLane::Target::mute && ! lane.muted && ! lane.points.empty())
+                return true;
+        return false;
+    }
+
+    bool heardMute (const pr7s::Track& t) const
+    {
+        return readsMuteLane (t) ? owner.studio.getEngine().getMixNow (t.id).mute : t.mute;
+    }
+
     // The volume knob as it is now: the automation's, while it's read.
     void followMix()
     {
         const auto* t = track();
-        if (t == nullptr || volume.isMouseButtonDown())
+        if (t == nullptr)
+            return;
+        if (const auto heard = heardMute (*t); heard != shownHeardMute)
+        {
+            shownHeardMute = heard;
+            repaint();
+        }
+        if (volume.isMouseButtonDown())
             return;
         const auto db = t->automationRead ? owner.studio.getEngine().getMixNow (trackId).volumeDb : t->volumeDb;
         if (std::abs (volume.getValue() - db) > 0.01)
             volume.setValue (db, juce::dontSendNotification);
     }
+
+    bool shownHeardMute = false;
 
     void setLevel (float peak)
     {
@@ -313,7 +338,10 @@ public:
                 if (t->folderGroup) states.add ("GROUP CHANNEL");
             }
             if (soloed (*t)) states.add ("SOLO");
-            if (t->mute) states.add ("MUTED");
+            if (const auto heard = heardMute (*t); heard)
+                states.add (t->mute ? "MUTED" : "MUTED BY ITS LANE");
+            else if (t->mute)
+                states.add ("MUTED, ITS LANE PLAYS IT");
             if (t->armed) states.add ("REC");
             if (t->automationWrite) states.add ("WRITE");
             else if (t->automationRead) states.add ("READ");

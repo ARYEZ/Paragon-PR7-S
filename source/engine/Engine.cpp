@@ -1391,6 +1391,29 @@ namespace pr7s
     {
         recording = false;
         playing = false;
+        clearMuteHolds();
+    }
+
+    void Engine::holdMute (int busId, bool on, double from, double until)
+    {
+        if (auto* track = findTrack (busId))
+        {
+            track->muteHoldFrom = from;
+            track->muteHoldUntil = until;
+            track->muteHold.store (on ? 1 : 0, std::memory_order_release);
+        }
+    }
+
+    void Engine::clearMuteHold (int busId)
+    {
+        if (auto* track = findTrack (busId))
+            track->muteHold = -1;
+    }
+
+    void Engine::clearMuteHolds()
+    {
+        for (auto& track : tracks)
+            track->muteHold = -1;
     }
 
     void Engine::record()
@@ -1414,6 +1437,7 @@ namespace pr7s
     void Engine::setPosition (double beats)
     {
         beats = juce::jmax (0.0, beats);
+        clearMuteHolds();   // (0.312.0) a held mute click lasts until the lane's next point or a jump
         if (playing.load())
         {
             jumpTo = beats;   // the audio thread jumps, stopping the notes sounding
@@ -1781,7 +1805,7 @@ namespace pr7s
             const auto gainsAt = [&] (double at)
             {
                 const auto mix = mixAt (track->automation, set, at, settings.virginTerritory);
-                return sideGains (mix.volumeDb, mix.pan, ! mix.mute && ! track->soloedOut);
+                return sideGains (mix.volumeDb, mix.pan, ! track->muteHeldAt (at, mix.mute) && ! track->soloedOut);
             };
             std::pair<float, float> gains;
             for (int s = 0; s < numSpans; ++s)
@@ -2286,7 +2310,7 @@ namespace pr7s
             const auto now = track->mixAutomated ? mixAt (track->automation, set, endBeat, settings.virginTerritory) : set;   // (0.34.1)
             track->nowVolumeDb = now.volumeDb;
             track->nowPan = now.pan;
-            track->nowMute = now.mute;
+            track->nowMute = track->mixAutomated ? track->muteHeldAt (endBeat, now.mute) : now.mute;
         }
         nowMasterVolumeDb = masterAutomated ? mixAt (masterAutomation, { settings.masterVolumeDb, 0.0f, false }, endBeat, settings.virginTerritory).volumeDb
                                             : settings.masterVolumeDb;   // (0.164.0: no lanes, the same value without the walk)

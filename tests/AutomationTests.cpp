@@ -651,3 +651,55 @@ TEST_CASE ("0.230.0: stacked points in a saved song are cut down when it opens (
     REQUIRE (opened.has_value());
     CHECK (opened->findTrack (track)->automation.front().points.size() == 3);
 }
+
+TEST_CASE ("0.312.0: M clicked over a mute lane being read is heard until the lane's next point", "[automation][mutehold]")
+{
+    Desk desk;
+    // The lane: playing until beat 2, muted from there (an imported vocal's, say); the M button lit.
+    desk.track().automation = { lane (AutomationLane::Target::mute, { { 0.0, 0.0f }, { 2.0, 1.0f } }) };
+    desk.track().mute = true;
+    desk.engine.update (desk.project);
+    desk.engine.setPosition (0.0);
+    desk.engine.play();
+    // Before: the lane wins, the click isn't heard.
+    auto heard = renderSamples (desk.engine, beat / 2, 512);
+    CHECK_THAT (heard[(size_t) beat / 4], WithinAbs (1.0, 1.0e-4));
+    CHECK_FALSE (desk.engine.getMixNow (1).mute);
+    // The click held from here to the lane's next point (beat 2): silent at once.
+    desk.engine.holdMute (1, true, 0.5, 2.0);
+    heard = renderSamples (desk.engine, beat * 3, 512);
+    CHECK (heard[(size_t) beat / 2] == 0.0f);
+    CHECK (desk.engine.getMixNow (1).mute);
+    // Past beat 2 the lane again (muted there too); then unmuted by a hold the other way.
+    desk.engine.holdMute (1, false, 2.5, 1.0e12);
+    heard = renderSamples (desk.engine, beat, 512);
+    CHECK_THAT (heard[(size_t) beat / 2], WithinAbs (1.0, 1.0e-4));
+    // Stop: the hold goes, the lane decides.
+    desk.engine.stop();
+    desk.engine.setPosition (3.0);
+    desk.engine.play();
+    heard = renderSamples (desk.engine, beat / 2, 512);
+    CHECK (heard[(size_t) beat / 4] == 0.0f);
+    desk.engine.stop();
+}
+
+TEST_CASE ("0.312.0: Studio's M click over a mute lane holds until its next point", "[automation][mutehold]")
+{
+    Studio studio (false);
+    studio.getEngine().prepare (48000.0, 512);
+    auto& project = const_cast<Project&> (studio.getProject());
+    auto& t = project.tracks.front();
+    t.automationRead = true;
+    t.mute = false;
+    t.automation = { lane (AutomationLane::Target::mute, { { 0.0, 0.0f }, { 8.0, 1.0f }, { 12.0, 0.0f } }) };
+    studio.setPosition (3.0);
+    studio.setMute (t.id, true);
+    // Read through a render: muted at the playhead (held to beat 8).
+    renderSamples (studio.getEngine(), 512, 512);
+    CHECK (studio.getEngine().getMixNow (t.id).mute);
+    // R off: the click is the M button again, no hold.
+    studio.setAutomationRead (t.id, false);
+    studio.setMute (t.id, false);
+    renderSamples (studio.getEngine(), 512, 512);
+    CHECK_FALSE (studio.getEngine().getMixNow (t.id).mute);
+}

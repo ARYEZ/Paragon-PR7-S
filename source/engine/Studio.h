@@ -237,6 +237,7 @@ namespace pr7s
         // One undo step; false if nothing moved.
         bool moveTrackToSlot (int trackId, int slot);
         void setMute (int trackId, bool);
+        void holdMuteClick (const Track& track, bool on, bool written);   // (0.312.0) a click heard over a mute lane being read
         void setSolo (int trackId, bool, bool exclusive = false);   // exclusive: every other solo off (Ctrl-click, the manual's)
         // The manual's Deactivate All Solo States / Mute States (0.9.9).
         bool anySolo() const;

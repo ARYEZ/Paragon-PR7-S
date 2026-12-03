@@ -310,6 +310,11 @@ namespace pr7s
         // automation included, for the screen's faders to follow (any thread).
         struct MixNow { float volumeDb = 0.0f, pan = 0.0f; bool mute = false; };
         MixNow getMixNow (int busId) const;
+        // (0.312.0, message thread) A mute click held over a mute lane being read, from `from` until
+        // the lane's next point (`until`); cleared by stop, a jump and clearMuteHold.
+        void holdMute (int busId, bool on, double from, double until);
+        void clearMuteHold (int busId);
+        void clearMuteHolds();
 
         // AudioIODeviceCallback
         void audioDeviceIOCallbackWithContext (const float* const* inputChannelData, int numInputChannels,
@@ -434,6 +439,15 @@ namespace pr7s
             bool mixAutomated = false;              // a volume, pan or mute lane among them
             std::atomic<float> nowVolumeDb { 0.0f }, nowPan { 0.0f };
             std::atomic<bool> nowMute { false };
+            // (0.312.0) M clicked while R reads a mute lane: the click is heard from where it was made
+            // until the lane's next point (then the lane again); -1 none. Cleared by stop and a jump.
+            std::atomic<int> muteHold { -1 };
+            std::atomic<double> muteHoldFrom { 0.0 }, muteHoldUntil { 0.0 };
+            bool muteHeldAt (double beat, bool mute) const noexcept
+            {
+                const auto hold = muteHold.load (std::memory_order_acquire);
+                return hold >= 0 && beat >= muteHoldFrom.load() - 1.0e-9 && beat < muteHoldUntil.load() ? hold == 1 : mute;
+            }
             // (0.34.1, message thread only) What its events were last built from: the same again (a
             // fader moved, a send, a knob: anything but its notes), the events are kept as they are,
             // not built, sorted and swapped in again.

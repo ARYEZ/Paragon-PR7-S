@@ -1893,6 +1893,9 @@ namespace pr7s
             const auto written = writeValue (trackId, muteControl, on ? 1.0f : 0.0f);
             if (written)
                 releaseOne (trackId, muteControl);
+            // (0.312.0) With R reading a mute lane, the click used to be ignored until W wrote it: the
+            // track said MUTED and played on. Now it's heard from the playhead until the lane's next point.
+            holdMuteClick (*track, on, written);
             passOn (trackId, LinkGroup::What::muteSolo, [&] (int other) { setMute (other, on); });
             // (0.50.0) A folder's M: every track in it (the manual: Mute mutes all tracks in the folder).
             if (track->isFolder() && ! mirroring)
@@ -1901,6 +1904,29 @@ namespace pr7s
                         member->mute = on;
             changed (! written);
         }
+    }
+
+    void Studio::holdMuteClick (const Track& track, bool on, bool written)
+    {
+        const AutomationLane* lane = nullptr;
+        if (! written && track.automationRead)
+            for (const auto& l : track.automation)
+                if (l.target == AutomationLane::Target::mute && ! l.muted && ! l.points.empty())
+                    lane = &l;
+        if (lane == nullptr)
+        {
+            engine.clearMuteHold (track.id);
+            return;
+        }
+        const auto now = engine.getPosition();
+        auto until = 1.0e12;
+        for (const auto& point : lane->points)
+            if (point.beat > now + 1.0e-6)
+            {
+                until = point.beat;
+                break;
+            }
+        engine.holdMute (track.id, on, now, until);
     }
 
     bool Studio::isFolderSoloed (int folderId) const
@@ -18575,8 +18601,9 @@ namespace pr7s
                 }
                 else
                     track.automation = std::move (lanes);
-                // (the studio's own rule: a lane with points is read; the manual's R isn't imported, so it's set as writing would)
-                if (std::any_of (track.automation.begin(), track.automation.end(), [] (const AutomationLane& l) { return ! l.points.empty(); }))
+                // (0.312.0) Read as the source song read it: a lane it wasn't reading (a mute lane, say) would
+                // otherwise start deciding the track here, over its M.
+                if (t.automationRead && std::any_of (track.automation.begin(), track.automation.end(), [] (const AutomationLane& l) { return ! l.points.empty(); }))
                     track.automationRead = true;
             }
             else if (onto != nullptr && ! channelReplaced)
