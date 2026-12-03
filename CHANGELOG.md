@@ -2,6 +2,15 @@
 
 Each version's notes appear on its GitHub Release page.
 
+## 0.310.0
+
+**Plug-ins moved to a new folder are found again.** You moved every plug-in to G:\Paragon Studio\Plugins so they can update themselves; a song saved before that remembers each plug-in's old path.
+
+- When a song opens and a plug-in isn't where it was saved, the studio looks it up by its ID (the code every VST3 plug-in carries; failing that, the same name and maker). First among the plug-ins PLUGINS has scanned, then by its file's name in the plug-in folders: the standard VST3 folders, the folders you've added to PLUGINS' scan, and every folder a scanned plug-in lives in. So once PLUGINS knows about G:\Paragon Studio\Plugins (scan it once, or keep one plug-in there scanned), every song finds its plug-ins there.
+- The song is pointed at the new place, so saving it writes the new path, and PLUGINS' list drops the old place for the new one. The session log says what was found where.
+- The Backline (PR7-K, PR7-D, PR7-G) is looked for in those folders too, so the studio's own synth, drums and guitar effects are found after the move.
+- Only the same kind is taken (an instrument never stands in for an effect); a plug-in found nowhere is reported as missing, as before.
+
 ## 0.309.0
 
 **Solid part bodies in the arrangement** (the last item of the optimization round). The sound is unchanged.

@@ -10949,6 +10949,24 @@ namespace pr7s
         };
         const juce::ScopeGuard readersJoined { [&] { for (auto& reader : readers) if (reader.joinable()) reader.join(); } };
         std::vector<std::pair<const Track*, juce::String>> recordingsToCheck;
+        // (0.310.0) Plug-ins moved since the song was saved (the owner's G:\Paragon Studio\Plugins): found by
+        // their ID and written into the song, so it loads them from there and saves the new place.
+        {
+            auto movedHere = 0;
+            for (auto& track : project.tracks)
+            {
+                if (track.instrument.kind == Instrument::Kind::plugin)
+                    movedHere += host->relocate (track.instrument.plugin) ? 1 : 0;
+                for (auto& insert : track.inserts)
+                    if (! insert.isEmpty())
+                        movedHere += host->relocate (insert.plugin) ? 1 : 0;
+            }
+            for (auto& insert : project.masterInserts)
+                if (! insert.isEmpty())
+                    movedHere += host->relocate (insert.plugin) ? 1 : 0;
+            if (movedHere > 0)
+                SessionLog::note (juce::String (movedHere) + " plug-in" + (movedHere == 1 ? "" : "s") + " found in a new place");
+        }
         // Each plug-in loaded is a step of the progress box (0.11.1: Kontakt and its kind take a while).
         auto toLoad = 0, nowLoading = 0;
         for (const auto& track : project.tracks)

@@ -4,6 +4,7 @@
 
 #include "Project.h"
 
+#include <map>
 #include <optional>
 
 namespace pr7s
@@ -63,6 +64,16 @@ namespace pr7s
         bool isStudioGuitarFound() { return getStudioGuitar() != nullptr; }
         static constexpr const char* studioGuitarFile = "Paragon PR7-G.vst3";
 
+        // (0.310.0, the owner moved every plug-in to G:\Paragon Studio\Plugins so they can update themselves):
+        // a plug-in whose saved file isn't there any more is found again by its ID (the VST3 class id JUCE keeps
+        // as uniqueId / deprecatedUid; else the same name and maker): first among the scanned plug-ins whose file
+        // is there, then by its file's name in the plug-in folders (the VST3 folders, PLUGINS' scan folders, the
+        // folders the scanned plug-ins live in). `d` is changed to the found one (true); the scanned list follows
+        // (the old place taken off, the new one added). Each missing path is looked for once a session.
+        bool relocate (juce::PluginDescription& d);
+        juce::StringArray pluginFolders() const;   // where plug-ins are looked for (no repeats)
+        int getRelocations() const noexcept { return relocations; }
+
     private:
         void changeListenerCallback (juce::ChangeBroadcaster*) override;   // the list changed: keep it
 
@@ -72,6 +83,9 @@ namespace pr7s
         bool findStudioSynth = true, studioSynthLooked = false, studioDrumsLooked = false, studioGuitarLooked = false;
         std::optional<juce::PluginDescription> studioSynth, studioDrums, studioGuitar;
         // The newest instrument (or, `instrument` false, effect) in `file` beside the app or in the VST3 folders (the Backline's search).
-        static std::optional<juce::PluginDescription> findBackline (const char* file, bool instrument = true);
+        // (0.310.0: the plug-in folders too, so a Backline moved with the others is found.)
+        std::optional<juce::PluginDescription> findBackline (const char* file, bool instrument = true) const;
+        std::map<juce::String, std::optional<juce::PluginDescription>> moved;   // (missing path, kind, ID, name -> what was found)
+        int relocations = 0;
     };
 }

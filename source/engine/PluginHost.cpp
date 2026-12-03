@@ -75,9 +75,11 @@ namespace pr7s
         // (0.73.3) Each part of a load is a marked step, so a freeze report says which one it stopped in
         // (the owner's Kontakt 8 freeze said "nothing marked": these were plain notes).
         std::unique_ptr<juce::AudioPluginInstance> instance;
+        auto plugin = insert.plugin;
+        relocate (plugin);   // (0.310.0: moved since the song was saved)
         {
-            SessionLog::Step step ("Loading the effect " + describe (insert.plugin));
-            instance = formats.createPluginInstance (insert.plugin, sampleRate, blockSize, error);
+            SessionLog::Step step ("Loading the effect " + describe (plugin));
+            instance = formats.createPluginInstance (plugin, sampleRate, blockSize, error);
         }
         if (instance == nullptr)
         {
@@ -86,7 +88,7 @@ namespace pr7s
             SessionLog::note ("  It didn't load: " + error);
             return nullptr;
         }
-        keepPluginLoaded (insert.plugin.fileOrIdentifier);   // (0.80.1: never freed mid-session)
+        keepPluginLoaded (plugin.fileOrIdentifier);   // (0.80.1: never freed mid-session)
         if (insert.state.getSize() > 0)
         {
             SessionLog::Step step ("Giving " + insert.plugin.name + " its settings (" + juce::String ((int) insert.state.getSize()) + " bytes)");
@@ -119,17 +121,17 @@ namespace pr7s
         }
     }
 
-    std::optional<juce::PluginDescription> PluginHost::findBackline (const char* file, bool instrument)
+    std::optional<juce::PluginDescription> PluginHost::findBackline (const char* file, bool instrument) const
     {
         std::optional<juce::PluginDescription> best;
         juce::VST3PluginFormat vst3;
-        // Beside the app (the release ships it there; on macOS beside the .app), then the VST3 folders.
+        // Beside the app (the release ships it there; on macOS beside the .app), then the plug-in folders
+        // (0.310.0: the VST3 folders, PLUGINS' scan folders and where the scanned plug-ins live).
         juce::Array<juce::File> places;
         const auto app = juce::File::getSpecialLocation (juce::File::currentApplicationFile);
         places.add (app.getParentDirectory().getChildFile (file));
-        const auto folders = vst3.getDefaultLocationsToSearch();
-        for (int i = 0; i < folders.getNumPaths(); ++i)
-            places.add (folders.getRawString (i).isNotEmpty() ? juce::File (folders.getRawString (i)).getChildFile (file) : juce::File());
+        for (const auto& folder : pluginFolders())
+            places.addIfNotAlreadyThere (juce::File (folder).getChildFile (file));
         for (const auto& place : places)
         {
             if (place == juce::File() || ! place.exists())
@@ -207,12 +209,14 @@ namespace pr7s
         }
         else
         {
+            auto plugin = instrument.plugin;
+            relocate (plugin);   // (0.310.0: moved since the song was saved)
             {
-                SessionLog::Step step ("Loading the instrument " + describe (instrument.plugin));
-                instance = formats.createPluginInstance (instrument.plugin, sampleRate, blockSize, error);
+                SessionLog::Step step ("Loading the instrument " + describe (plugin));
+                instance = formats.createPluginInstance (plugin, sampleRate, blockSize, error);
             }
             if (instance != nullptr)
-                keepPluginLoaded (instrument.plugin.fileOrIdentifier);   // (0.80.1: never freed mid-session)
+                keepPluginLoaded (plugin.fileOrIdentifier);   // (0.80.1: never freed mid-session)
         }
 
         if (instance == nullptr)
@@ -228,6 +232,121 @@ namespace pr7s
             instance->setStateInformation (instrument.state.getData(), (int) instrument.state.getSize());
         }
         return instance;
+    }
+
+    namespace
+    {
+        bool isThere (const juce::String& fileOrIdentifier)
+        {
+            return ! juce::File::isAbsolutePath (fileOrIdentifier) || juce::File (fileOrIdentifier).exists();
+        }
+
+        // How well `found` stands for the missing `wanted`: 3 the same ID and name, 2 the same ID, 1 the same name
+        // and maker, 0 not it. Always the same format and the same kind (instrument or effect).
+        int likeness (const juce::PluginDescription& wanted, const juce::PluginDescription& found)
+        {
+            if (found.pluginFormatName != wanted.pluginFormatName || found.isInstrument != wanted.isInstrument)
+                return 0;
+            const auto sameName = found.name.equalsIgnoreCase (wanted.name);
+            const auto sameId = (wanted.uniqueId != 0 && (found.uniqueId == wanted.uniqueId || found.deprecatedUid == wanted.uniqueId))
+                                || (wanted.deprecatedUid != 0 && found.deprecatedUid == wanted.deprecatedUid);
+            if (sameId)
+                return sameName ? 3 : 2;
+            return sameName && found.manufacturerName.equalsIgnoreCase (wanted.manufacturerName) ? 1 : 0;
+        }
+    }
+
+    juce::StringArray PluginHost::pluginFolders() const
+    {
+        juce::StringArray folders;
+        const auto add = [&folders] (const juce::String& path)
+        {
+            if (path.trim().isNotEmpty() && juce::File::isAbsolutePath (path.trim()) && juce::File (path.trim()).isDirectory())
+                folders.addIfNotAlreadyThere (juce::File (path.trim()).getFullPathName(), true);
+        };
+        juce::VST3PluginFormat vst3;
+        const auto defaults = vst3.getDefaultLocationsToSearch();
+        for (int i = 0; i < defaults.getNumPaths(); ++i)
+            add (defaults.getRawString (i));
+        if (settings != nullptr)   // (the PLUGINS window's own scan folders: JUCE keeps them under this key)
+            for (const auto& path : juce::StringArray::fromTokens (settings->getValue ("lastPluginScanPath_" + vst3.getName()), ";", {}))
+                add (path);
+        for (const auto& type : known.getTypes())
+            if (juce::File::isAbsolutePath (type.fileOrIdentifier))
+                add (juce::File (type.fileOrIdentifier).getParentDirectory().getFullPathName());
+        return folders;
+    }
+
+    bool PluginHost::relocate (juce::PluginDescription& d)
+    {
+        if (d.fileOrIdentifier.isEmpty() || isThere (d.fileOrIdentifier))
+            return false;
+        const auto missing = d.fileOrIdentifier;
+        // (One file can hold several plug-ins: an instrument and an effect, or several IDs.)
+        const auto key = missing + "|" + (d.isInstrument ? "i" : "e") + "|" + juce::String (d.uniqueId) + "|" + juce::String (d.deprecatedUid)
+                         + "|" + d.name;
+        auto kept = moved.find (key);
+        if (kept == moved.end())
+        {
+            std::optional<juce::PluginDescription> best;
+            auto bestScore = 0;
+            const auto consider = [&] (const juce::PluginDescription& found)
+            {
+                if (! isThere (found.fileOrIdentifier))
+                    return;
+                const auto score = likeness (d, found);
+                if (score > bestScore)
+                {
+                    bestScore = score;
+                    best = found;
+                }
+            };
+            // The scanned plug-ins first (after a rescan of the new folder they're all here).
+            for (const auto& type : known.getTypes())
+                consider (type);
+            // Then by the file's name in the plug-in folders (no rescan needed).
+            if (bestScore < 2)
+            {
+                const auto fileName = juce::File (missing).getFileName();
+                for (const auto& folder : pluginFolders())
+                {
+                    for (const auto& entry : juce::RangedDirectoryIterator (juce::File (folder), true, fileName,
+                                                                           juce::File::findFilesAndDirectories))
+                    {
+                        const auto file = entry.getFile();
+                        if (file.getFullPathName().containsIgnoreCase (".vst3" + juce::File::getSeparatorString()))
+                            continue;   // (inside a bundle)
+                        for (auto* format : formats.getFormats())
+                        {
+                            juce::OwnedArray<juce::PluginDescription> found;
+                            format->findAllTypesForFile (found, file.getFullPathName());
+                            for (auto* type : found)
+                                consider (*type);
+                        }
+                    }
+                    if (bestScore >= 2)
+                        break;
+                }
+            }
+            kept = moved.emplace (key, best).first;
+            if (best)
+            {
+                // The scanned list follows: the old place off, the new one on (kept in the settings file).
+                for (const auto& type : known.getTypes())
+                    if (type.fileOrIdentifier == missing && type.isInstrument == d.isInstrument)
+                        known.removeType (type);
+                known.addType (*best);
+                SessionLog::note ("Plug-in moved: " + d.name + " was at " + missing + ", found at " + best->fileOrIdentifier
+                                  + (bestScore >= 2 ? " (by its ID)" : " (by its name and maker)"));
+            }
+            else
+                SessionLog::note ("Plug-in not found: " + d.name + " (" + missing + "), not by its ID either");
+        }
+        if (! kept->second)
+            return false;
+        d = *kept->second;
+        ++relocations;
+        return true;
     }
 
     juce::File PluginHost::deadMansPedalFile()
