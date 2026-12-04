@@ -114,6 +114,7 @@ public:
     juce::TextButton* keyNamed (const juce::String&);
     // (0.315.0) For the tests: the breaths' and "s" sounds' bars.
     juce::Slider& getBreathLevel() { return breathLevel; }
+    bool isDownloadingVoice() const noexcept { return voiceDownload != nullptr; }
     juce::Slider& getSibilantLevel() { return sibilantLevel; }
 
     // Part two (0.35.0).
@@ -212,6 +213,12 @@ private:
 
     std::vector<std::unique_ptr<juce::TextButton>> keys;
     juce::TextButton* aiPitchKey = nullptr, *yinPitchKey = nullptr;   // (0.314.0) FIND PITCH WITH
+    // (0.316.0) SOUND ENGINE: the stretcher or the AI voice engine (downloaded the first time it's chosen).
+    juce::TextButton* stretcherKey = nullptr, *aiVoiceKey = nullptr;
+    struct VoiceDownload;
+    std::unique_ptr<VoiceDownload> voiceDownload;
+    void chooseAiVoice();
+    void startVoiceDownload();
     juce::TextButton* analyseKey = nullptr, *bypassKey = nullptr, *resetKey = nullptr, *auditionKey = nullptr;
     std::array<juce::TextButton*, 3> snapKeys {};
     juce::TextButton* editorScaleKey = nullptr, *chordTrackKey = nullptr, *suggestKey = nullptr, *snapScaleKey = nullptr,

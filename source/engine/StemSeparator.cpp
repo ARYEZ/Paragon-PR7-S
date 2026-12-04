@@ -1,4 +1,5 @@
 #include "StemSeparator.h"
+#include "VoiceEngine.h"
 
 #include "SessionLog.h"
 
@@ -1629,6 +1630,94 @@ namespace pr7s
         {
             session.model = {};
             error = juce::String ("the pitch model failed: ") + e.what();
+        }
+        return false;
+    }
+
+    // ---- (0.316.0) The AI voice engine's network ---------------------------------------------------------------
+
+    namespace
+    {
+        PitchSession& voiceSession() { static PitchSession s; return s; }
+    }
+
+    bool runVoiceModel (const std::vector<float>& mel, const std::vector<float>& f0, int frames, const juce::File& file,
+                        std::vector<float>& wave, juce::String& error)
+    {
+        wave.clear();
+        if (! StemRuntime::isAvailable())
+        {
+            error = StemRuntime::describe();
+            return false;
+        }
+        if (! file.existsAsFile())
+        {
+            error = "the voice engine isn't downloaded (" + file.getFullPathName() + ").";
+            return false;
+        }
+        if (frames <= 0 || mel.size() != (size_t) frames * voiceMels || f0.size() != (size_t) frames)
+        {
+            error = "the voice engine was given nothing to sing.";
+            return false;
+        }
+        auto& session = voiceSession();
+        const std::lock_guard<std::mutex> hold (session.lock);
+        const auto attempt = [&] (bool card) -> bool
+        {
+            if (session.model.session == nullptr || session.file != file)
+            {
+                session.model = {};
+                StemOptions o;
+                o.graphicsCard = card;   // (DirectML when there's a card: several times quicker than the processor)
+                if (! openModel (file, o, session.model, error))
+                    return false;
+                session.file = file;
+            }
+            auto& m = session.model;
+            std::vector<Tensor> in (2);
+            for (size_t i = 0; i < m.inputs.size() && i < 2; ++i)
+            {
+                if (m.inputs[i] == "mel")
+                    in[i] = { mel, { 1, frames, voiceMels } };
+                else if (m.inputs[i] == "f0")
+                    in[i] = { f0, { 1, frames } };
+                else
+                {
+                    error = file.getFileName() + " isn't the voice engine expected.";
+                    return false;
+                }
+            }
+            auto out = run (m, in);
+            const auto count = out[0].GetTensorTypeAndShapeInfo().GetElementCount();
+            const auto* data = out[0].GetTensorData<float>();
+            wave.assign (data, data + count);
+            return true;
+        };
+        try
+        {
+            return attempt (! cardStopped().load());
+        }
+        catch (const Ort::Exception& e)
+        {
+            // (as 0.282.0's stems) A card that stopped answering: the processor from now on.
+            const auto wasCard = session.model.device.contains ("graphics card");
+            session.model = {};
+            if (! wasCard)
+            {
+                error = juce::String ("the voice engine failed: ") + e.what();
+                return false;
+            }
+            cardStopped() = true;
+            SessionLog::note ("ORACLE's voice engine: the graphics card stopped (" + juce::String (e.what()) + "): the processor instead");
+            try
+            {
+                return attempt (false);
+            }
+            catch (const Ort::Exception& again)
+            {
+                session.model = {};
+                error = juce::String ("the voice engine failed: ") + again.what();
+            }
         }
         return false;
     }

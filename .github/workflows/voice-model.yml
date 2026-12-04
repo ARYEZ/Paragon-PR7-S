@@ -1,0 +1,50 @@
+# (0.316.0) ORACLE's AI voice engine: OpenVPI's PC-NSF-HiFiGAN (the DiffSinger Community Vocoder, release
+# pc-nsf-hifigan-44.1k-hop512-128bin-2025.02; its weights CC BY-NC-SA 4.0: non-commercial use only), converted to
+# ONNX by tools/stem-models/convert_voice.py (DiffSinger's own export, the weights unchanged) and added to the
+# `stem-models-1` release with its NOTICE (the studio downloads it when asked; it's never in the studio's zips).
+# Runs when the converter (or this file) changes in a push, or by hand.
+name: Voice model
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - tools/stem-models/convert_voice.py
+      - .github/workflows/voice-model.yml
+
+jobs:
+  convert:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    env:
+      TAG: stem-models-1
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: DiffSinger (pinned), the vocoder release (checked) and the Python packages
+        run: |
+          set -e
+          git clone https://github.com/openvpi/DiffSinger work/diffsinger
+          git -C work/diffsinger checkout 17d8140b04baf8ad0cff8338bb59d3c6325e3ead
+          curl -fsSL -o work/vocoder.zip https://github.com/openvpi/vocoders/releases/download/pc-nsf-hifigan-44.1k-hop512-128bin-2025.02/pc_nsf_hifigan_44.1k_hop512_128bin_2025.02.zip
+          echo "9d98ba73727f2abb75172cf8249d75182237e8472fc3b6ed09c721ae8b0e83c6  work/vocoder.zip" | sha256sum -c
+          (cd work && unzip -q vocoder.zip)
+          python -m pip install --index-url https://download.pytorch.org/whl/cpu torch
+          python -m pip install onnx==1.23.2 onnxruntime==1.24.4 numpy
+
+      - name: Convert (checked against PyTorch)
+        run: python tools/stem-models/convert_voice.py models work/diffsinger work/pc_nsf_hifigan_44.1k_hop512_128bin_2025.02
+
+      - name: Add it to the models release
+        run: |
+          set -e
+          ls -l models
+          (cd models && sha256sum pc_nsf_hifigan.onnx | tee SHA256SUMS-voice)
+          gh release upload "$TAG" models/pc_nsf_hifigan.onnx models/pc_nsf_hifigan_NOTICE.txt models/pc_nsf_hifigan_NOTICE.zh-CN.txt models/SHA256SUMS-voice --clobber

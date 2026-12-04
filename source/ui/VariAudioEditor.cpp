@@ -2,6 +2,7 @@
 
 #include "engine/Warp.h"
 #include "ui/ParagonLookAndFeel.h"
+#include "engine/Updates.h"
 
 namespace
 {
@@ -39,6 +40,68 @@ juce::TextButton& VariAudioEditor::makeKey (const juce::String& text, std::funct
     return *keys.back();
 }
 
+// (0.316.0) The voice engine's download: the model and its notice into the stem models folder, on a thread,
+// the AI VOICE key showing how far it's got.
+struct VariAudioEditor::VoiceDownload final : private juce::Timer
+{
+    VoiceDownload (VariAudioEditor& e) : editor (e)
+    {
+        const auto folder = editor.studio.getStemModelFolder();
+        job = std::make_unique<paragon::updates::Job<juce::String>> ([this, folder] (const std::atomic<bool>& cancelled)
+        {
+            folder.createDirectory();
+            paragon::updates::UpdateSource source;
+            source.product = "Paragon PR7-S";
+            source.timeoutMs = 30000;
+            juce::String error;
+            for (const auto* name : { "pc_nsf_hifigan_NOTICE.txt", "pc_nsf_hifigan.onnx" })
+            {
+                paragon::updates::Asset asset;
+                asset.name = name;
+                asset.url = pr7s::stemModelUrl (name);
+                asset.size = 0;   // (the server says how long: the conversion in CI can differ by a few bytes)
+                if (paragon::updates::downloadAsset (asset, folder, source, error, &cancelled,
+                                                     [this] (double p) { progress = p; }) == juce::File())
+                    return error.isNotEmpty() ? error : juce::String ("the download stopped.");
+            }
+            return juce::String();
+        }, [this] (juce::String error) { finished (error); });
+        startTimerHz (5);
+    }
+
+    void timerCallback() override
+    {
+        editor.aiVoiceKey->setButtonText ("DOWNLOADING " + juce::String (juce::roundToInt (juce::jlimit (0.0, 1.0, progress.load()) * 100.0)) + "%");
+    }
+
+    void finished (juce::String error)
+    {
+        stopTimer();
+        auto& e = editor;
+        e.aiVoiceKey->setButtonText ("AI VOICE");
+        if (error.isEmpty())
+        {
+            e.studio.noteVoiceEngineDownloaded();
+            e.studio.setVoiceEngine (true);
+        }
+        else
+            juce::AlertWindow::showAsync (juce::MessageBoxOptions().withIconType (juce::MessageBoxIconType::WarningIcon)
+                                              .withTitle ("THE VOICE ENGINE DIDN'T DOWNLOAD").withMessage (error).withButton ("OK"), nullptr);
+        juce::MessageManager::callAsync ([safe = juce::Component::SafePointer<VariAudioEditor> (&e)]
+        {
+            if (safe != nullptr)
+            {
+                safe->voiceDownload.reset();
+                safe->refresh();
+            }
+        });
+    }
+
+    VariAudioEditor& editor;
+    std::atomic<double> progress { 0.0 };
+    std::unique_ptr<paragon::updates::Job<juce::String>> job;
+};
+
 VariAudioEditor::VariAudioEditor (pr7s::Studio& s, int part) : studio (s), partId (part)
 {
     setWantsKeyboardFocus (true);
@@ -66,6 +129,12 @@ VariAudioEditor::VariAudioEditor (pr7s::Studio& s, int part) : studio (s), partI
                            " FUNCTIONS > Reanalyze Audio finds the segments again with it");
     yinPitchKey = &makeKey ("YIN", [this] { studio.setAiPitch (false); },
                             "Pitch found by YIN alone (ORACLE's method before 0.314.0)");
+    stretcherKey = &makeKey ("STRETCHER", [this] { studio.setVoiceEngine (false); },
+                             "Edited notes made by the pitch stretcher (Signalsmith Stretch), as before 0.316.0: quick, keeps formant edits");
+    aiVoiceKey = &makeKey ("AI VOICE", [this] { chooseAiVoice(); },
+                           "Edited notes sung again by an AI voice engine (PC-NSF-HiFiGAN by OpenVPI) from the singer's own sound:"
+                           " natural on big pitch moves. Downloaded the first time (56 MB; free for non-commercial use only)."
+                           " Notes with a formant change keep the stretcher");
     resetKey = &makeKey ("RESET", [this]
     {
         selection.clear();
@@ -446,6 +515,40 @@ void VariAudioEditor::auditionSelected()
     for (const auto i : indices)
         from = juce::jmin (from, segs[(size_t) i].start), to = juce::jmax (to, segs[(size_t) i].end);
     studio.auditionRecording (file(), from, to);
+}
+
+void VariAudioEditor::chooseAiVoice()
+{
+    if (studio.isVoiceEngineDownloaded())
+    {
+        studio.setVoiceEngine (true);
+        return;
+    }
+    if (voiceDownload != nullptr)
+        return;
+    if (! juce::MessageManager::getInstance()->isThisTheMessageThread() || getPeer() == nullptr)
+    {
+        startVoiceDownload();   // (tests: no question box)
+        return;
+    }
+    auto* box = new FamilyAlertWindow ("DOWNLOAD THE AI VOICE ENGINE?",
+                                       "ORACLE's AI voice engine is OpenVPI's PC-NSF-HiFiGAN (56 MB). Its makers allow it for"
+                                       " non-commercial use only (CC BY-NC-SA 4.0): not for songs you sell or are paid for."
+                                       " It goes into the stem models folder; its notice goes beside it.",
+                                       juce::MessageBoxIconType::QuestionIcon);
+    box->addButton ("DOWNLOAD", 1, juce::KeyPress (juce::KeyPress::returnKey));
+    box->addButton ("CANCEL", 0, juce::KeyPress (juce::KeyPress::escapeKey));
+    box->enterModalState (true, juce::ModalCallbackFunction::create ([safe = juce::Component::SafePointer<VariAudioEditor> (this)] (int answer)
+    {
+        if (safe != nullptr && answer == 1)
+            safe->startVoiceDownload();
+    }), true);
+}
+
+void VariAudioEditor::startVoiceDownload()
+{
+    voiceDownload = std::make_unique<VoiceDownload> (*this);
+    refresh();
 }
 
 void VariAudioEditor::setNoiseLevels (bool undoable)
@@ -868,6 +971,10 @@ void VariAudioEditor::refresh()
         aiPitchKey->setEnabled (canAi);
         aiPitchKey->setToggleState (ai, juce::dontSendNotification);
         yinPitchKey->setToggleState (! ai, juce::dontSendNotification);
+        const auto voice = studio.usesVoiceEngine();
+        aiVoiceKey->setToggleState (voice, juce::dontSendNotification);
+        stretcherKey->setToggleState (! voice, juce::dontSendNotification);
+        aiVoiceKey->setEnabled (voiceDownload == nullptr && pr7s::StemRuntime::isAvailable());
     }
     for (int m = 0; m < 3; ++m)
         snapKeys[(size_t) m]->setToggleState ((int) snap == m, juce::dontSendNotification);
@@ -956,6 +1063,10 @@ void VariAudioEditor::layoutPanel()
     line = row (28);
     aiPitchKey->setBounds (line.removeFromLeft (line.getWidth() * 3 / 5).reduced (1));
     yinPitchKey->setBounds (line.reduced (1));
+    heading ("SOUND ENGINE");
+    line = row (28);
+    stretcherKey->setBounds (line.removeFromLeft (line.getWidth() / 2).reduced (1));
+    aiVoiceKey->setBounds (line.reduced (1));
     heading ("PITCH SNAP");
     line = row (28);
     const auto third = line.getWidth() / 3;

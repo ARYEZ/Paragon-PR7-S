@@ -614,7 +614,8 @@ namespace pr7s
 
     //==========================================================================
     juce::AudioBuffer<float> renderVariAudio (const juce::AudioBuffer<float>& recording, double sampleRate,
-                                              const PitchAnalysis& analysis, const std::vector<VariSegment>& segments)
+                                              const PitchAnalysis& analysis, const std::vector<VariSegment>& segments,
+                                              const RegionVoice& voice)
     {
         juce::AudioBuffer<float> out (recording);
         const auto length = recording.getNumSamples();
@@ -687,7 +688,26 @@ namespace pr7s
             juce::AudioBuffer<float> input (channels, total);
             for (int c = 0; c < channels; ++c)
                 input.copyFrom (c, 0, recording, c, feedFrom, total);
-            const auto output = anyFormant
+            // (0.316.0) The voice engine, unless a formant changes in this region.
+            juce::AudioBuffer<float> sung;
+            auto voiced = false;
+            if (voice)
+            {
+                auto formantHere = false;
+                for (const auto& s : segments)
+                    if (std::abs (s.formant) > 1.0e-3f && s.end > a / sampleRate && s.start < b / sampleRate)
+                        formantHere = true;
+                if (! formantHere)
+                    voiced = voice (input, sampleRate, [&] (double seconds)
+                    {
+                        const auto at = feedFrom / sampleRate + seconds;
+                        const auto heard = analysis.pitchAt (at);
+                        if (heard <= 0.0f)
+                            return 0.0f;
+                        return (float) (440.0 * std::pow (2.0, (heard + changeAt (at) - 69.0) / 12.0));
+                    }, sung) && sung.getNumSamples() >= total && sung.getNumChannels() == channels;
+            }
+            const auto output = voiced ? std::move (sung) : anyFormant
                 ? shiftPitchAlong (input, sampleRate, [&] (int sample) { return changeAt ((feedFrom + sample) / sampleRate); },
                                    [&] (int sample) { return formantAt ((feedFrom + sample) / sampleRate); })
                 : shiftPitchAlong (input, sampleRate, [&] (int sample) { return changeAt ((feedFrom + sample) / sampleRate); });

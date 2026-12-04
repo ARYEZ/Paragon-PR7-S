@@ -232,6 +232,42 @@ namespace pr7s
 
     bool Studio::canUseAiPitch() const { return isAiPitchAvailable(); }
 
+    bool Studio::getVoiceEngine() const
+    {
+        return settings != nullptr ? settings->getBoolValue ("oracleVoiceEngine", true) : voiceEngineHere;
+    }
+
+    bool Studio::isVoiceEngineDownloaded() const { return isVoiceEngineAvailable (getStemModelFolder()); }
+
+    void Studio::forgetHeardCopies()
+    {
+        // Every sound ORACLE made goes (made again when next heard); the pitch found stays.
+        for (const auto& [file, kept] : heardCache)
+        {
+            warpedVariSignatures.erase (file);
+            soundStamps.erase (file);
+            warpRenderer.forgetFile (file);
+        }
+        heardCache.clear();
+        variSignatures.clear();
+    }
+
+    void Studio::setVoiceEngine (bool on)
+    {
+        if (getVoiceEngine() == on)
+            return;
+        if (settings != nullptr)
+        {
+            settings->setValue ("oracleVoiceEngine", on);
+            settings->saveIfNeeded();
+        }
+        else
+            voiceEngineHere = on;
+        forgetHeardCopies();
+        SessionLog::note (on ? "ORACLE: edited notes sung by the AI voice engine" : "ORACLE: edited notes by the stretcher");
+        changed();
+    }
+
     bool Studio::getMultiCoreAudio() const
     {
         return settings != nullptr ? settings->getBoolValue ("multiCoreAudio", true) : multiCoreAudio;
@@ -15149,6 +15185,8 @@ namespace pr7s
                      << ":" << seg.formant << "|";
         if (found->second.changesNoises())   // (0.315.0)
             text << "N:" << found->second.breathDb << ":" << found->second.sibilantDb;
+        if (usesVoiceEngine())   // (0.316.0)
+            text << "V";
         variSignatures.insert_or_assign (file, std::pair { found->second, text });
         return text;
     }
@@ -15195,7 +15233,48 @@ namespace pr7s
         auto heard = std::make_shared<AudioData>();
         heard->sampleRate = data->sampleRate;
         const auto& vari = project.variAudio[file];
-        heard->sound = renderVariAudio (data->sound, data->sampleRate, *analysis, vari.segments);
+        // (0.316.0) The AI voice engine sings the edited regions (each kept by what it was given: one note's
+        // edit sings that note again, not the take).
+        RegionVoice voice;
+        if (usesVoiceEngine())
+        {
+            const auto model = voiceModelFile (getStemModelFolder());
+            voice = [this, model] (const juce::AudioBuffer<float>& input, double rate, const std::function<float (double)>& targetHz,
+                                   juce::AudioBuffer<float>& out)
+            {
+                std::string key;
+                const auto put = [&key] (const void* p, size_t n) { key.append (static_cast<const char*> (p), n); };
+                const auto n = input.getNumSamples();
+                put (&n, sizeof n);
+                put (&rate, sizeof rate);
+                for (int c = 0; c < input.getNumChannels(); ++c)
+                    for (int i = 0; i < n; i += 61)
+                        put (input.getReadPointer (c) + i, sizeof (float));
+                for (auto t = (double) (voiceHop / 2) / voiceRate; t < n / rate; t += (double) voiceHop / voiceRate)
+                {
+                    const auto hz = targetHz (t);
+                    put (&hz, sizeof hz);
+                }
+                const auto hash = std::hash<std::string>() (key);
+                if (const auto kept = voiceRegionCache.find (hash); kept != voiceRegionCache.end())
+                {
+                    out.makeCopyOf (*kept->second);
+                    return true;
+                }
+                juce::String error;
+                if (! voiceRegion (input, rate, targetHz, model, out, error))
+                {
+                    SessionLog::note ("ORACLE's voice engine: " + error + " (the stretcher instead)");
+                    return false;
+                }
+                ++voiceRegionsSung;
+                if (voiceRegionCache.size() >= 256)
+                    voiceRegionCache.clear();
+                voiceRegionCache[hash] = std::make_shared<const juce::AudioBuffer<float>> (out);
+                return true;
+            };
+        }
+        heard->sound = renderVariAudio (data->sound, data->sampleRate, *analysis, vari.segments, voice);
         if (vari.changesNoises())   // (0.315.0) the breaths' and "s" sounds' levels, over what ORACLE made
             if (const auto kinds = getNoiseKinds (file))
             {

@@ -2,6 +2,8 @@
 
 #include <juce_audio_basics/juce_audio_basics.h>
 
+#include <functional>
+
 #include "Chords.h"
 #include "Project.h"
 
@@ -70,8 +72,14 @@ namespace pr7s
     // in pitch moment by moment, its formants kept (a voice stays a voice), crossfaded back into
     // the recording over 10 ms; volume changes ramped over 5 ms. Unedited stretches are the
     // recording itself, sample for sample.
+    // (0.316.0) `voice`, when given, sings a region again instead of the stretcher: its input (the recording from
+    // 0.25 s before the region to its end), the rate, the pitch wanted (Hz; 0 unpitched) at a moment from the
+    // input's start; false: the stretcher after all. Regions holding a formant change keep the stretcher (the voice
+    // engine keeps the singer's formants as they are).
+    using RegionVoice = std::function<bool (const juce::AudioBuffer<float>& input, double sampleRate,
+                                            const std::function<float (double seconds)>& targetHz, juce::AudioBuffer<float>& out)>;
     juce::AudioBuffer<float> renderVariAudio (const juce::AudioBuffer<float>& recording, double sampleRate,
-                                              const PitchAnalysis&, const std::vector<VariSegment>&);
+                                              const PitchAnalysis&, const std::vector<VariSegment>&, const RegionVoice& voice = {});
 
     //==========================================================================
     // VariAudio, part two (0.35.0).

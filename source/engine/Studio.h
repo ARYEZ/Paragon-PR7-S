@@ -19,6 +19,7 @@
 #include "Align.h"
 #include "BreathFinder.h"
 #include "VariAudio.h"
+#include "VoiceEngine.h"
 #include "Lines.h"
 #include "Riffs.h"
 #include "DragOut.h"
@@ -155,6 +156,15 @@ namespace pr7s
         bool getAiPitch() const;
         void setAiPitch (bool);
         bool canUseAiPitch() const;
+        // (0.316.0) ORACLE sings edited notes again with the AI voice engine (VoiceEngine.h; settings
+        // `oracleVoiceEngine`, default on; without a settings file off unless set) once it's downloaded into the stem
+        // models folder; else the stretcher.
+        bool getVoiceEngine() const;
+        void setVoiceEngine (bool);
+        bool isVoiceEngineDownloaded() const;
+        bool usesVoiceEngine() const { return getVoiceEngine() && isVoiceEngineDownloaded(); }
+        void noteVoiceEngineDownloaded() { forgetHeardCopies(); changed (false); }   // (ORACLE's download: heard again)
+        int getVoiceRegionsSung() const noexcept { return voiceRegionsSung; }   // (for the tests: regions the network sang)
         // (0.248.0) The CHANNEL STRIP (PR7-C's modules) of a channel or the master (0); none for a folder.
         const ChannelStrip* getChannelStrip (int busId) const;
         void setChannelStrip (int busId, const ChannelStrip&, bool undoable = true);
@@ -2214,6 +2224,10 @@ namespace pr7s
         mutable std::map<juce::String, std::pair<Project::VariAudio, juce::String>> variSignatures;
         std::map<juce::String, std::pair<std::shared_ptr<const AudioData>, std::shared_ptr<const PitchAnalysis>>> pitchCache;
         bool aiPitchHere = false;   // (0.314.0) without a settings file
+        bool voiceEngineHere = false;   // (0.316.0)
+        std::map<std::size_t, std::shared_ptr<const juce::AudioBuffer<float>>> voiceRegionCache;   // (0.316.0) by what was sung
+        int voiceRegionsSung = 0;
+        void forgetHeardCopies();
         std::map<juce::String, std::pair<std::shared_ptr<const PitchAnalysis>, std::shared_ptr<const std::vector<NoiseKind>>>> noiseCache;   // (0.315.0)
         std::map<juce::String, std::pair<float, float>> pitchRanges;   // (0.278.0) by file; none: 60-1100 Hz
         struct HeardSound { juce::String signature; std::shared_ptr<const AudioData> source, heard; };

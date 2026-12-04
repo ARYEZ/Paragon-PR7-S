@@ -2,6 +2,17 @@
 
 Each version's notes appear on its GitHub Release page.
 
+## 0.316.0
+
+**ORACLE's AI voice engine** (the last of the three PitchNet ideas you chose). ORACLE's panel has a SOUND ENGINE row: **STRETCHER** (how edited notes were made until now) or **AI VOICE**.
+
+- **What it does:** an AI voice engine (OpenVPI's PC-NSF-HiFiGAN, the same one PitchNet uses) sings each edited note again from the singer's own sound (its vowels, breath and tone, read from the recording) at the new pitch. A stretcher shifts the old sound, which starts to sound phasey and robotic on big moves; the voice engine makes it again instead. Unedited parts stay the recording itself, sample for sample, as before.
+- **Download:** the first time you click AI VOICE, ORACLE asks, then downloads it (56 MB) into the stem models folder with its notice. **Its makers allow it for non-commercial use only** (CC BY-NC-SA 4.0): not for songs you sell or are paid for. That's why it's a download you choose and isn't in the studio's zips (the same as the drums-to-MIDI model).
+- **Speed:** on the processor it sings about 10 seconds of voice in 6 (measured here on 4 cores); on Windows it uses the graphics card when it can, which is several times faster. Only edited notes are sung, and each note is kept once sung, so editing one note sings that note again, not the whole take.
+- **Formants:** a note with a FORMANT change keeps the stretcher (the voice engine keeps the singer's formants as they are). If the engine fails for any reason, that note falls back to the stretcher (noted in the session log).
+- **Checked here:** the input matches the engine's own maths (within 0.002 of DiffSinger's), and the real engine sang a test tone at 0, +2 and -5 semitones within a few cents of what was asked. **Not checked here:** how it sounds on your vocals; that needs your ears. Click STRETCHER to compare.
+- Stereo recordings come back mono inside the notes the engine sings (it makes one voice).
+
 ## 0.315.0
 
 **Breaths and "s" sounds in ORACLE** (the second of the three PitchNet ideas you chose). ORACLE finds the breaths and the consonant hiss ("s", "sh", "t", "f", a breathy "h") in a recording and lets you turn them up or down on their own, without touching the notes.
