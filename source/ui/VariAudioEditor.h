@@ -112,6 +112,9 @@ public:
     void auditionSelected();
     juce::String getInfoText() const;
     juce::TextButton* keyNamed (const juce::String&);
+    // (0.315.0) For the tests: the breaths' and "s" sounds' bars.
+    juce::Slider& getBreathLevel() { return breathLevel; }
+    juce::Slider& getSibilantLevel() { return sibilantLevel; }
 
     // Part two (0.35.0).
     enum class SmartControl { none, straighten, correct, warpStart, warpEnd, glueLeft, glueRight, split,
@@ -216,6 +219,11 @@ private:
     juce::ComboBox scaleBox;
     juce::Slider correct, straighten, volume, formant;
     juce::Label title, info, correctLabel, straightenLabel, volumeLabel, formantLabel;
+    // (0.315.0) BREATHS AND "S" SOUNDS: their levels (the recording's own, dB; at the bottom OFF).
+    juce::Slider breathLevel, sibilantLevel;
+    juce::Label breathLabel, sibilantLabel;
+    bool draggingNoise = false;
+    void setNoiseLevels (bool undoable);
     juce::TextButton* functionsKey = nullptr, *defaultControlsKey = nullptr, *allControlsKey = nullptr,
                     * midiInputKey = nullptr, *stepKey = nullptr;
     juce::ComboBox referenceBox, coloursBox;

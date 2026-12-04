@@ -17,6 +17,7 @@
 #include "Warp.h"
 #include "Sizing.h"
 #include "Align.h"
+#include "BreathFinder.h"
 #include "VariAudio.h"
 #include "Lines.h"
 #include "Riffs.h"
@@ -993,6 +994,11 @@ namespace pr7s
         bool editVariAudio (const juce::String& file);                         // false: the file can't be read
         const Project::VariAudio* getVariAudio (const juce::String& file) const;
         std::shared_ptr<const PitchAnalysis> getPitchAnalysis (const juce::String& file);
+        // (0.315.0) The recording's breaths and "s" sounds, a kind per pitch frame (BreathFinder.h; kept with the
+        // pitch analysis they're found from), and their levels in ORACLE (dB, -60 or less silent; a drag's steps
+        // not undoable, its release one step).
+        std::shared_ptr<const std::vector<NoiseKind>> getNoiseKinds (const juce::String& file);
+        void setVariNoiseLevels (const juce::String& file, float breathDb, float sibilantDb, bool undoable = true);
         void setVariSegments (const juce::String& file, std::vector<VariSegment>);
         void editVariSegments (const juce::String& file, const std::vector<int>& indices, const std::function<void (VariSegment&)>&);
         void setVariAudioBypass (const juce::String& file, bool);              // (not an undo step)
@@ -2208,6 +2214,7 @@ namespace pr7s
         mutable std::map<juce::String, std::pair<Project::VariAudio, juce::String>> variSignatures;
         std::map<juce::String, std::pair<std::shared_ptr<const AudioData>, std::shared_ptr<const PitchAnalysis>>> pitchCache;
         bool aiPitchHere = false;   // (0.314.0) without a settings file
+        std::map<juce::String, std::pair<std::shared_ptr<const PitchAnalysis>, std::shared_ptr<const std::vector<NoiseKind>>>> noiseCache;   // (0.315.0)
         std::map<juce::String, std::pair<float, float>> pitchRanges;   // (0.278.0) by file; none: 60-1100 Hz
         struct HeardSound { juce::String signature; std::shared_ptr<const AudioData> source, heard; };
         std::map<juce::String, HeardSound> heardCache;

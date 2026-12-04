@@ -680,7 +680,10 @@ namespace pr7s
         {
             std::vector<VariSegment> segments;   // in time order
             bool bypass = false;                 // the manual's VariAudio Changes Bypass
-            bool isEdited() const noexcept { return std::any_of (segments.begin(), segments.end(), [] (const VariSegment& s) { return s.isEdited(); }); }
+            // (0.315.0) The breaths' and the "s" sounds' levels (dB; -60 or less: silent), found by BreathFinder.h.
+            float breathDb = 0.0f, sibilantDb = 0.0f;
+            bool changesNoises() const noexcept { return std::abs (breathDb) > 1.0e-3f || std::abs (sibilantDb) > 1.0e-3f; }
+            bool isEdited() const noexcept { return changesNoises() || std::any_of (segments.begin(), segments.end(), [] (const VariSegment& s) { return s.isEdited(); }); }
             bool operator== (const VariAudio&) const = default;
         };
         std::map<juce::String, VariAudio> variAudio;   // by recording (file name)

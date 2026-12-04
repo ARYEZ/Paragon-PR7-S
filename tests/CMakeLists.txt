@@ -154,6 +154,7 @@ add_executable(ParagonPR7STests
     NoteConvertTests.cpp
     StemSeparationTests.cpp
     AiPitchTests.cpp
+    BreathTests.cpp
     UpdateTests.cpp
     PerfTests.cpp
     Snapshot.cpp)

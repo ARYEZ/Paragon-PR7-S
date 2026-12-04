@@ -1035,6 +1035,8 @@ namespace pr7s
             e->setAttribute ("file", file);
             if (vari.bypass)
                 e->setAttribute ("bypass", true);
+            if (std::abs (vari.breathDb) > 1.0e-3f) e->setAttribute ("breath", (double) vari.breathDb);      // (0.315.0)
+            if (std::abs (vari.sibilantDb) > 1.0e-3f) e->setAttribute ("sibilant", (double) vari.sibilantDb);
             for (const auto& seg : vari.segments)
             {
                 auto* s = e->createNewChildElement ("Segment");
@@ -1416,6 +1418,8 @@ namespace pr7s
         {
             auto& vari = project.variAudio[e->getStringAttribute ("file")];
             vari.bypass = e->getBoolAttribute ("bypass");
+            vari.breathDb = (float) juce::jlimit (-60.0, 12.0, e->getDoubleAttribute ("breath"));
+            vari.sibilantDb = (float) juce::jlimit (-60.0, 12.0, e->getDoubleAttribute ("sibilant"));
             for (const auto* s : e->getChildWithTagNameIterator ("Segment"))
             {
                 VariSegment seg;

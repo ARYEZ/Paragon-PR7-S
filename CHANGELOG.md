@@ -2,6 +2,17 @@
 
 Each version's notes appear on its GitHub Release page.
 
+## 0.315.0
+
+**Breaths and "s" sounds in ORACLE** (the second of the three PitchNet ideas you chose). ORACLE finds the breaths and the consonant hiss ("s", "sh", "t", "f", a breathy "h") in a recording and lets you turn them up or down on their own, without touching the notes.
+
+- **Where they are:** shaded down ORACLE's display, breaths in pearl and "s" sounds in pink, with a line along the bottom and BREATH / S written where there's room.
+- **BREATHS AND "S" SOUNDS** in ORACLE's panel: two level bars for the whole recording, -60 dB (OFF) to +12 dB. Turn the breaths down or off between phrases; tame harsh "s" sounds (a de-esser for this one take) or bring out weak consonants. You hear it as you drag; letting go is one undo step. Double-click a bar for 0 dB.
+- **The notes stay sample for sample** (tested): only the breaths and "s" sounds change, each change eased over 5 ms so nothing clicks.
+- **How it finds them:** ported from PitchNet's own detector (AGPL, like the studio). Each moment's energy is split into low, middle and high frequencies and measured against the take's own background and singing level, so the recording's volume doesn't matter. Unpitched sound mostly up high is an "s"; unpitched, unperiodic sound centred between 1 and 4.5 kHz is a breath. Then each noise is judged by what's around it: short and touching a note, a consonant; 150 ms or longer, a breath; an "s" has to be within 175 ms of singing, a breath within a second. It works best with AI pitch (0.314.0), which tells singing from noise more surely than YIN.
+- Saved with the song; ORACLE's BYPASS bypasses these levels too.
+- **Limits:** the levels are for the whole recording, not breath by breath yet. Tested on made-up recordings (a noise breath, a hiss "s", sung tones), not yet on your vocals.
+
 ## 0.314.0
 
 **ORACLE finds pitch with AI** (the first of the three PitchNet ideas you chose). ORACLE's panel has a new row, FIND PITCH WITH: **AI (SWIFTF0)** (on by default) or **YIN** (ORACLE's method until now).

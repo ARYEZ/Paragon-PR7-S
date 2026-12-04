@@ -174,7 +174,28 @@ VariAudioEditor::VariAudioEditor (pr7s::Studio& s, int part) : studio (s), partI
     straighten.setTooltip ("Straighten Curve: the wobble around each segment's pitch flattened (vibrato, drifts)");
     volume.setTooltip ("The selected segments' level");
 
-    for (auto* label : { &title, &info, &correctLabel, &straightenLabel, &volumeLabel, &formantLabel })
+    // (0.315.0) The breaths' and "s" sounds' levels: the whole recording, heard as they're dragged.
+    for (auto* slider : { &breathLevel, &sibilantLevel })
+    {
+        slider->setSliderStyle (juce::Slider::LinearBar);
+        slider->setRange (-60.0, 12.0, 0.5);
+        slider->setValue (0.0, juce::dontSendNotification);
+        slider->setDoubleClickReturnValue (true, 0.0);
+        slider->textFromValueFunction = [] (double v) { return v <= -60.0 ? juce::String ("OFF") : (v > 0.0 ? "+" : "") + juce::String (v, 1) + " dB"; };
+        slider->setColour (juce::Slider::trackColourId, ParagonColours::accent.withAlpha (0.6f));
+        slider->setColour (juce::Slider::textBoxTextColourId, ParagonColours::text);
+        slider->setColour (juce::Slider::backgroundColourId, juce::Colour (0xff151217));
+        slider->updateText();
+        slider->onDragStart = [this] { draggingNoise = true; };
+        slider->onValueChange = [this] { setNoiseLevels (! draggingNoise); };
+        slider->onDragEnd = [this] { draggingNoise = false; setNoiseLevels (true); };
+        panel.addAndMakeVisible (*slider);
+    }
+    breathLevel.setTooltip ("The breaths between phrases (found in the recording): turned down, off at the bottom, or up. Shaded pearl in the display");
+    sibilantLevel.setTooltip ("The \"s\", \"sh\", \"t\" and other consonant hiss next to the singing: turned down to tame harsh ones, or up. Shaded pink in the display");
+    breathLabel.setText ("BREATHS", juce::dontSendNotification);
+    sibilantLabel.setText ("\"S\" SOUNDS", juce::dontSendNotification);
+    for (auto* label : { &title, &info, &correctLabel, &straightenLabel, &volumeLabel, &formantLabel, &breathLabel, &sibilantLabel })
     {
         label->setFont (ParagonLookAndFeel::textFont (14.0f));
         label->setColour (juce::Label::textColourId, ParagonColours::textDim);
@@ -425,6 +446,12 @@ void VariAudioEditor::auditionSelected()
     for (const auto i : indices)
         from = juce::jmin (from, segs[(size_t) i].start), to = juce::jmax (to, segs[(size_t) i].end);
     studio.auditionRecording (file(), from, to);
+}
+
+void VariAudioEditor::setNoiseLevels (bool undoable)
+{
+    if (studio.getVariAudio (file()) != nullptr)
+        studio.setVariNoiseLevels (file(), (float) breathLevel.getValue(), (float) sibilantLevel.getValue(), undoable);
 }
 
 juce::String VariAudioEditor::getInfoText() const
@@ -862,6 +889,13 @@ void VariAudioEditor::refresh()
         volume.setValue (first != nullptr ? first->volumeDb : 0.0, juce::dontSendNotification);
     }
     formant.setEnabled (any);
+    breathLevel.setEnabled (vari != nullptr);
+    sibilantLevel.setEnabled (vari != nullptr);
+    if (! draggingNoise)
+    {
+        breathLevel.setValue (vari != nullptr ? vari->breathDb : 0.0, juce::dontSendNotification);
+        sibilantLevel.setValue (vari != nullptr ? vari->sibilantDb : 0.0, juce::dontSendNotification);
+    }
     functionsKey->setEnabled (p != nullptr);
     defaultControlsKey->setToggleState (! allSmartControls, juce::dontSendNotification);
     allControlsKey->setToggleState (allSmartControls, juce::dontSendNotification);
@@ -930,6 +964,12 @@ void VariAudioEditor::layoutPanel()
     heading ("SELECTED SEGMENTS");
     for (auto [label, slider] : { std::pair { &correctLabel, &correct }, std::pair { &straightenLabel, &straighten },
                                   std::pair { &formantLabel, &formant }, std::pair { &volumeLabel, &volume } })
+    {
+        label->setBounds (row (16));
+        slider->setBounds (row (24));
+    }
+    heading ("BREATHS AND \"S\" SOUNDS");
+    for (auto [label, slider] : { std::pair { &breathLabel, &breathLevel }, std::pair { &sibilantLabel, &sibilantLevel } })
     {
         label->setBounds (row (16));
         slider->setBounds (row (24));
@@ -1095,6 +1135,40 @@ void VariAudioEditor::paintDisplay (juce::Graphics& g, juce::Rectangle<int> area
                 g.drawVerticalLine (x, mid - peak * half, mid + peak * half);
         }
     }
+    // (0.315.0) Where the breaths (pearl) and the "s" sounds (pink) are: shaded down the display.
+    if (studio.getVariAudio (p->audioFile) != nullptr)
+        if (const auto kinds = studio.getNoiseKinds (p->audioFile))
+            if (const auto analysis = studio.getPitchAnalysis (p->audioFile))
+            {
+                const auto hop = analysis->hopSeconds;
+                for (size_t f = 0; f < kinds->size();)
+                {
+                    const auto kind = (*kinds)[f];
+                    auto e = f + 1;
+                    while (e < kinds->size() && (*kinds)[e] == kind)
+                        ++e;
+                    if (kind != pr7s::NoiseKind::none)
+                    {
+                        const auto x0 = xForSeconds (((double) f - 0.5) * hop), x1 = xForSeconds (((double) e - 0.5) * hop);
+                        if (x1 >= (float) area.getX() && x0 <= (float) area.getRight())
+                        {
+                            const auto breath = kind == pr7s::NoiseKind::breath;
+                            const auto band = juce::Rectangle<float> (x0, (float) area.getY(), juce::jmax (1.0f, x1 - x0), (float) area.getHeight());
+                            g.setColour ((breath ? pearl : pink).withAlpha (breath ? 0.07f : 0.11f));
+                            g.fillRect (band);
+                            g.setColour ((breath ? pearl : pink).withAlpha (0.55f));
+                            g.fillRect (band.withTop ((float) area.getBottom() - 4.0f));
+                            if (x1 - x0 > 30.0f)
+                            {
+                                g.setFont (ParagonLookAndFeel::textFont (12.0f));
+                                g.drawText (breath ? "BREATH" : "S", band.withTop ((float) area.getBottom() - 20.0f).withTrimmedBottom (5.0f),
+                                            juce::Justification::centred, true);
+                            }
+                        }
+                    }
+                    f = e;
+                }
+            }
     const auto& segs = segments();
     if (segs.empty())
     {

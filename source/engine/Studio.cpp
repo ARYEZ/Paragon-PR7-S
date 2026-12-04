@@ -15147,6 +15147,8 @@ namespace pr7s
                 text << seg.start << ":" << seg.end << ":" << seg.shift << ":" << seg.straighten << ":" << seg.volumeDb << ":"
                      << seg.tiltStart << ":" << seg.tiltEnd << ":" << seg.anchor << ":" << seg.straightenFrom << ":" << seg.straightenTo
                      << ":" << seg.formant << "|";
+        if (found->second.changesNoises())   // (0.315.0)
+            text << "N:" << found->second.breathDb << ":" << found->second.sibilantDb;
         variSignatures.insert_or_assign (file, std::pair { found->second, text });
         return text;
     }
@@ -15192,11 +15194,51 @@ namespace pr7s
             return found->second.heard;
         auto heard = std::make_shared<AudioData>();
         heard->sampleRate = data->sampleRate;
-        heard->sound = renderVariAudio (data->sound, data->sampleRate, *analysis, project.variAudio[file].segments);
+        const auto& vari = project.variAudio[file];
+        heard->sound = renderVariAudio (data->sound, data->sampleRate, *analysis, vari.segments);
+        if (vari.changesNoises())   // (0.315.0) the breaths' and "s" sounds' levels, over what ORACLE made
+            if (const auto kinds = getNoiseKinds (file))
+            {
+                const auto gains = noiseGains (*kinds, analysis->hopSeconds, data->sampleRate, heard->sound.getNumSamples(),
+                                               vari.breathDb, vari.sibilantDb);
+                for (int c = 0; c < heard->sound.getNumChannels() && ! gains.empty(); ++c)
+                    juce::FloatVectorOperations::multiply (heard->sound.getWritePointer (c), gains.data(), heard->sound.getNumSamples());
+            }
         heard->stereo = data->stereo;
         heard->makePeaks();
         heardCache[file] = { signature, data, heard };
         return heard;
+    }
+
+    std::shared_ptr<const std::vector<NoiseKind>> Studio::getNoiseKinds (const juce::String& file)
+    {
+        const auto data = getAudio (file);
+        const auto analysis = getPitchAnalysis (file);
+        if (data == nullptr || analysis == nullptr)
+            return nullptr;
+        if (const auto found = noiseCache.find (file); found != noiseCache.end() && found->second.first == analysis)
+            return found->second.second;
+        std::vector<bool> pitched;
+        pitched.reserve (analysis->frames.size());
+        for (const auto& f : analysis->frames)
+            pitched.push_back (f.isVoiced());
+        auto kinds = std::make_shared<const std::vector<NoiseKind>> (findNoises (data->sound, data->sampleRate, analysis->hopSeconds, pitched));
+        noiseCache[file] = { analysis, kinds };
+        return kinds;
+    }
+
+    void Studio::setVariNoiseLevels (const juce::String& file, float breathDb, float sibilantDb, bool undoable)
+    {
+        const auto found = project.variAudio.find (file);
+        if (found == project.variAudio.end())
+            return;
+        breathDb = juce::jlimit (-60.0f, 12.0f, breathDb);
+        sibilantDb = juce::jlimit (-60.0f, 12.0f, sibilantDb);
+        if (std::abs (found->second.breathDb - breathDb) < 1.0e-4f && std::abs (found->second.sibilantDb - sibilantDb) < 1.0e-4f && ! undoable)
+            return;
+        found->second.breathDb = breathDb;
+        found->second.sibilantDb = sibilantDb;
+        changed (undoable);
     }
 
     const Project::VariAudio* Studio::getVariAudio (const juce::String& file) const
@@ -15669,6 +15711,7 @@ namespace pr7s
         audioCache.erase (name);
         hitpointCache.erase (name);
         pitchCache.erase (name);
+        noiseCache.erase (name);   // (0.315.0)
         heardCache.erase (name);
         warpedVariSignatures.erase (name);
         soundStamps.erase (name);
@@ -15682,6 +15725,7 @@ namespace pr7s
         audioCache.clear();
         hitpointCache.clear();
         pitchCache.clear();
+        noiseCache.clear();   // (0.315.0)
         heardCache.clear();
         variSignatures.clear();
         warpedVariSignatures.clear();
