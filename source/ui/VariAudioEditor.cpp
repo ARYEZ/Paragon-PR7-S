@@ -60,6 +60,12 @@ VariAudioEditor::VariAudioEditor (pr7s::Studio& s, int part) : studio (s), partI
         if (const auto* vari = studio.getVariAudio (file()))
             studio.setVariAudioBypass (file(), ! vari->bypass);
     }, "Hear the recording as it was, to compare (ORACLE's changes bypassed)");
+    aiPitchKey = &makeKey ("AI (SWIFTF0)", [this] { studio.setAiPitch (true); },
+                           "Pitch found by a trained network (SwiftF0) that knows where a voice is pitched and in which octave,"
+                           " with YIN's fine detail where they agree. Steadier on breathy, gritty and quiet singing."
+                           " FUNCTIONS > Reanalyze Audio finds the segments again with it");
+    yinPitchKey = &makeKey ("YIN", [this] { studio.setAiPitch (false); },
+                            "Pitch found by YIN alone (ORACLE's method before 0.314.0)");
     resetKey = &makeKey ("RESET", [this]
     {
         selection.clear();
@@ -830,6 +836,12 @@ void VariAudioEditor::refresh()
     bypassKey->setToggleState (vari != nullptr && vari->bypass, juce::dontSendNotification);
     bypassKey->setEnabled (vari != nullptr);
     resetKey->setEnabled (vari != nullptr);
+    {
+        const auto canAi = studio.canUseAiPitch(), ai = canAi && studio.getAiPitch();
+        aiPitchKey->setEnabled (canAi);
+        aiPitchKey->setToggleState (ai, juce::dontSendNotification);
+        yinPitchKey->setToggleState (! ai, juce::dontSendNotification);
+    }
     for (int m = 0; m < 3; ++m)
         snapKeys[(size_t) m]->setToggleState ((int) snap == m, juce::dontSendNotification);
     editorScaleKey->setToggleState (! useChordTrack, juce::dontSendNotification);
@@ -906,6 +918,10 @@ void VariAudioEditor::layoutPanel()
     bypassKey->setBounds (line.removeFromLeft (line.getWidth() / 2).reduced (1));
     resetKey->setBounds (line.reduced (1));
     functionsKey->setBounds (row (28).reduced (1));
+    heading ("FIND PITCH WITH");
+    line = row (28);
+    aiPitchKey->setBounds (line.removeFromLeft (line.getWidth() * 3 / 5).reduced (1));
+    yinPitchKey->setBounds (line.reduced (1));
     heading ("PITCH SNAP");
     line = row (28);
     const auto third = line.getWidth() / 3;

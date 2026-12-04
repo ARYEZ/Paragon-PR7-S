@@ -208,6 +208,7 @@ private:
     Colours colours = Colours::automatic;
 
     std::vector<std::unique_ptr<juce::TextButton>> keys;
+    juce::TextButton* aiPitchKey = nullptr, *yinPitchKey = nullptr;   // (0.314.0) FIND PITCH WITH
     juce::TextButton* analyseKey = nullptr, *bypassKey = nullptr, *resetKey = nullptr, *auditionKey = nullptr;
     std::array<juce::TextButton*, 3> snapKeys {};
     juce::TextButton* editorScaleKey = nullptr, *chordTrackKey = nullptr, *suggestKey = nullptr, *snapScaleKey = nullptr,

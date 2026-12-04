@@ -2,6 +2,17 @@
 
 Each version's notes appear on its GitHub Release page.
 
+## 0.314.0
+
+**ORACLE finds pitch with AI** (the first of the three PitchNet ideas you chose). ORACLE's panel has a new row, FIND PITCH WITH: **AI (SWIFTF0)** (on by default) or **YIN** (ORACLE's method until now).
+
+- **What it does:** SwiftF0, a small trained pitch network (MIT licence, 135 KB, shipped beside the app), decides where the voice is pitched and in which octave. Those are YIN's weak spots: breaths, grit, quiet tails and wrong octaves. Where YIN agrees with it (within a semitone), YIN's finer 5 ms detail is kept, so vibratos stay as smooth as before; where YIN is a whole octave out, its curve is moved onto the right octave; elsewhere the network's pitch is used.
+- **Breath isn't pitched any more:** in the tests, breath noise before and after a note is no longer taken for notes, and a breathy note comes out as one segment.
+- **Where it helps:** every ORACLE analysis, Extract MIDI, harmony voices, and the vocals in Separate Stems' MIDI.
+- **Where it doesn't:** the network can't hear below 46.9 Hz, so the bass in Stems to MIDI (down to your low A) still uses YIN alone.
+- **Your existing ORACLE edits:** the segments and your changes stay as they are, but the pitch curve under them is found again the new way, so an edited note can sound slightly different. Click YIN to hear them exactly as before. To have the segments themselves found again the new way, use FUNCTIONS > Reanalyze Audio (that resets that clip's edits).
+- It runs on the processor and takes a fraction of a second for a minute of singing.
+
 ## 0.313.0
 
 **Album artwork for MP3 and FLAC mixdowns** (you asked). EXPORT's page has an ARTWORK row whenever FLAC or MP3 is chosen: a small copy of the picture, its name, CHOOSE... and CLEAR. The picture is remembered for next time.

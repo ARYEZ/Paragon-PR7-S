@@ -123,6 +123,26 @@ namespace pr7s
     std::vector<TranscribedNote> notesFromOutputs (std::vector<float> note, std::vector<float> onset, int frames,
                                                    const TranscribeOptions&);
 
+
+    // ---- (0.314.0) ORACLE's pitch through SwiftF0 ------------------------------------------------------------
+    // SwiftF0 (Lars Nieradzik, MIT; github.com/lars76/swift-f0, its 0.3.0 model, 135 KB, swift_f0.onnx beside
+    // the app): a small network reading mono sound at 16 kHz into a pitch and how sure it is every 256 samples
+    // (16 ms), 46.875 Hz to 2093.75 Hz. Run as its own SwiftF0.detect does: windows of 1875 frames with 11
+    // frames before and 10 after (the same answer as one pass), frames whose sound peaks under 0.001 not
+    // pitched, a frame pitched when it's at least 0.5 sure.
+    struct AiPitchFrames
+    {
+        static constexpr double frameSeconds = 256.0 / 16000.0;   // frame i's centre at i x 16 ms
+        static constexpr float lowestHz = 46.875f, highestHz = 2093.75f;
+        std::vector<float> hz, confidence;   // hz 0: not pitched
+    };
+    juce::File pitchModelFile();   // swift_f0.onnx beside the app (or the test's)
+    void setPitchModelForTests (const juce::File&);
+    bool isAiPitchAvailable();     // the runtime and the model are there
+    // `sound` mixed to mono and resampled to 16 kHz; `lowHz` / `highHz` narrowed to its range.
+    bool findAiPitch (const juce::AudioBuffer<float>& sound, double rate, float lowHz, float highHz,
+                      AiPitchFrames& frames, juce::String& error);
+
     // ---- (0.280.0, STEMS TO MIDI part three) Drums ----------------------------------------------------------
     // ADTOF (Zehren, Alunno and Bientinesi, trained on 359 hours of real songs; CC BY-NC-SA 4.0: for
     // non-commercial use only, the owner's choice: downloaded with the stem models as adtof_drums.onnx, never in

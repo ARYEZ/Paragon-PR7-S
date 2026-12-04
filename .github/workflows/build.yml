@@ -118,6 +118,7 @@ jobs:
             build/ParagonPR7S_artefacts/Release/DirectML.dll
             build/ParagonPR7S_artefacts/Release/libonnxruntime.so
             build/ParagonPR7S_artefacts/Release/basic_pitch.onnx
+            build/ParagonPR7S_artefacts/Release/swift_f0.onnx
 
   # Publishes a GitHub Release whenever a push carries a version number
   # (in CMakeLists.txt) that hasn't been released yet: bump the version and
@@ -242,7 +243,7 @@ jobs:
                && { [ -e "Paragon PR7-K.vst3" ] && files+=("Paragon PR7-K.vst3"); true; } \
                && { [ -e "Paragon PR7-D.vst3" ] && files+=("Paragon PR7-D.vst3"); true; } \
                && { [ -e "Paragon PR7-G.vst3" ] && files+=("Paragon PR7-G.vst3"); true; } \
-               && { for runtime in onnxruntime.dll DirectML.dll libonnxruntime.so basic_pitch.onnx; do [ -e "$runtime" ] && files+=("$runtime"); done; true; } \
+               && { for runtime in onnxruntime.dll DirectML.dll libonnxruntime.so basic_pitch.onnx swift_f0.onnx; do [ -e "$runtime" ] && files+=("$runtime"); done; true; } \
                && zip $4 "../../release/$2" "${files[@]}")
           }
           # (adding a missing Linux zip to a release: Linux only)

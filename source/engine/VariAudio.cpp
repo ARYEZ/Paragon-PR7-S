@@ -153,6 +153,56 @@ namespace pr7s
         return analysis;
     }
 
+
+    PitchAnalysis joinAiPitch (PitchAnalysis analysis, const std::vector<float>& hz, const std::vector<float>& confidence,
+                               double frameSeconds)
+    {
+        analysis.byAi = true;
+        const auto count = (int) juce::jmin (hz.size(), confidence.size());
+        if (count == 0 || frameSeconds <= 0.0)
+        {
+            for (auto& f : analysis.frames)
+                f.midi = 0.0f, f.clarity = 0.0f;
+            return analysis;
+        }
+        const auto voicedAt = [&] (int i) { return confidence[(size_t) i] >= 0.5f && hz[(size_t) i] > 0.0f; };
+        for (size_t f = 0; f < analysis.frames.size(); ++f)
+        {
+            auto& frame = analysis.frames[f];
+            const auto position = (double) f * analysis.hopSeconds / frameSeconds;
+            const auto i0 = juce::jlimit (0, count - 1, (int) std::floor (position));
+            const auto i1 = juce::jmin (count - 1, i0 + 1);
+            const auto w = (float) juce::jlimit (0.0, 1.0, position - i0);
+            const auto sure = confidence[(size_t) i0] * (1.0f - w) + confidence[(size_t) i1] * w;
+            frame.clarity = juce::jlimit (0.0f, 1.0f, sure);
+            const auto v0 = voicedAt (i0), v1 = voicedAt (i1);
+            if (sure < 0.5f || ! (v0 || v1))
+            {
+                frame.midi = 0.0f;
+                continue;
+            }
+            float ai;
+            if (v0 && v1)
+                ai = midiOf (hz[(size_t) i0]) * (1.0f - w) + midiOf (hz[(size_t) i1]) * w;
+            else
+                ai = midiOf (hz[(size_t) (v0 ? i0 : i1)]);
+            if (frame.isVoiced())
+            {
+                const auto off = frame.midi - ai;
+                if (std::abs (off) <= 1.0f)
+                    continue;   // YIN agrees: its detail kept
+                const auto octaves = std::round (off / 12.0f);
+                if (octaves != 0.0f && std::abs (octaves) <= 2.0f && std::abs (off - 12.0f * octaves) <= 0.5f)
+                {
+                    frame.midi -= 12.0f * octaves;   // YIN an octave (or two) out: its curve on the right octave
+                    continue;
+                }
+            }
+            frame.midi = ai;
+        }
+        return analysis;
+    }
+
     //==========================================================================
     std::vector<VariSegment> segmentPitch (const PitchAnalysis& analysis)
     {

@@ -149,6 +149,11 @@ namespace pr7s
         // (0.247.0) Delay compensation (settings `delayCompensation`, default on): every path lined up by
         // the plug-ins' delays. Off: as before 0.247.0 (a plug-in's delay plays late).
         bool getDelayCompensation() const;
+        // (0.314.0) ORACLE finds pitch with SwiftF0 joined with YIN (settings `oracleAiPitch`, default on; without
+        // a settings file off unless set: the tests keep YIN), and whether that's possible here.
+        bool getAiPitch() const;
+        void setAiPitch (bool);
+        bool canUseAiPitch() const;
         // (0.248.0) The CHANNEL STRIP (PR7-C's modules) of a channel or the master (0); none for a folder.
         const ChannelStrip* getChannelStrip (int busId) const;
         void setChannelStrip (int busId, const ChannelStrip&, bool undoable = true);
@@ -2202,6 +2207,7 @@ namespace pr7s
         // when they differ (it was written for every clip of the file on every change in the song).
         mutable std::map<juce::String, std::pair<Project::VariAudio, juce::String>> variSignatures;
         std::map<juce::String, std::pair<std::shared_ptr<const AudioData>, std::shared_ptr<const PitchAnalysis>>> pitchCache;
+        bool aiPitchHere = false;   // (0.314.0) without a settings file
         std::map<juce::String, std::pair<float, float>> pitchRanges;   // (0.278.0) by file; none: 60-1100 Hz
         struct HeardSound { juce::String signature; std::shared_ptr<const AudioData> source, heard; };
         std::map<juce::String, HeardSound> heardCache;

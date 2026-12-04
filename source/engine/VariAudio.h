@@ -24,6 +24,7 @@ namespace pr7s
     {
         double hopSeconds = 0.005;
         std::vector<PitchFrame> frames;
+        bool byAi = false;   // (0.314.0) pitched by SwiftF0 joined with YIN (joinAiPitch), else YIN alone
         // The pitch heard at a moment of the recording (0: none).
         float pitchAt (double seconds) const noexcept;
     };
@@ -32,6 +33,15 @@ namespace pr7s
     // (0.82.0) `lowestHz` / `highestHz` widen it (a bass DI's low A at 27.5 Hz): the sum's window grows
     // to hold the longest period.
     PitchAnalysis analysePitch (const juce::AudioBuffer<float>&, double sampleRate, float lowestHz = 60.0f, float highestHz = 1100.0f);
+
+    // (0.314.0) YIN's analysis put right by a trained pitch finder's (SwiftF0's: `hz` 0 where not pitched,
+    // `confidence` 0-1, a frame every `frameSeconds`, read between frames). Ours: the network decides where
+    // something is pitched and in which octave (YIN's weak spots: breaths, grit, a quiet tail, octaves); YIN
+    // keeps the detail where it agrees (within a semitone: its 5 ms frames follow a vibrato closely), and where
+    // it's a whole number of octaves out its curve is moved onto the network's octave; elsewhere the network's
+    // pitch. Clarity is the network's confidence.
+    PitchAnalysis joinAiPitch (PitchAnalysis yin, const std::vector<float>& hz, const std::vector<float>& confidence,
+                               double frameSeconds);
 
     // The notes: runs of pitched sound, split where the pitch settles on another note for
     // a while (a vibrato or a scoop doesn't split), none shorter than 60 ms. Each one's pitch is

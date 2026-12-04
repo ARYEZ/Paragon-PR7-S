@@ -200,6 +200,38 @@ namespace pr7s
         announce();
     }
 
+    bool Studio::getAiPitch() const
+    {
+        return settings != nullptr ? settings->getBoolValue ("oracleAiPitch", true) : aiPitchHere;
+    }
+
+    void Studio::setAiPitch (bool on)
+    {
+        if (getAiPitch() == on)
+            return;
+        if (settings != nullptr)
+        {
+            settings->setValue ("oracleAiPitch", on);
+            settings->saveIfNeeded();
+        }
+        else
+            aiPitchHere = on;
+        // Every pitch found goes (and the sound ORACLE made from it): found again the other way when next asked.
+        for (const auto& [file, kept] : pitchCache)
+        {
+            heardCache.erase (file);
+            warpedVariSignatures.erase (file);
+            soundStamps.erase (file);
+            warpRenderer.forgetFile (file);
+        }
+        pitchCache.clear();
+        variSignatures.clear();
+        SessionLog::note (on ? "ORACLE: pitch found by SwiftF0 with YIN" : "ORACLE: pitch found by YIN alone");
+        changed();
+    }
+
+    bool Studio::canUseAiPitch() const { return isAiPitchAvailable(); }
+
     bool Studio::getMultiCoreAudio() const
     {
         return settings != nullptr ? settings->getBoolValue ("multiCoreAudio", true) : multiCoreAudio;
@@ -15127,9 +15159,21 @@ namespace pr7s
         if (const auto found = pitchCache.find (file); found != pitchCache.end() && found->second.first == data)
             return found->second.second;
         const auto range = pitchRanges.find (file);
-        auto analysis = std::make_shared<const PitchAnalysis> (range != pitchRanges.end()
-                                                                   ? analysePitch (data->sound, data->sampleRate, range->second.first, range->second.second)
-                                                                   : analysePitch (data->sound, data->sampleRate));
+        const auto low = range != pitchRanges.end() ? range->second.first : 60.0f;
+        const auto high = range != pitchRanges.end() ? range->second.second : 1100.0f;
+        auto found = analysePitch (data->sound, data->sampleRate, low, high);
+        // (0.314.0) SwiftF0 puts YIN right, unless asked for lower than it reaches (a drop A bass's low notes):
+        // then YIN alone.
+        if (getAiPitch() && low >= AiPitchFrames::lowestHz && isAiPitchAvailable())
+        {
+            AiPitchFrames ai;
+            juce::String error;
+            if (findAiPitch (data->sound, data->sampleRate, low, high, ai, error))
+                found = joinAiPitch (std::move (found), ai.hz, ai.confidence, AiPitchFrames::frameSeconds);
+            else
+                SessionLog::note ("ORACLE: the pitch model couldn't be used (" + error + "): YIN alone");
+        }
+        auto analysis = std::make_shared<const PitchAnalysis> (std::move (found));
         pitchCache[file] = { data, analysis };
         return analysis;
     }

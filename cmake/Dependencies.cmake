@@ -102,4 +102,17 @@ if(PR7S_ORT_RUNTIME)
             STATUS basic_pitch_status)
     endif()
     list(APPEND PR7S_ORT_RUNTIME "${PR7S_BASIC_PITCH}")
+
+    # (0.314.0) SwiftF0's pitch model (MIT: github.com/lars76/swift-f0, version 0.3.0's model.onnx, 135 KB, taken
+    # from its PyPI wheel, which is a zip), for ORACLE's pitch: copied beside the app and the tests as swift_f0.onnx.
+    FetchContent_Declare(swift_f0
+        URL            https://files.pythonhosted.org/packages/07/21/ac6c76119a776e4281da61e22828f992bb2e34b74edfcd3987dca97a6180/swift_f0-0.3.0-py3-none-any.whl
+        URL_HASH       SHA256=d7240c7c94b1d3e8f0e0cd2701b79be89a0f23a19cd5f944895a6518ecad72f3
+        DOWNLOAD_NAME  swift_f0-0.3.0.zip
+        DOWNLOAD_EXTRACT_TIMESTAMP TRUE
+        SOURCE_SUBDIR  no-cmake-here)
+    FetchContent_MakeAvailable(swift_f0)
+    set(PR7S_SWIFT_F0 "${CMAKE_BINARY_DIR}/swift_f0.onnx")
+    configure_file("${swift_f0_SOURCE_DIR}/swift_f0/model.onnx" "${PR7S_SWIFT_F0}" COPYONLY)
+    list(APPEND PR7S_ORT_RUNTIME "${PR7S_SWIFT_F0}")
 endif()

@@ -1481,4 +1481,155 @@ namespace pr7s
             progress (1.0);
         return true;
     }
+
+    // ---- (0.314.0) SwiftF0 ----------------------------------------------------------------------------------
+
+    namespace
+    {
+        constexpr int sfRate = 16000, sfHop = 256, sfWindowFrames = 1875, sfLeftFrames = 11, sfLookaheadFrames = 10;
+        constexpr float sfSilencePeak = 1.0e-3f;
+
+        juce::File& pitchModelForTests() { static juce::File f; return f; }
+
+        // One session for the run (opening takes ~20 ms; ORACLE asks for every recording it opens).
+        struct PitchSession
+        {
+            std::mutex lock;
+            juce::File file;
+            Model model;
+        };
+        PitchSession& pitchSession() { static PitchSession s; return s; }
+    }
+
+    juce::File pitchModelFile()
+    {
+        if (pitchModelForTests() != juce::File())
+            return pitchModelForTests();
+        return juce::File::getSpecialLocation (juce::File::currentExecutableFile).getSiblingFile ("swift_f0.onnx");
+    }
+
+    void setPitchModelForTests (const juce::File& f) { pitchModelForTests() = f; }
+
+    bool isAiPitchAvailable() { return pitchModelFile().existsAsFile() && StemRuntime::isAvailable(); }
+
+    bool findAiPitch (const juce::AudioBuffer<float>& sound, double rate, float lowHz, float highHz,
+                      AiPitchFrames& result, juce::String& error)
+    {
+        result.hz.clear();
+        result.confidence.clear();
+        if (! StemRuntime::isAvailable())
+        {
+            error = StemRuntime::describe();
+            return false;
+        }
+        const auto file = pitchModelFile();
+        if (! file.existsAsFile())
+        {
+            error = "the pitch model isn't beside the app (" + file.getFullPathName() + ").";
+            return false;
+        }
+        const auto n = sound.getNumSamples();
+        if (n <= 0 || sound.getNumChannels() == 0 || rate <= 0.0)
+        {
+            error = "there's no sound.";
+            return false;
+        }
+        juce::AudioBuffer<float> mono (1, n);
+        mono.clear();
+        for (int c = 0; c < sound.getNumChannels(); ++c)
+            mono.addFrom (0, 0, sound, c, 0, n, 1.0f / (float) sound.getNumChannels());
+        const auto at16 = resampleSound (mono, rate, sfRate);
+        const auto* signal = at16.getReadPointer (0);
+        const auto length = at16.getNumSamples();
+        if (length <= 0)
+        {
+            error = "the sound is too short.";
+            return false;
+        }
+        auto fmin = juce::jlimit (AiPitchFrames::lowestHz, AiPitchFrames::highestHz, lowHz);
+        auto fmax = juce::jlimit (fmin, AiPitchFrames::highestHz, highHz);
+
+        auto& session = pitchSession();
+        const std::lock_guard<std::mutex> hold (session.lock);
+        try
+        {
+            if (session.model.session == nullptr || session.file != file)
+            {
+                session.model = {};
+                StemOptions o;
+                o.graphicsCard = false;   // (a tiny model: a minute of singing in a fraction of a second)
+                if (! openModel (file, o, session.model, error))
+                    return false;
+                session.file = file;
+            }
+            auto& m = session.model;
+            const auto frames = juce::jmax (1, length / sfHop);
+            result.hz.assign ((size_t) frames, 0.0f);
+            result.confidence.assign ((size_t) frames, 0.0f);
+            const auto memory = Ort::MemoryInfo::CreateCpu (OrtArenaAllocator, OrtMemTypeDefault);
+            for (int start = 0; start < frames; start += sfWindowFrames)
+            {
+                const auto end = juce::jmin (start + sfWindowFrames, frames);
+                const auto left = juce::jmax (0, start - sfLeftFrames);
+                const auto from = left * sfHop;
+                const auto to = end < frames ? juce::jmin (length, (end + sfLookaheadFrames) * sfHop) : length;
+                std::vector<float> window (signal + from, signal + to);
+                const std::array<int64_t, 2> shape { 1, (int64_t) window.size() };
+                std::vector<Ort::Value> values;
+                std::vector<const char*> names;
+                for (const auto& name : m.inputs)
+                {
+                    names.push_back (name.c_str());
+                    if (name == "audio")
+                        values.push_back (Ort::Value::CreateTensor<float> (memory, window.data(), window.size(), shape.data(), shape.size()));
+                    else if (name == "fmin")
+                        values.push_back (Ort::Value::CreateTensor<float> (memory, &fmin, 1, nullptr, 0));
+                    else if (name == "fmax")
+                        values.push_back (Ort::Value::CreateTensor<float> (memory, &fmax, 1, nullptr, 0));
+                    else
+                    {
+                        error = file.getFileName() + " isn't the pitch model expected.";
+                        return false;
+                    }
+                }
+                const char* outs[] = { "pitch", "confidence" };
+                auto out = m.session->Run (Ort::RunOptions { nullptr }, names.data(), values.data(), values.size(), outs, 2);
+                const auto read = [] (Ort::Value& v, std::vector<float>& into)
+                {
+                    const auto info = v.GetTensorTypeAndShapeInfo();
+                    const auto count = info.GetElementCount();
+                    into.resize (count);
+                    if (info.GetElementType() == ONNX_TENSOR_ELEMENT_DATA_TYPE_DOUBLE)
+                        for (size_t i = 0; i < count; ++i)
+                            into[i] = (float) v.GetTensorData<double>()[i];
+                    else
+                        std::copy (v.GetTensorData<float>(), v.GetTensorData<float>() + count, into.begin());
+                };
+                std::vector<float> pitch, confidence;
+                read (out[0], pitch);
+                read (out[1], confidence);
+                // The silence gate on this window's own hops (as its _run), then this window's frames kept.
+                for (int f = start; f < end; ++f)
+                {
+                    const auto local = f - left;
+                    if (local < 0 || local >= (int) confidence.size() || local >= (int) pitch.size())
+                        continue;
+                    auto peak = 0.0f;
+                    for (int k = from + local * sfHop, last = juce::jmin (length, k + sfHop); k < last; ++k)
+                        peak = juce::jmax (peak, std::abs (signal[k]));
+                    const auto c = peak < sfSilencePeak ? 0.0f : confidence[(size_t) local];
+                    const auto p = pitch[(size_t) local];
+                    result.confidence[(size_t) f] = c;
+                    result.hz[(size_t) f] = c >= 0.5f && std::isfinite (p) && p > 0.0f ? p : 0.0f;
+                }
+            }
+            return true;
+        }
+        catch (const Ort::Exception& e)
+        {
+            session.model = {};
+            error = juce::String ("the pitch model failed: ") + e.what();
+        }
+        return false;
+    }
 }
