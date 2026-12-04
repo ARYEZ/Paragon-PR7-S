@@ -2,6 +2,16 @@
 
 Each version's notes appear on its GitHub Release page.
 
+## 0.313.0
+
+**Album artwork for MP3 and FLAC mixdowns** (you asked). EXPORT's page has an ARTWORK row whenever FLAC or MP3 is chosen: a small copy of the picture, its name, CHOOSE... and CLEAR. The picture is remembered for next time.
+
+- **MP3:** the picture goes into the file's ID3 tag as the front cover, so players, phones and stores show it. If INSERT AN ID3 TAG is off, the file gets a tag holding only the picture.
+- **FLAC:** the picture goes in as the file's front-cover picture. The sound is untouched (tested sample for sample against an export without it).
+- **Which pictures:** JPEG and PNG go in as they are. A GIF, or anything over 3000 pixels on a side, is made a JPEG of at most 3000 pixels (what music stores ask for at most).
+- A file that isn't a picture stops the export with a message, before anything is written.
+- Stems (channels a file each) take the same picture. WAV files carry none.
+
 ## 0.312.0
 
 Your report: imported vocal tracks said MUTED but played at full volume until halfway through the chorus.

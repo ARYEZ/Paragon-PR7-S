@@ -1830,6 +1830,9 @@ namespace pr7s
             FileType fileType = FileType::wave;
             int flacCompression = 5;   // FLAC's compression level 0 (fastest) to 8 (smallest): the size barely changes
             Mp3Settings mp3;
+            // (0.313.0, the owner asked) A picture for the file's front cover: MP3's ID3 v2 tag, FLAC's PICTURE
+            // block (JPEG or PNG; others and pictures over 3000 px written as a JPEG). None: no picture. Not WAV.
+            juce::File artwork;
             static juce::String extensionOf (FileType type) { return type == FileType::flac ? ".flac" : type == FileType::mp3 ? ".mp3" : ".wav"; }
             juce::String extension() const { return extensionOf (fileType); }
         };
@@ -2395,6 +2398,7 @@ namespace pr7s
             int previousBlockSize = 512;
             bool finished = false;
             bool mono = false;   // (0.78.0) written as one channel
+            Artwork flacArtwork;   // (0.313.0) put into the FLAC file once it's finished
         };
         std::unique_ptr<ExportJob> exportJob;
         static bool writeBlock (ExportJob&, juce::AudioBuffer<float>&, int start, int length);

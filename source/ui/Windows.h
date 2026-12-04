@@ -150,6 +150,11 @@ namespace Windows
         void setFileType (FileType);
         FileType getFileType() const { return (FileType) juce::jlimit (1, 3, fileType.getSelectedId()); }
         void setMp3Settings (const pr7s::Mp3Settings&);   // (tests) every MP3 field as given
+        // (0.313.0, the owner asked) ARTWORK: a picture for an MP3's or FLAC's front cover (none: no picture).
+        void setArtwork (const juce::File&);
+        juce::File getArtwork() const { return artworkFile; }
+        juce::Label artworkName;
+        juce::TextButton artworkChoose { "CHOOSE..." }, artworkClear { "CLEAR" };
         juce::ComboBox range, rate, bits, channelsMode;
         juce::ComboBox fileType, flacBits, flacLevel, mp3Rate, mp3BitRate, genre;
         juce::ToggleButton highQuality { "High-quality mode" };
@@ -168,6 +173,11 @@ namespace Windows
         juce::Label rangeLabel, rateLabel, bitsLabel, note, channelsLabel;
         juce::Label typeLabel, levelLabel, bitRateLabel;
         juce::Label titleLabel, artistLabel, albumLabel, yearLabel, genreLabel, trackLabel, commentLabel;
+        juce::Label artworkLabel;
+        juce::File artworkFile;
+        juce::Image artworkThumb;
+        juce::Rectangle<int> artworkThumbArea;
+        std::unique_ptr<juce::FileChooser> artworkChooser;
         int listHeight = 0;
         juce::Viewport listView;
         juce::Component listContent;

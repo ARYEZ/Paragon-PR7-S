@@ -359,3 +359,176 @@ TEST_CASE ("0.200.0: the MP3 settings' text and the lists", "[export][formats][m
     CHECK (mp3Genres().contains ("Metal"));
     CHECK (mp3Genres().size() > 100);
 }
+
+namespace
+{
+    juce::File writePicture (const juce::File& file, int width, int height, bool png)
+    {
+        juce::Image image (juce::Image::RGB, width, height, true);
+        {
+            juce::Graphics g (image);
+            g.fillAll (juce::Colour (0xffde0639));
+            g.setColour (juce::Colour (0xffcd6619));
+            g.fillEllipse (image.getBounds().toFloat().reduced ((float) width / 5.0f));
+        }
+        file.deleteFile();
+        juce::FileOutputStream out (file);
+        if (png)
+            juce::PNGImageFormat().writeImageToStream (image, out);
+        else
+            juce::JPEGImageFormat().writeImageToStream (image, out);
+        out.flush();
+        return file;
+    }
+
+    bool holds (const juce::MemoryBlock& file, std::string_view what, size_t from = 0, size_t to = std::string::npos)
+    {
+        const std::string_view bytes (static_cast<const char*> (file.getData()), file.getSize());
+        const auto at = bytes.find (what, from);
+        return at != std::string_view::npos && at < to;
+    }
+}
+
+TEST_CASE ("0.313.0: album artwork in FLAC (a PICTURE block) and MP3 (an APIC frame)", "[export][formats][artwork]")
+{
+    Song song;
+    const auto png = writePicture (song.folder.getChildFile ("cover.png"), 600, 600, true);
+    juce::MemoryBlock pngBytes;
+    REQUIRE (png.loadFileAsData (pngBytes));
+
+    // FLAC: the picture as given, the sound untouched.
+    auto o = song.eightBeats();
+    o.fileType = Studio::ExportOptions::FileType::flac;
+    const auto plain = song.write ("plain.flac", o);
+    o.artwork = png;
+    const auto withArt = song.write ("art.flac", o);
+    auto pictures = readFlacPictures (withArt);
+    REQUIRE (pictures.size() == 1);
+    CHECK (pictures[0].mime == "image/png");
+    CHECK (pictures[0].width == 600);
+    CHECK (pictures[0].height == 600);
+    CHECK (pictures[0].data == pngBytes);
+    CHECK (readFlacPictures (plain).empty());
+    const auto a = readBack (plain), b = readBack (withArt);
+    REQUIRE (a.audio.getNumSamples() == b.audio.getNumSamples());
+    REQUIRE (b.audio.getNumChannels() == 2);
+    auto differ = 0;
+    for (int c = 0; c < 2; ++c)
+        for (int i = 0; i < a.audio.getNumSamples(); ++i)
+            if (a.audio.getSample (c, i) != b.audio.getSample (c, i))
+                ++differ;
+    CHECK (differ == 0);
+    // Put in again: still one picture.
+    juce::String error;
+    CHECK (addFlacPicture (withArt, pictures[0], error));
+    CHECK (readFlacPictures (withArt).size() == 1);
+    CHECK (readBack (withArt).audio.getNumSamples() == a.audio.getNumSamples());
+
+    // MP3 with no ID3 tag chosen: a v2 tag holding only the picture, no v1 tag at the end.
+    o.fileType = Studio::ExportOptions::FileType::mp3;
+    o.mp3.id3 = false;
+    o.mp3.highQuality = false;
+    const auto mp3 = song.write ("art.mp3", o);
+    juce::MemoryBlock bytes;
+    REQUIRE (mp3.loadFileAsData (bytes));
+    CHECK (holds (bytes, "ID3", 0, 1));
+    // The v2 tag's length (its header's four 7-bit bytes): the picture inside it, before the audio.
+    const auto* head = static_cast<const juce::uint8*> (bytes.getData());
+    const auto tagEnd = (size_t) 10 + (((size_t) head[6] << 21) | ((size_t) head[7] << 14) | ((size_t) head[8] << 7) | (size_t) head[9]);
+    CHECK (tagEnd > pngBytes.getSize());
+    CHECK (holds (bytes, "APIC", 0, tagEnd));
+    CHECK (holds (bytes, "image/png", 0, tagEnd));
+    CHECK_FALSE (holds (bytes, "TAG", bytes.getSize() - 128));
+    CHECK (holds (bytes, std::string_view (static_cast<const char*> (pngBytes.getData()), 64)));
+    const auto decoded = readBack (mp3);
+    CHECK (decoded.audio.getNumSamples() > (int) (3.9 * decoded.rate));
+    CHECK_THAT (frequencyOf (decoded, 0, 1.0, 3.0), WithinAbs (440.0, 2.0));
+
+    // With the tag: the title and the picture together.
+    o.mp3.id3 = true;
+    o.mp3.title = "Cover Song";
+    const auto tagged = song.write ("tagged.mp3", o);
+    REQUIRE (tagged.loadFileAsData (bytes));
+    CHECK (holds (bytes, "TIT2"));
+    CHECK (holds (bytes, "APIC"));
+    CHECK (holds (bytes, "TAG", bytes.getSize() - 128));
+
+    // WAV: no picture asked of it, nothing refused.
+    o.fileType = Studio::ExportOptions::FileType::wave;
+    song.write ("art.wav", o);
+}
+
+TEST_CASE ("0.313.0: big or odd artwork made a JPEG; a file that isn't a picture stops the export", "[export][formats][artwork]")
+{
+    Song song;
+    juce::String error;
+    const auto big = writePicture (song.folder.getChildFile ("big.png"), 4000, 2000, true);
+    const auto art = loadArtwork (big, error);
+    REQUIRE_FALSE (art.isEmpty());
+    CHECK (art.mime == "image/jpeg");
+    CHECK (art.width == 3000);
+    CHECK (art.height == 1500);
+    const auto* b = static_cast<const juce::uint8*> (art.data.getData());
+    CHECK ((b[0] == 0xFF && b[1] == 0xD8));
+    const auto jpeg = writePicture (song.folder.getChildFile ("small.jpg"), 300, 200, false);
+    const auto kept = loadArtwork (jpeg, error);
+    CHECK (kept.mime == "image/jpeg");
+    juce::MemoryBlock jpegBytes;
+    jpeg.loadFileAsData (jpegBytes);
+    CHECK (kept.data == jpegBytes);
+
+    const auto text = song.folder.getChildFile ("notes.txt");
+    text.replaceWithText ("not a picture");
+    auto o = song.eightBeats();
+    o.fileType = Studio::ExportOptions::FileType::flac;
+    o.artwork = text;
+    const auto file = song.folder.getChildFile ("refused.flac");
+    error = {};
+    CHECK_FALSE (song.studio.exportMix (file, o, error));
+    CHECK (error.containsIgnoreCase ("artwork"));
+    CHECK_FALSE (file.existsAsFile());
+    // The studio goes on as before: the next export works.
+    o.artwork = juce::File();
+    song.write ("after.flac", o);
+}
+
+TEST_CASE ("0.313.0: the export page's ARTWORK row (FLAC and MP3), kept for next time", "[export][formats][artwork][ui]")
+{
+    Finish::set (Finish::Type::pearlWhite, false);
+    const auto folder = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("pr7s-export-artwork");
+    folder.deleteRecursively();
+    folder.createDirectory();
+    const auto settingsFile = folder.getChildFile ("settings");
+    const auto png = writePicture (folder.getChildFile ("cover.png"), 200, 200, true);
+    Studio studio (false);
+    studio.setSettingsForTests (std::make_unique<juce::PropertiesFile> (settingsFile, juce::PropertiesFile::Options {}));
+    {
+        Windows::ExportPage page (studio);
+        page.setFileType (Windows::ExportPage::FileType::wave);
+        CHECK_FALSE (page.artworkChoose.isVisible());
+        page.setFileType (Windows::ExportPage::FileType::flac);
+        CHECK (page.artworkChoose.isVisible());
+        CHECK (page.artworkName.getText() == "(none)");
+        CHECK_FALSE (page.artworkClear.isEnabled());
+        page.setArtwork (png);
+        CHECK (page.artworkName.getText() == "cover.png");
+        CHECK (page.getOptions().artwork == png);
+        page.setFileType (Windows::ExportPage::FileType::mp3);
+        CHECK (page.artworkChoose.isVisible());
+        CHECK (page.getOptions().artwork == png);
+        page.setFileType (Windows::ExportPage::FileType::wave);
+        CHECK (page.getOptions().artwork == juce::File());
+        page.setFileType (Windows::ExportPage::FileType::flac);
+        page.setArtwork (folder.getChildFile ("missing.png"));   // gone: no picture
+        CHECK (page.getArtwork() == juce::File());
+        page.setArtwork (png);
+        page.exportButton.onClick();   // keeps the choices (no onExport set)
+    }
+    {
+        Windows::ExportPage page (studio);
+        CHECK (page.getArtwork() == png);
+        page.artworkClear.onClick();
+        CHECK (page.getOptions().artwork == juce::File());
+    }
+    folder.deleteRecursively();
+}

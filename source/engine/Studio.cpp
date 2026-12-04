@@ -10090,6 +10090,14 @@ namespace pr7s
             error = "There's nothing to export: the range is empty.";
             return false;
         }
+        // (0.313.0) The artwork read first: a picture that can't be read stops the export before anything's written.
+        Artwork artwork;
+        if (options.artwork != juce::File() && options.fileType != ExportOptions::FileType::wave)
+        {
+            artwork = loadArtwork (options.artwork, error);
+            if (artwork.isEmpty())
+                return false;
+        }
         engine.setEditorSolo (0);   // (0.78.0: the MIDI editor's SOLO never reaches a render)
         auto job = std::make_unique<ExportJob>();
         job->file = destination;
@@ -10105,7 +10113,7 @@ namespace pr7s
             using Type = ExportOptions::FileType;
             const auto channels = options.mono ? 1 : 2;
             if (options.fileType == Type::mp3)   // (0.200.0) LAME: floats in, the bit rate and tags as chosen
-                job->writer = makeMp3Writer (stream, rate, channels, options.mp3);
+                job->writer = makeMp3Writer (stream, rate, channels, options.mp3, &artwork);
             else if (options.fileType == Type::flac)   // (0.200.0) FLAC is whole numbers: 16 or 24-bit (32-bit float asked: 24)
                 job->writer = juce::FlacAudioFormat().createWriterFor (stream, juce::AudioFormatWriterOptions{}.withSampleRate (rate)
                                                                                                              .withNumChannels (channels)
@@ -10122,6 +10130,8 @@ namespace pr7s
             }
         }
         job->mono = options.mono;
+        if (options.fileType == ExportOptions::FileType::flac)
+            job->flacArtwork = std::move (artwork);
         if (job->writer == nullptr)
         {
             error = "Couldn't write " + destination.getFullPathName();
@@ -10288,6 +10298,12 @@ namespace pr7s
             engine.setNonRealtime (false);
         if (! job->finished)
             job->file.deleteFile();
+        else if (! job->flacArtwork.isEmpty())   // (0.313.0) JUCE's FLAC writer has no pictures: added to the finished file
+        {
+            juce::String problem;
+            if (! addFlacPicture (job->file, job->flacArtwork, problem))
+                SessionLog::note ("  Artwork: " + problem);
+        }
         // Everything as it was.
         if (! juce::approximatelyEqual (engine.getSampleRate(), job->previousRate))
             engine.prepare (job->previousRate, job->previousBlockSize);

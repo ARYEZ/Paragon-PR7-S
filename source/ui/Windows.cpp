@@ -349,7 +349,7 @@ namespace Windows
 
         // (0.200.0, the owner asked, after the manual's File Type) WAVE, FLAC, MP3: each one's own options.
         for (auto* label : { &typeLabel, &levelLabel, &bitRateLabel, &titleLabel, &artistLabel, &albumLabel, &yearLabel,
-                             &genreLabel, &trackLabel, &commentLabel })
+                             &genreLabel, &trackLabel, &commentLabel, &artworkLabel })
         {
             label->setFont (font (13.0f));
             label->setColour (juce::Label::textColourId, ParagonColours::textDim);
@@ -365,6 +365,7 @@ namespace Windows
         genreLabel.setText ("GENRE", juce::dontSendNotification);
         trackLabel.setText ("TRACK", juce::dontSendNotification);
         commentLabel.setText ("COMMENT", juce::dontSendNotification);
+        artworkLabel.setText ("ARTWORK", juce::dontSendNotification);
         typeLabel.setVisible (true);
         fileType.addItem ("WAVE (.wav): as it is, nothing taken away (the biggest)", 1);
         fileType.addItem ("FLAC (.flac): lossless, about half a WAV's size", 2);
@@ -411,6 +412,36 @@ namespace Windows
         id3.onClick = [this] { refreshType(); };
         for (auto* box : { &flacBits, &flacLevel, &mp3Rate, &mp3BitRate, &genre })
             addChildComponent (*box);
+        // (0.313.0) ARTWORK: the picture's name (and a small copy of it), CHOOSE..., CLEAR; kept as last time.
+        artworkName.setFont (font (15.0f, juce::Font::plain));
+        artworkName.setColour (juce::Label::textColourId, ParagonColours::text);
+        addChildComponent (artworkName);
+        for (auto* button : { &artworkChoose, &artworkClear })
+        {
+            button->setColour (juce::TextButton::buttonColourId, juce::Colour (0xff151217));
+            button->setColour (juce::TextButton::textColourOffId, ParagonColours::text);
+            addChildComponent (*button);
+        }
+        artworkChoose.setTooltip ("A picture (JPEG, PNG or GIF) for the file's front cover: players, phones and stores show it. "
+                                  "Pictures over 3000 pixels are made smaller.");
+        artworkChoose.onClick = [this]
+        {
+            artworkChooser = std::make_unique<juce::FileChooser> ("Choose the artwork", artworkFile.existsAsFile() ? artworkFile
+                                                                                                                  : juce::File::getSpecialLocation (juce::File::userPicturesDirectory),
+                                                                  "*.jpg;*.jpeg;*.png;*.gif");
+            juce::Component::SafePointer<ExportPage> page (this);
+            artworkChooser->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles,
+                                         [page] (const juce::FileChooser& chooser)
+                                         {
+                                             if (page != nullptr && chooser.getResult() != juce::File())
+                                                 page->setArtwork (chooser.getResult());
+                                         });
+        };
+        artworkClear.onClick = [this] { setArtwork ({}); };
+        if (settings != nullptr && settings->getValue ("exportArtwork").isNotEmpty())
+            setArtwork (juce::File (settings->getValue ("exportArtwork")));
+        else
+            setArtwork ({});
         auto kept = settings != nullptr ? pr7s::Mp3Settings::fromString (settings->getValue ("exportMp3")) : pr7s::Mp3Settings {};
         // The title is the song's (a new song each time); the rest as last time. The track number isn't kept.
         kept.title = studio.getFile() != juce::File() ? studio.getFile().getFileNameWithoutExtension() : juce::String();
@@ -544,8 +575,12 @@ namespace Windows
                                     (juce::Component*) &yearLabel, (juce::Component*) &genreLabel, (juce::Component*) &trackLabel,
                                     (juce::Component*) &commentLabel })
             c->setVisible (tags);
+        for (juce::Component* c : { (juce::Component*) &artworkLabel, (juce::Component*) &artworkName,
+                                    (juce::Component*) &artworkChoose, (juce::Component*) &artworkClear })
+            c->setVisible (! wave);   // (0.313.0) FLAC and MP3 carry a picture
         const auto channels = isChannelsMode();
-        const auto rows = (flac ? 1 : 0) + (mp3 ? 1 : 0) + (tags ? 4 : 0);   // over WAVE's
+        const auto rows = (flac ? 1 : 0) + (mp3 ? 1 : 0) + (tags ? 4 : 0) + (wave ? 0 : 2);   // over WAVE's (ARTWORK: two)
+        repaint();
         setSize (640, 372 + rows * 38 + (channels ? 34 : 0) + (listHeight > 0 ? listHeight + 10 : 0));
         exportButton.setEnabled (canExport());
         resized();
@@ -555,6 +590,18 @@ namespace Windows
     {
         fileType.setSelectedId ((int) type, juce::dontSendNotification);
         refreshType();
+    }
+
+    void ExportPage::setArtwork (const juce::File& file)
+    {
+        // A file that's gone (or isn't a picture) is left out, as no picture.
+        artworkThumb = file.existsAsFile() ? juce::ImageFileFormat::loadFrom (file) : juce::Image();
+        artworkFile = artworkThumb.isValid() ? file : juce::File();
+        if (artworkThumb.isValid())
+            artworkThumb = artworkThumb.rescaled (56, 56, juce::Graphics::highResamplingQuality);
+        artworkName.setText (artworkFile != juce::File() ? artworkFile.getFileName() : juce::String ("(none)"), juce::dontSendNotification);
+        artworkClear.setEnabled (artworkFile != juce::File());
+        repaint();
     }
 
     void ExportPage::setMp3Settings (const pr7s::Mp3Settings& m)
@@ -640,6 +687,8 @@ namespace Windows
         m.genre = genre.getSelectedId() == 1 ? juce::String() : genre.getText().trim();
         m.track = track.getText().trim();
         m.comment = comment.getText().trim();
+        if (type != FileType::wave)
+            options.artwork = artworkFile;   // (0.313.0)
         return options;
     }
 
@@ -673,6 +722,7 @@ namespace Windows
             settings->setValue ("exportFlacBits", flacBits.getSelectedId());
             settings->setValue ("exportFlacLevel", flacLevel.getSelectedId() - 1);
             settings->setValue ("exportMp3", getOptions().mp3.toString());
+            settings->setValue ("exportArtwork", artworkFile.getFullPathName());   // (0.313.0)
             settings->saveIfNeeded();
         }
     }
@@ -723,6 +773,19 @@ namespace Windows
             if (type == FileType::flac)
                 labelled (row (28), levelLabel, flacLevel);
         }
+        artworkThumbArea = {};
+        if (type != FileType::wave)   // (0.313.0) ARTWORK: the small picture, its name, CHOOSE..., CLEAR (two rows' height)
+        {
+            auto r = row (66);
+            artworkLabel.setBounds (r.removeFromLeft (110).removeFromTop (28));
+            artworkThumbArea = r.removeFromLeft (66);
+            r.removeFromLeft (10);
+            auto keys = r.removeFromBottom (28);
+            artworkChoose.setBounds (keys.removeFromLeft (110));
+            keys.removeFromLeft (8);
+            artworkClear.setBounds (keys.removeFromLeft (80));
+            artworkName.setBounds (r.removeFromTop (28));
+        }
         {
             auto r = row (24).withTrimmedLeft (106);
             click.setBounds (r.removeFromLeft (r.getWidth() / 2));
@@ -748,6 +811,16 @@ namespace Windows
     void ExportPage::paint (juce::Graphics& g)
     {
         g.fillAll (windowColour);
+        if (! artworkThumbArea.isEmpty())   // (0.313.0) the chosen picture, or an empty frame
+        {
+            const auto box = artworkThumbArea.toFloat().reduced (1.0f);
+            g.setColour (juce::Colour (0xff151217));
+            g.fillRoundedRectangle (box, 4.0f);
+            if (artworkThumb.isValid())
+                g.drawImage (artworkThumb, box.reduced (4.0f), juce::RectanglePlacement::centred);
+            g.setColour (ParagonColours::textDim.withAlpha (0.5f));
+            g.drawRoundedRectangle (box, 4.0f, 1.0f);
+        }
     }
 
     //==========================================================================

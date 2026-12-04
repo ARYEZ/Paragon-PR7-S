@@ -139,8 +139,10 @@ namespace pr7s
     }
 
     std::unique_ptr<juce::AudioFormatWriter> makeMp3Writer (std::unique_ptr<juce::OutputStream>& stream, double sampleRate,
-                                                            int numChannels, const Mp3Settings& settings)
+                                                            int numChannels, const Mp3Settings& settings,
+                                                            const Artwork* artwork)
     {
+        const auto withArt = artwork != nullptr && ! artwork->isEmpty();
         if (stream == nullptr || sampleRate < 1000.0 || numChannels < 1 || numChannels > 2)
             return nullptr;
         auto* lame = lame_init();
@@ -175,9 +177,19 @@ namespace pr7s
             if (settings.track.isNotEmpty())
                 id3tag_set_track (lame, latin1 (settings.track).c_str());
         }
+        if (withArt)
+        {
+            if (! settings.id3)
+            {
+                id3tag_init (lame);
+                id3tag_v2_only (lame);   // the picture alone: no ID3 v1 tag at the end
+            }
+            if (id3tag_set_albumart (lame, static_cast<const char*> (artwork->data.getData()), artwork->data.getSize()) != 0)
+                return fail();
+        }
         if (lame_init_params (lame) < 0)
             return fail();
-        if (settings.id3)
+        if (settings.id3 || withArt)
         {
             std::vector<unsigned char> v2 (lame_get_id3v2_tag (lame, nullptr, 0));
             if (! v2.empty())

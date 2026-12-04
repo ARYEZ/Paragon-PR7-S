@@ -766,6 +766,25 @@ TEST_CASE ("Render the studio to a PNG", "[.][snapshot]")
             m.comment = "Mixed in Paragon PR7-S";
             page.setMp3Settings (m);
         }
+        // (0.313.0) A cover picked for FLAC and MP3.
+        if (page.getFileType() != Windows::ExportPage::FileType::wave)
+        {
+            juce::Image cover (juce::Image::RGB, 300, 300, true);
+            {
+                juce::Graphics cg (cover);
+                cg.setGradientFill (juce::ColourGradient (juce::Colour (0xffde0639), 0, 0, juce::Colour (0xffcd6619), 300, 300, false));
+                cg.fillAll();
+                cg.setColour (juce::Colour (0xff120f13));
+                cg.fillEllipse (60, 60, 180, 180);
+            }
+            const auto coverFile = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("Demo Song cover.png");
+            coverFile.deleteFile();
+            {
+                juce::FileOutputStream out (coverFile);
+                juce::PNGImageFormat().writeImageToStream (cover, out);
+            }
+            page.setArtwork (coverFile);
+        }
         const auto pageImage = page.createComponentSnapshot (page.getLocalBounds(), true, scale);
         juce::Graphics g (image);
         g.fillAll (juce::Colours::black.withAlpha (0.45f));

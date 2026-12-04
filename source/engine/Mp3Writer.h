@@ -1,6 +1,7 @@
 #pragma once
 
 #include <juce_audio_formats/juce_audio_formats.h>
+#include "Artwork.h"
 
 #include <memory>
 #include <vector>
@@ -33,7 +34,9 @@ namespace pr7s
 
     // An MP3 writer at `sampleRate` in (any rate: LAME resamples as asked), 1 or 2 channels; null if
     // LAME refuses the settings or the stream isn't seekable (the Info tag is written over the first
-    // frame at the end). Takes the stream when it succeeds. Write floats (-1 to 1).
+    // frame at the end). Takes the stream when it succeeds. Write floats (-1 to 1). `artwork` (0.313.0):
+    // the front cover in the ID3 v2 tag (an APIC frame); with no ID3 tag chosen, a v2 tag holding only it.
     std::unique_ptr<juce::AudioFormatWriter> makeMp3Writer (std::unique_ptr<juce::OutputStream>& stream, double sampleRate,
-                                                            int numChannels, const Mp3Settings&);
+                                                            int numChannels, const Mp3Settings&,
+                                                            const Artwork* artwork = nullptr);
 }
