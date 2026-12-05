@@ -2,6 +2,18 @@
 
 Each version's notes appear on its GitHub Release page.
 
+## 0.319.0
+
+**More harmony layers on LEAD GUITAR** (you asked: "like a sixth above the riff"). Five more, after 0.318.0's. Like the others they follow whatever riff the GUITAR lane plays, and they're offered after every section type's own lead options.
+
+- **SIXTH ABOVE THE RIFF:** the riff as single notes a sixth higher, the key's own sixth over each note (minor or major, whichever is in the key there). Sweeter and more open than the third.
+- **TWIN SIXTHS:** the riff on LEAD GUITAR's first track and the sixth above it on its second. On your two Octave Guitar tracks that's a twin-guitar harmony in sixths; on one track you hear both.
+- **FOURTH ABOVE THE RIFF:** the riff a fourth higher (on the one note of the key without a plain fourth, its sharp fourth). Hollow, the old-metal sound.
+- **TENTH ABOVE THE RIFF:** the third above the riff an octave higher: the harmony floating well over the wall of guitars.
+- **THIRD AND FIFTH ABOVE THE RIFF:** both together on every note: a three-voice harmony stacked on the riff.
+
+The LEAD lane's OCTAVE LAYER tone is chosen for these too. Checked by tests (every note the right interval, in the key where the riff is); not heard here.
+
 ## 0.318.0
 
 **More octave ideas on LEAD GUITAR** (you asked: "like a harmony a third above the riff"). Five more layers, after the four from 0.317.0. Each follows whatever riff the GUITAR lane plays, as those do, and they're offered after every section type's own lead options too.

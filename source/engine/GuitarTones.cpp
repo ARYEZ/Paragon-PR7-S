@@ -104,7 +104,7 @@ namespace pr7s
                 comp (s, classic, -18.0f, 2.5f, 1.0f);
                 reverb (s, room, 0.3f, 0.1f, 5.0f);
                 add ("OCTAVE LAYER", "Evened out with a small room and no echo: octave shapes stay locked to the riff under them",
-                     P::lead, s, { "double", "third", "fifth" });
+                     P::lead, s, { "double", "third", "fifth", "sixth", "fourth", "tenth" });
             }
             {
                 auto s = base (false);

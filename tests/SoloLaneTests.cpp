@@ -390,5 +390,78 @@ TEST_CASE ("0.318.0: the harmony layers: a third and a fifth above the riff, twi
             CHECK (ringing.count (beat) == 1);
         }
     }
-    CHECK (composerStyleCount (ComposerLayer::lead) == leadLineCount + 9);
+    CHECK (composerStyleCount (ComposerLayer::lead) >= leadLineCount + 9);
+}
+
+TEST_CASE ("0.319.0: a sixth, a fourth, a tenth, twin sixths, a third and a fifth above the riff", "[composer][octavelayers]")
+{
+    const auto spans = soloSpans();
+    ComposerContext c;
+    ComposerState s;
+    s.lane (ComposerLayer::lead).on = true;
+    const auto hits = hitsOf (composeLayer (ComposerLayer::guitar, s, spans, c));
+    REQUIRE (hits.size() > 8);
+    const auto& key = spans.front().key;
+    const auto layer = [&] (const juce::String& name)
+    {
+        REQUIRE (octaveLayerNames().indexOf (name) >= 0);
+        auto t = s;
+        t.lane (ComposerLayer::lead).style = leadLineCount + octaveLayerNames().indexOf (name);
+        return composeLayer (ComposerLayer::lead, t, spans, c);
+    };
+    const auto starts = [] (const std::vector<LineNote>& notes)
+    {
+        std::map<double, std::vector<LineNote>> at;
+        for (const auto& n : notes)
+            at[n.beat].push_back (n);
+        return at;
+    };
+    const auto doubled = starts (playedOf (layer ("OCTAVE DOUBLE")));
+    // One note a hit, a sixth / a fourth / a tenth over the double's low note, in the key wherever the riff is.
+    for (const auto& [name, sizes] : std::vector<std::pair<juce::String, std::pair<int, int>>> {
+             { "SIXTH ABOVE THE RIFF", { 8, 9 } }, { "FOURTH ABOVE THE RIFF", { 5, 6 } }, { "TENTH ABOVE THE RIFF", { 15, 16 } } })
+    {
+        INFO (name);
+        const auto idea = layer (name);
+        CHECK (isOctaveLayerStyle (idea.style));
+        const auto at = starts (playedOf (idea));
+        CHECK (at.size() == hits.size());
+        for (const auto& [beat, notes] : at)
+        {
+            REQUIRE (notes.size() == 1);
+            REQUIRE (doubled.count (beat) == 1);
+            const auto low = doubled.at (beat).front().pitch;
+            const auto interval = notes[0].pitch - low;
+            CHECK ((interval == sizes.first || interval == sizes.second));
+            if (isPitchClassInKey (low % 12, key))
+                CHECK (isPitchClassInKey (notes[0].pitch % 12, key));
+        }
+    }
+    // Twin sixths: the riff's note on the first track, the sixth as the second track's.
+    {
+        const auto twin = layer ("TWIN SIXTHS");
+        std::map<double, int> first, second;
+        for (const auto& n : twin.notes)
+            if (! n.keyswitch)
+                (n.harmony ? second : first)[n.beat] = n.pitch;
+        CHECK (first.size() == hits.size());
+        CHECK (second.size() == hits.size());
+        for (const auto& [beat, pitch] : second)
+        {
+            REQUIRE (first.count (beat) == 1);
+            const auto interval = pitch - first.at (beat);
+            CHECK ((interval == 8 || interval == 9));
+        }
+    }
+    // A third and a fifth together on every hit.
+    for (const auto& [beat, notes] : starts (playedOf (layer ("THIRD AND FIFTH ABOVE THE RIFF"))))
+    {
+        REQUIRE (notes.size() == 2);
+        REQUIRE (doubled.count (beat) == 1);
+        const auto low = doubled.at (beat).front().pitch;
+        const auto lower = juce::jmin (notes[0].pitch, notes[1].pitch) - low, upper = juce::jmax (notes[0].pitch, notes[1].pitch) - low;
+        CHECK ((lower == 3 || lower == 4));
+        CHECK ((upper == 6 || upper == 7));
+    }
+    CHECK (composerStyleCount (ComposerLayer::lead) == leadLineCount + 14);
 }

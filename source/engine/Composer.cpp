@@ -61320,7 +61320,10 @@ namespace pr7s
         static const juce::StringArray names { "OCTAVE DOUBLE", "HIGH OCTAVE DOUBLE", "OCTAVES ON THE RINGING HITS", "OCTAVES ON THE ACCENTS, RUNG",
                                                // (0.318.0, the owner: "add more octave ideas like a harmony a third above the riff")
                                                "THIRD ABOVE THE RIFF", "THIRD ABOVE, IN OCTAVES", "FIFTH ABOVE THE RIFF", "TWIN THIRDS",
-                                               "HIGH POWER CHORDS ON THE RINGING HITS" };
+                                               "HIGH POWER CHORDS ON THE RINGING HITS",
+                                               // (0.319.0, the owner: "add more octave ideas like a sixth above the riff")
+                                               "SIXTH ABOVE THE RIFF", "TWIN SIXTHS", "FOURTH ABOVE THE RIFF", "TENTH ABOVE THE RIFF",
+                                               "THIRD AND FIFTH ABOVE THE RIFF" };
         return names;
     }
 
@@ -61359,7 +61362,12 @@ namespace pr7s
             "The third above the riff as octave shapes: the harmony doubled an octave up",
             "The riff a fifth higher (the key's own fifth over each note), single notes: a darker, heavier harmony",
             "The riff on the lane's first track and the third above it on its second: a twin-guitar harmony across your two octave tracks",
-            "The riff's ringing hits as high power chords (root, fifth and octave over the low string's octave), rung to the next" };
+            "The riff's ringing hits as high power chords (root, fifth and octave over the low string's octave), rung to the next",
+            "The riff a sixth higher (the key's own sixth over each note), single notes: a sweet, open harmony",
+            "The riff on the lane's first track and the sixth above it on its second: a twin-guitar harmony in sixths",
+            "The riff a fourth higher (the key's own fourth, its sharp fourth where the plain one isn't in the key): a hollow, old-metal harmony",
+            "The third above the riff an octave higher (a tenth), single notes: a harmony floating well over the wall",
+            "The third and the fifth above the riff together: a three-voice harmony stacked on each note" };
         LineIdea out { LineIdea::Part::lead, name.substring (0, 1) + name.substring (1).toLowerCase(), descriptions[kind], {} };
         if (spans.empty())
             return out;
@@ -61409,7 +61417,9 @@ namespace pr7s
         }
         const auto isOpen = [] (const Hit& h) { return GuitarVelocity::midiOf (h.velocity) >= 60; };
         std::vector<Hit> kept;
-        if (kind == 0 || kind == 1 || (kind >= 4 && kind <= 7))
+        // (0.319.0) Every hit, each with its own length: the plain doubles and the harmonies (not the ringing or accent kinds).
+        const auto everyHit = kind <= 1 || (kind >= 4 && kind != 8);
+        if (everyHit)
             kept = hits;
         else if (kind == 2 || kind == 8)
         {
@@ -61451,7 +61461,7 @@ namespace pr7s
             const auto next = i + 1 < kept.size() ? kept[i + 1].beat : end;
             double length;
             float velocity;
-            if (kind <= 1 || (kind >= 4 && kind <= 7))
+            if (everyHit)
             {
                 length = h.length;
                 velocity = isOpen (h) ? GuitarVelocity::of (velocities.open (GuitarVelocity::midiOf (h.velocity))) : GuitarVelocity::of (velocities.muteLoose);
@@ -61476,6 +61486,17 @@ namespace pr7s
                 case 7:
                     add (h.beat, length, low, velocity);
                     add (h.beat, length, inKeyOver (low, h.beat, 3, 4), velocity, true);   // (the lane's second track)
+                    break;
+                case 9: add (h.beat, length, inKeyOver (low, h.beat, 8, 9), velocity); break;
+                case 10:
+                    add (h.beat, length, low, velocity);
+                    add (h.beat, length, inKeyOver (low, h.beat, 8, 9), velocity, true);   // (the lane's second track)
+                    break;
+                case 11: add (h.beat, length, inKeyOver (low, h.beat, 5, 6), velocity); break;
+                case 12: add (h.beat, length, inKeyOver (low, h.beat, 3, 4) + 12, velocity); break;
+                case 13:
+                    add (h.beat, length, inKeyOver (low, h.beat, 3, 4), velocity);
+                    add (h.beat, length, inKeyOver (low, h.beat, 7, 6), velocity);
                     break;
                 case 8:
                     add (h.beat, length, low, velocity);
