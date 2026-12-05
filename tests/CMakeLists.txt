@@ -118,6 +118,7 @@ add_executable(ParagonPR7STests
     DroningBandTests.cpp
     SongSectionTests.cpp
     FreeSectionTests.cpp
+    ArrangeOnlyTests.cpp
     BlueprintDumpTests.cpp
     BlueprintFeelTests.cpp
     BlueprintBuildTests.cpp

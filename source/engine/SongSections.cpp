@@ -80,6 +80,8 @@ namespace pr7s
             xml->setAttribute ("oneKey", false);
         if (draft)
             xml->setAttribute ("draft", true);
+        if (arrangeOnly)
+            xml->setAttribute ("arrangeOnly", true);
         for (const auto& b : blocks)
         {
             auto* e = xml->createNewChildElement ("Section");
@@ -119,6 +121,7 @@ namespace pr7s
         s.songKey = juce::jlimit (-1, 29, xml.getIntAttribute ("songKey", -1));
         s.oneKey = xml.getBoolAttribute ("oneKey", true);
         s.draft = xml.getBoolAttribute ("draft");
+        s.arrangeOnly = xml.getBoolAttribute ("arrangeOnly");
         auto running = 0;   // (before 0.283.0 blocks lay end to end from bar 1: no "start")
         for (auto* e : xml.getChildWithTagNameIterator ("Section"))
         {

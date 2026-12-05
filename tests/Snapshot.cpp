@@ -376,6 +376,8 @@ TEST_CASE ("Render the studio to a PNG", "[.][snapshot]")
             studio.moveSongSectionTo (8, studio.getSongSections().blocks[8].firstBar + 8);
             studio.moveSongSectionTo (1, 0);
         }
+        if (juce::SystemStats::getEnvironmentVariable ("PARAGON_SNAPSHOT_SECTIONS", {}) == "arrange")
+            studio.setArrangeOnly (true);   // (0.320.0) ARRANGE ONLY lit, the row read "SECTIONS: ARRANGE"
         view.getArrangeView().zoomTo (0.0, studio.getSongSectionPlaces().back().end);
     }
     // PARAGON_SNAPSHOT_INFOLINE=1 (0.37.0, with PARAGON_SNAPSHOT_AUTOMATION): three of the lead's volume points selected (the info line shows them).

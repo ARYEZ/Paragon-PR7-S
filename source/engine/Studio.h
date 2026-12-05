@@ -735,11 +735,12 @@ namespace pr7s
         // in it; off, a block can have its own key (setSongSectionKey moves only that block's music, and its linked
         // copies'). The chord track's key strip follows (a scale at each block whose key differs from the one before).
         Key getSongKey() const;
-        void setSongKey (const Key&);
+        // (0.320.0) moveMusic false: the key only (the chord lane's chords and every note stay as written).
+        void setSongKey (const Key&, bool moveMusic = true);
         bool isOneKey() const noexcept { return project.songSections.oneKey; }
         void setOneKey (bool);                             // on again: every block back in the song's key
         Key getSongSectionKey (int index) const;           // the block's key (the song's in one-key songs)
-        void setSongSectionKey (int index, const Key&);    // one-key songs: the song's key
+        void setSongSectionKey (int index, const Key&, bool moveMusic = true);    // one-key songs: the song's key
         // A new chord at `beat`: the best that could follow the chord before (else the key's I).
         Chord suggestChordAt (double beat) const;
         // The chords (or those at these indices) as a MIDI part, voiced with the least
@@ -1553,6 +1554,7 @@ namespace pr7s
         // tracks are found by ARCHITECT TRACKS' names (else made). One change (adding a track is a step of its own, as
         // BUILD's). The blocks built (0: no chords in the row).
         int buildSongSections (const Blueprint* = nullptr, juce::uint32 seed = 1);
+        int labelSongSection (const juce::String& name, int bars, int bar);   // (0.320.0: ARRANGE ONLY's new block)
         // A block built again with a new take on every lane that's on (its recipe's types and options kept; the drums
         // a new library groove from the ones that fit), its linked copies too. An unbuilt block is built as
         // buildSongSections would. One undo step. False: no such block, or no chords in it.
@@ -1568,6 +1570,9 @@ namespace pr7s
         bool acceptSongSections (bool keepOwnNotes, juce::String& report);
         void cancelSongSectionsDraft();
         bool isSectionsDraft() const noexcept { return project.songSections.draft; }
+        // (0.320.0) ARRANGE ONLY (SongSections::arrangeOnly): an undo step.
+        void setArrangeOnly (bool on);
+        bool isArrangeOnly() const noexcept { return project.songSections.arrangeOnly; }
         bool splitDraftSection (int index, int atBar);      // the block cut at that bar (a draft only)
         bool joinDraftSection (int index);                  // the block and the next one (a draft only; 64 bars at most)
         void setTracksKeepOwnNotes (const std::vector<int>& ids, bool keep);   // (an undo step)

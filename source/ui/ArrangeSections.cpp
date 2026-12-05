@@ -547,7 +547,7 @@ bool ArrangeView::sectionDoubleClick (const juce::MouseEvent& event)
     }
     if (hit >= 0)
     {
-        if (onOpenSection)
+        if (onOpenSection && ! studio.isArrangeOnly())   // (0.320.0) arrange only: the blocks are labels
             onOpenSection (hit);
         return true;
     }
@@ -686,7 +686,8 @@ void ArrangeView::showSectionMenu (int index)
     {
         const auto& b = blocks[(size_t) index];
         menu.addSectionHeader (pr7s::sectionLabel (blocks, index).toUpperCase() + ": " + juce::String (b.bars) + " BARS");
-        menu.addItem (1, "Open in the Architect (double-click)", onOpenSection != nullptr);
+        const auto labels = studio.isArrangeOnly();   // (0.320.0) blocks are only labels over the music
+        menu.addItem (1, "Open in the Architect (double-click)", onOpenSection != nullptr && ! labels);
         // (0.94.0, the owner's section types) What kind of section it is: sets what every instrument does.
         juce::PopupMenu types;
         types.addItem (typeItems, juce::String (pr7s::standardSectionType) + "  (every lane its own styles)", true, b.type.isEmpty());
@@ -707,7 +708,7 @@ void ArrangeView::showSectionMenu (int index)
             if (count > 0)
                 types.addSubMenu (group + " (" + juce::String (count) + ")", sub, true, nullptr, holds);
         }
-        menu.addSubMenu ("Type: " + (b.type.isNotEmpty() ? b.type : juce::String (pr7s::standardSectionType)), types, ! kinds.empty());
+        menu.addSubMenu ("Type: " + (b.type.isNotEmpty() ? b.type : juce::String (pr7s::standardSectionType)), types, ! kinds.empty() && ! labels);
         // (0.104.0) How it hands over to the next block.
         juce::PopupMenu transitions;
         {
@@ -730,7 +731,7 @@ void ArrangeView::showSectionMenu (int index)
                     transitions.addSubMenu (group + " (" + juce::String (count) + ")", sub, true, nullptr, holds);
             }
         }
-        menu.addSubMenu ("Into the Next: " + (b.transition.isNotEmpty() ? b.transition : juce::String (pr7s::noTransition)), transitions);
+        menu.addSubMenu ("Into the Next: " + (b.transition.isNotEmpty() ? b.transition : juce::String (pr7s::noTransition)), transitions, ! labels);
         juce::PopupMenu rename, length, before, after;
         for (int i = 0; i < names.size(); ++i)
         {
@@ -744,14 +745,14 @@ void ArrangeView::showSectionMenu (int index)
             length.addItem (500 + b.bars, juce::String (b.bars) + " bars", true, true);
         length.addItem (4, "Other...");
         menu.addSubMenu ("Section", rename);
-        menu.addSubMenu ("Length (shorter: choose the bars to keep; longer: what follows moves)", length);
+        menu.addSubMenu (labels ? "Length (only its end moves; the music stays)" : "Length (shorter: choose the bars to keep; longer: what follows moves)", length);
         menu.addSubMenu ("Insert an Empty Section Before", before);
         menu.addSubMenu ("Insert an Empty Section After", after);
         menu.addItem (2, "Duplicate (a linked copy after it: edit one, both change)");
         menu.addItem (7, "Duplicate as Its Own Copy (not linked)");
         menu.addItem (8, "Unlink (its own from now on; its music stays)", b.link > 0);
         menu.addItem (3, "Set the Locators to It");
-        menu.addItem (5, "Delete (and its music; what follows moves up)");
+        menu.addItem (5, labels ? "Delete (only the block; the music stays)" : "Delete (and its music; what follows moves up)");
         menu.addSeparator();
     }
     juce::PopupMenu atEnd;
@@ -760,6 +761,7 @@ void ArrangeView::showSectionMenu (int index)
     menu.addSubMenu ("Add a Section at the End", atEnd);
     menu.addItem (9, "Blueprints... (a song's layout to start from)", onBlueprints != nullptr);
     menu.addItem (10, "Find the Sections in This Song... (from its drum MIDI and riffs)", onFindSections != nullptr);
+    menu.addItem (11, "Arrange Only (blocks are labels: chords and notes never rewritten)", true, studio.isArrangeOnly());
     menu.addItem (6, "Hide the Sections Row (its blocks stay)");
     menu.showMenuAsync (juce::PopupMenu::Options(), [safe = juce::Component::SafePointer<ArrangeView> (this), index] (int chosen)
     {
@@ -773,6 +775,8 @@ void ArrangeView::showSectionMenu (int index)
             safe->onBlueprints();
         else if (chosen == 10 && safe->onFindSections)
             safe->onFindSections();
+        else if (chosen == 11)
+            studio.setArrangeOnly (! studio.isArrangeOnly());
         else if (chosen == 2)
         {
             if (studio.duplicateSongSection (index))
@@ -792,7 +796,7 @@ void ArrangeView::showSectionMenu (int index)
         }
         else if (chosen == 4)
         {
-            auto* box = new FamilyAlertWindow ("Section Length", "Its length in bars (1 to 64). What follows it moves.", juce::MessageBoxIconType::NoIcon);
+            auto* box = new FamilyAlertWindow ("Section Length", studio.isArrangeOnly() ? "Its length in bars (1 to 64). Only its end moves." : "Its length in bars (1 to 64). What follows it moves.", juce::MessageBoxIconType::NoIcon);
             box->addTextEditor ("bars", juce::String (studio.getSongSections().blocks[(size_t) index].bars), "BARS");
             box->addButton ("OK", 1, juce::KeyPress (juce::KeyPress::returnKey));
             box->addButton ("Cancel", 0, juce::KeyPress (juce::KeyPress::escapeKey));
@@ -876,7 +880,7 @@ void ArrangeView::chooseSectionBars (int index, int bars)
         return;
     bars = juce::jlimit (pr7s::leastSectionBars, pr7s::mostSectionBars, bars);
     const auto& b = blocks[(size_t) index];
-    if (bars >= b.bars)
+    if (bars >= b.bars || studio.isArrangeOnly())   // (0.320.0) arrange only: just the end moves
     {
         cancelKeep();
         studio.setSongSectionBars (index, bars);

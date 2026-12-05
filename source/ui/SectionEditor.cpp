@@ -304,6 +304,12 @@ void SectionEditor::refresh()
         if (kinds[(size_t) i].name == b.type)
             typeId = i + 2;
     typeBox.setSelectedId (typeId, juce::dontSendNotification);
+    {
+        // (0.320.0) Arrange only: the blocks are labels, so nothing here writes music.
+        const auto labels = studio.isArrangeOnly();
+        for (auto* c : std::initializer_list<juce::Component*> { &typeBox, &transitionBox, &rollMusicKey, &openKey })
+            c->setEnabled (! labels);
+    }
     lengthBox.clear (juce::dontSendNotification);
     auto hasOwn = false;
     for (const auto bars : lengthChoices)
@@ -392,7 +398,7 @@ void SectionEditor::setTransition (const juce::String& name)
 
 void SectionEditor::setSongKey (const pr7s::Key& key)
 {
-    studio.setSongSectionKey (getIndex(), key);   // (0.114.0: one-key songs: the whole song moves into it)
+    studio.setSongSectionKey (getIndex(), key, ! studio.isArrangeOnly());   // (0.320.0) arrange only: the chords and notes stay   // (0.114.0: one-key songs: the whole song moves into it)
     refresh();
 }
 

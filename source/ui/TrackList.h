@@ -133,6 +133,7 @@ public:
     juce::Button* getAcceptSectionsButton();
     juce::Button* getCancelSectionsButton();
     void showSongKeyMenu();
+    juce::Button* getArrangeOnlyButton();   // (0.320.0)
 private:
     std::unique_ptr<ChordRow> chordRow;   // the chord track's (0.16.0), while it's shown
     std::vector<Timeline::Row> lastLayout;

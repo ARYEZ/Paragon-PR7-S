@@ -68,6 +68,13 @@ namespace pr7s
         // resized, split, joined and renamed without moving any music; ACCEPT then reads each block's key, chords
         // and riff (Studio::acceptSongSections).
         bool draft = false;
+        // (0.320.0, the owner: "add a section over a piece of music ... work like the arranger ... I don't actually
+        // have to have the chords affected") ARRANGE ONLY: the blocks are labels over music already written. A new
+        // block lies over the music without moving it, a block removed leaves its music, a length change moves only
+        // the block's edge; dragging and duplicating still carry the music (and the chord lane's chords) with the
+        // block. Chord changes never rewrite music, ARCHITECT doesn't build into the blocks, and types and
+        // transitions aren't used. One switch for the song; on for songs from the other DAW (the owner's).
+        bool arrangeOnly = false;
 
         int nextId() const noexcept;
         int totalBars() const noexcept;        // the last block's end bar (0.283.0; gaps counted)

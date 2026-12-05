@@ -958,7 +958,7 @@ public:
         key.getProperties().set (ParagonLookAndFeel::pedalButtonProperty, true);
         key.getProperties().set (ParagonLookAndFeel::menuArrowProperty, true);
         key.setWantsKeyboardFocus (false);
-        key.setTooltip ("The song's key: every part moves into it (chords, notes, what the Architect built). "
+        key.setTooltip ("The song's key: change it and move every part into it, or change the key only (the chord lane's chords and your notes stay as written). "
                         "ALL SECTIONS SYNCED TO ONE KEY (on to start with): untick it for key changes, then each block's own key in its editor (right-click a block)");
         key.onClick = [this] { showKeyMenu(); };
         addAndMakeVisible (key);
@@ -985,6 +985,14 @@ public:
         find.onClick = [this] { if (owner.onFindSections) owner.onFindSections(); };
         accept.onClick = [this] { if (owner.onAcceptSections) owner.onAcceptSections(); };
         cancel.onClick = [this] { owner.studio.cancelSongSectionsDraft(); };
+        // (0.320.0, the owner: "work like how the arranger worked ... I don't actually have to have the chords affected")
+        arrange.getProperties().set (ParagonLookAndFeel::pedalButtonProperty, true);
+        arrange.setWantsKeyboardFocus (false);
+        arrange.setTooltip ("Arrange only: the blocks just mark your music. New blocks lie over it without moving it, removing a block "
+                            "leaves its music, dragging and duplicating carry the music and its chords. Chords never rewrite music, "
+                            "the Architect doesn't build into the blocks, no section types. Click to switch it for this song");
+        arrange.onClick = [this] { owner.studio.setArrangeOnly (! owner.studio.isArrangeOnly()); };
+        addChildComponent (arrange);
         setTooltip ("The song's sections: drag a block to rearrange (its music goes with it), double-click one to open the Architect on it, right-click for its menu");
         refresh();
     }
@@ -999,20 +1007,40 @@ public:
             shownDraft = owner.studio.isSectionsDraft();
             resized();
         }
+        if ((bool) arrange.getProperties()["lit"] != owner.studio.isArrangeOnly())
+        {
+            arrange.getProperties().set ("lit", owner.studio.isArrangeOnly());
+            arrange.repaint();
+        }
         repaint();
     }
 
     void showKeyMenu()
     {
         juce::PopupMenu menu;
-        menu.addSectionHeader ("THE SONG'S KEY (EVERY PART MOVES INTO IT)");
         const auto& keys = pr7s::Key::all();
         const auto now = owner.studio.getSongKey();
-        juce::PopupMenu majors, minors;
-        for (size_t i = 0; i < keys.size(); ++i)
-            (keys[i].minor ? minors : majors).addItem (1 + (int) i, ChordUi::spokenKey (keys[i]).toUpperCase(), true, keys[i] == now);
-        menu.addSubMenu ("Major Keys", majors, true, nullptr, ! now.minor);
-        menu.addSubMenu ("Minor Keys", minors, true, nullptr, now.minor);
+        // (0.320.0) Two ways: every part moves into the key (ids 1..), or the key only: the chord lane's chords and
+        // every note stay as written (ids keyOnlyItems + 1..). ARRANGE ONLY lists the key-only way first.
+        const auto addKeys = [&] (int base, const juce::String& heading)
+        {
+            menu.addSectionHeader (heading);
+            juce::PopupMenu majors, minors;
+            for (size_t i = 0; i < keys.size(); ++i)
+                (keys[i].minor ? minors : majors).addItem (base + 1 + (int) i, ChordUi::spokenKey (keys[i]).toUpperCase(), true, keys[i] == now);
+            menu.addSubMenu ("Major Keys", majors, true, nullptr, ! now.minor);
+            menu.addSubMenu ("Minor Keys", minors, true, nullptr, now.minor);
+        };
+        if (owner.studio.isArrangeOnly())
+        {
+            addKeys (keyOnlyItems, "CHANGE THE KEY ONLY (KEEP THE CHORDS AND NOTES)");
+            addKeys (0, "CHANGE THE KEY AND MOVE THE MUSIC INTO IT");
+        }
+        else
+        {
+            addKeys (0, "CHANGE THE KEY AND MOVE THE MUSIC INTO IT");
+            addKeys (keyOnlyItems, "CHANGE THE KEY ONLY (KEEP THE CHORDS AND NOTES)");
+        }
         menu.addSeparator();
         menu.addItem (1000, "All Sections Synced to One Key", true, owner.studio.isOneKey());
         menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (key),
@@ -1025,10 +1053,14 @@ public:
                                     studio.setOneKey (! studio.isOneKey());
                                 else if (juce::isPositiveAndNotGreaterThan (chosen, (int) pr7s::Key::all().size()))
                                     studio.setSongKey (pr7s::Key::all()[(size_t) chosen - 1]);
+                                else if (juce::isPositiveAndNotGreaterThan (chosen - keyOnlyItems, (int) pr7s::Key::all().size()))
+                                    studio.setSongKey (pr7s::Key::all()[(size_t) (chosen - keyOnlyItems - 1)], false);
                             });
     }
 
     juce::TextButton& getKeyButton() noexcept { return key; }
+    juce::TextButton& getArrangeButton() noexcept { return arrange; }
+    static constexpr int keyOnlyItems = 2000;
 
     void paint (juce::Graphics& g) override
     {
@@ -1043,7 +1075,7 @@ public:
         g.setColour (ParagonColours::text);
         g.setFont (ParagonLookAndFeel::titleFont (14.0f));
         const auto bars = sections.totalBars();
-        g.drawFittedText ((sections.draft ? juce::String ("SECTIONS: DRAFT") : juce::String ("SECTIONS")) + (bars > 0 ? "  " + juce::String (bars) + " BARS" : juce::String()), nameArea.toNearestInt(),
+        g.drawFittedText ((sections.draft ? juce::String ("SECTIONS: DRAFT") : sections.arrangeOnly ? juce::String ("SECTIONS: ARRANGE") : juce::String ("SECTIONS")) + (bars > 0 ? "  " + juce::String (bars) + " BARS" : juce::String()), nameArea.toNearestInt(),
                           juce::Justification::centredLeft, 1, 0.7f);
     }
 
@@ -1055,6 +1087,7 @@ public:
         add.setVisible (! draft);
         accept.setVisible (draft);
         cancel.setVisible (draft);
+        arrange.setVisible (false);
         if (draft)
         {
             find.setVisible (false);
@@ -1076,6 +1109,11 @@ public:
         blueprints.setBounds (area.removeFromRight (blueprintWidth).withSizeKeepingCentre (blueprintWidth, juce::jmin (24, area.getHeight())));
         if (blueprintWidth > 0)
             area.removeFromRight (4);
+        const auto arrangeWidth = area.getWidth() >= 118 + 190 + 80 ? 118 : 0;   // (0.320.0)
+        arrange.setVisible (arrangeWidth > 0);
+        arrange.setBounds (area.removeFromRight (arrangeWidth).withSizeKeepingCentre (arrangeWidth, juce::jmin (24, area.getHeight())));
+        if (arrangeWidth > 0)
+            area.removeFromRight (4);
         const auto findWidth = area.getWidth() >= 112 + 190 + 80 ? 112 : 0;
         find.setVisible (findWidth > 0);
         find.setBounds (area.removeFromRight (findWidth).withSizeKeepingCentre (findWidth, juce::jmin (24, area.getHeight())));
@@ -1096,7 +1134,7 @@ public:
 private:
     TrackList& owner;
     juce::TextButton add { "+ SECTION" }, key, blueprints { "BLUEPRINTS" };
-    juce::TextButton find { "FIND SECTIONS" }, accept { "ACCEPT" }, cancel { "CANCEL" };
+    juce::TextButton find { "FIND SECTIONS" }, accept { "ACCEPT" }, cancel { "CANCEL" }, arrange { "ARRANGE ONLY" };
     bool shownDraft = false;
 public:
     juce::TextButton& getFindButton() noexcept { return find; }
@@ -1108,6 +1146,7 @@ private:
 
 juce::Button* TrackList::getSongKeyButton() { return sectionsRow != nullptr ? &sectionsRow->getKeyButton() : nullptr; }
 void TrackList::showSongKeyMenu() { if (sectionsRow != nullptr) sectionsRow->showKeyMenu(); }
+juce::Button* TrackList::getArrangeOnlyButton() { return sectionsRow != nullptr ? &sectionsRow->getArrangeButton() : nullptr; }
 juce::Button* TrackList::getFindSectionsButton() { return sectionsRow != nullptr ? &sectionsRow->getFindButton() : nullptr; }
 juce::Button* TrackList::getAcceptSectionsButton() { return sectionsRow != nullptr ? &sectionsRow->getAcceptButton() : nullptr; }
 juce::Button* TrackList::getCancelSectionsButton() { return sectionsRow != nullptr ? &sectionsRow->getCancelButton() : nullptr; }

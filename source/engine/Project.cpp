@@ -759,7 +759,7 @@ namespace pr7s
                 r->setAttribute ("notes", architectRiff->notes);
             }
         }
-        if (! songSections.shown || ! songSections.isEmpty())   // (0.103.0: shown by default; a hidden row is written)
+        if (! songSections.shown || ! songSections.isEmpty() || songSections.arrangeOnly)   // (0.103.0: shown by default; a hidden row is written)
             xml->addChildElement (songSections.toXml().release());   // (0.90.0)
         if (! signatureChanges.empty() || signatureTrackShown)
         {

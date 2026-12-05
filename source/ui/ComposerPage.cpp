@@ -565,7 +565,7 @@ void ComposerPage::refresh (bool rehear)
 
 std::optional<pr7s::SectionPlace> ComposerPage::getTargetPlace() const
 {
-    if (targetBlock <= 0)
+    if (targetBlock <= 0 || studio.isArrangeOnly())   // (0.320.0) arrange only: the blocks are labels, not targets
         return std::nullopt;
     return studio.getSongSectionPlace (studio.getSongSections().indexOf (targetBlock));
 }
@@ -573,7 +573,7 @@ std::optional<pr7s::SectionPlace> ComposerPage::getTargetPlace() const
 void ComposerPage::targetSection (int blockId)
 {
     const auto index = studio.getSongSections().indexOf (blockId);
-    if (index < 0)
+    if (index < 0 || studio.isArrangeOnly())   // (0.320.0)
         return;
     targetBlock = blockId;
     const auto& blocks = studio.getSongSections().blocks;
@@ -2263,7 +2263,7 @@ void ComposerPage::setSection (pr7s::DrumSection section)
 
 bool ComposerPage::usesSectionsRow() const
 {
-    return ! studio.getSongSections().blocks.empty();
+    return ! studio.getSongSections().blocks.empty() && ! studio.isArrangeOnly();   // (0.320.0)
 }
 
 void ComposerPage::aimAtSectionsRow()

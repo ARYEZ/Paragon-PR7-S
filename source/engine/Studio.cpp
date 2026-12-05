@@ -10937,6 +10937,7 @@ namespace pr7s
             return false;
         }
         unsavedAudioFolder = folder;
+        imported->project.songSections.arrangeOnly = true;   // (0.320.0: a song from the other DAW: its own music, ARRANGE ONLY)
         juce::String problems;
         openProject (std::move (imported->project), {}, problems);
 
@@ -14300,7 +14301,7 @@ namespace pr7s
         }
     }
 
-    void Studio::setSongKey (const Key& key)
+    void Studio::setSongKey (const Key& key, bool moveMusic)
     {
         const auto index = keyIndexOf (key);
         if (index < 0)
@@ -14308,7 +14309,11 @@ namespace pr7s
         const auto old = getSongKey();
         auto& sections = project.songSections;
         const auto places = getSongSectionPlaces();
-        if (sections.oneKey || places.empty())
+        if (! moveMusic)
+        {
+            // (0.320.0: the key only: the chord lane's chords and every note stay as written)
+        }
+        else if (sections.oneKey || places.empty())
             moveMusicToKey (0.0, 1.0e9, old, key);
         else
         {
@@ -14349,12 +14354,12 @@ namespace pr7s
         changed();
     }
 
-    void Studio::setSongSectionKey (int index, const Key& key)
+    void Studio::setSongSectionKey (int index, const Key& key, bool moveMusic)
     {
         auto& sections = project.songSections;
         if (sections.oneKey)
         {
-            setSongKey (key);
+            setSongKey (key, moveMusic);
             return;
         }
         if (! juce::isPositiveAndBelow (index, (int) sections.blocks.size()))
@@ -14369,7 +14374,7 @@ namespace pr7s
         {
             const auto old = getSongSectionKey (i);
             sections.blocks[(size_t) i].key = key == getSongKey() ? -1 : k;
-            if (juce::isPositiveAndBelow (i, (int) places.size()))
+            if (moveMusic && juce::isPositiveAndBelow (i, (int) places.size()))
                 moveMusicToKey (places[(size_t) i].start, places[(size_t) i].end, old, key);
         }
         layOutSectionKeys();
@@ -16103,9 +16108,52 @@ namespace pr7s
         return relayoutSections (moves, ripples);
     }
 
+    // (0.320.0) ARRANGE ONLY: a new block is a label over the music there. It starts at the bar (inside another
+    // block: after it) and runs as far as it was asked or up to the next block; nothing moves.
+    int Studio::labelSongSection (const juce::String& name, int bars, int bar)
+    {
+        auto& sections = project.songSections;
+        auto start = juce::jmax (0, bar);
+        for (const auto& b : sections.blocks)
+            if (start >= b.firstBar && start < b.firstBar + b.bars)
+                start = b.firstBar + b.bars;
+        auto room = mostSectionBars;
+        for (const auto& b : sections.blocks)
+            if (b.firstBar >= start)
+                room = juce::jmin (room, b.firstBar - start);
+        const auto length = juce::jmin (juce::jlimit (leastSectionBars, mostSectionBars, bars), room);
+        if (length < leastSectionBars)
+            return -1;
+        SongSection b;
+        b.id = sections.nextId();
+        b.name = sectionNameOrVerse (name);
+        b.bars = length;
+        b.firstBar = start;
+        b.riff = riffOfName (name);
+        sections.blocks.push_back (b);
+        sections.tidy();
+        sections.shown = true;
+        chordsReset = true;   // (nothing to rewrite: the chords there are as they were)
+        changed();
+        return sections.indexOf (b.id);
+    }
+
+    void Studio::setArrangeOnly (bool on)
+    {
+        auto& sections = project.songSections;
+        if (sections.arrangeOnly == on)
+            return;
+        sections.arrangeOnly = on;
+        linksReset = true;    // (nothing copied between linked blocks for the switch itself)
+        chordsReset = true;   // (and nothing rewritten for chords changed while it was on)
+        changed();
+    }
+
     int Studio::placeSongSection (const juce::String& name, int bars, int bar, bool linked)
     {
         auto& sections = project.songSections;
+        if (sections.arrangeOnly)
+            return labelSongSection (name, bars, bar);
         const auto source = linked ? linkedCopyOf (name) : -1;
         SongSection b;
         auto from = -1;
@@ -16203,6 +16251,8 @@ namespace pr7s
         bars = juce::jlimit (leastSectionBars, mostSectionBars, bars);
         if (blocks[(size_t) index].bars == bars)
             return true;
+        if (project.songSections.arrangeOnly)   // (0.320.0: only the block's end moves, the music stays)
+            return moveSongSectionEdge (index, false, bars - blocks[(size_t) index].bars);
         const auto linked = project.songSections.linkedWith (index);   // (0.91.0: linked copies keep one length)
         // In order: a block that grows pushes the next (and the music from its start on) just as far as it needs;
         // the last block's growth moves what follows the row; one that shrinks leaves a gap.
@@ -16454,6 +16504,19 @@ namespace pr7s
         const auto& blocks = project.songSections.blocks;
         if (! juce::isPositiveAndBelow (index, (int) blocks.size()))
             return false;
+        if (project.songSections.arrangeOnly)
+        {
+            // (0.320.0) The label goes; the music under it stays where it is.
+            auto& sections = project.songSections;
+            sections.blocks.erase (sections.blocks.begin() + index);
+            for (auto& b : sections.blocks)
+                if (b.link > 0 && std::count_if (sections.blocks.begin(), sections.blocks.end(), [&b] (const SongSection& o) { return o.link == b.link; }) < 2)
+                    b.link = 0;
+            linksReset = true;
+            chordsReset = true;
+            changed();
+            return true;
+        }
         std::vector<SectionMove> moves;
         for (int i = 0; i < (int) blocks.size(); ++i)
             if (i != index)
@@ -17389,7 +17452,7 @@ namespace pr7s
     {
         auto& sections = project.songSections;
         const auto index = sections.indexOf (blockId);
-        if (index < 0)
+        if (index < 0 || sections.arrangeOnly)
             return;
         const auto place = sectionPlaces (sections, project.signatures())[(size_t) index];
         std::vector<SongSection::Lane> lanes;
@@ -17405,7 +17468,7 @@ namespace pr7s
 
     void Studio::rewriteChangedSections()
     {
-        if (chordsReset)
+        if (chordsReset || project.songSections.arrangeOnly)   // (0.320.0: ARRANGE ONLY: chords never rewrite music)
             return;
         const auto places = getSongSectionPlaces();
         const auto& blocks = project.songSections.blocks;
@@ -17563,6 +17626,8 @@ namespace pr7s
         auto& blocks = project.songSections.blocks;
         if (! juce::isPositiveAndBelow (index, (int) blocks.size()) || ! isSectionTypeOf (blocks[(size_t) index].name, type))
             return false;
+        if (project.songSections.arrangeOnly)
+            return false;   // (0.320.0: ARRANGE ONLY: no section types)
         const auto found = sectionTypeNamed (blocks[(size_t) index].name, type);
         const auto chosen = found.has_value() ? found->name : juce::String();
         if (blocks[(size_t) index].type == chosen)
@@ -17623,7 +17688,7 @@ namespace pr7s
     bool Studio::setSongSectionTransition (int index, const juce::String& name)
     {
         auto& blocks = project.songSections.blocks;
-        if (! juce::isPositiveAndBelow (index, (int) blocks.size()))
+        if (! juce::isPositiveAndBelow (index, (int) blocks.size()) || project.songSections.arrangeOnly)
             return false;
         const auto found = sectionTransitionNamed (name);
         if (! found.has_value() && name.isNotEmpty() && ! name.equalsIgnoreCase (noTransition))
@@ -18330,6 +18395,8 @@ namespace pr7s
 
     int Studio::buildSongSections (const Blueprint* bp, juce::uint32 seed)
     {
+        if (project.songSections.arrangeOnly)
+            return 0;   // (0.320.0: ARRANGE ONLY: the blocks are labels over your own music)
         const auto count = (int) project.songSections.blocks.size();
         std::set<int> linksDone;
         std::vector<std::pair<int, LineIdea>> written;
@@ -18365,7 +18432,7 @@ namespace pr7s
     bool Studio::rollSongSection (int index, juce::uint32 seed)
     {
         const auto& blocks = project.songSections.blocks;
-        if (! juce::isPositiveAndBelow (index, (int) blocks.size()))
+        if (! juce::isPositiveAndBelow (index, (int) blocks.size()) || project.songSections.arrangeOnly)
             return false;
         auto state = blocks[(size_t) index].recipe.isNotEmpty() ? ComposerState::fromString (blocks[(size_t) index].recipe)
                                                                  : blockState (index, nullptr, seed);
@@ -19141,6 +19208,11 @@ namespace pr7s
                 linksReset = chordsReset = true;   // (nothing copied into linked blocks or rewritten: the blocks are as they came)
             }
         }
+
+        // (0.320.0) Music from the other DAW: ARRANGE ONLY, unless ARCHITECT has built a block of this song.
+        if (! tracks.empty() && std::none_of (project.songSections.blocks.begin(), project.songSections.blocks.end(),
+                                              [] (const SongSection& b) { return b.recipe.isNotEmpty(); }))
+            project.songSections.arrangeOnly = true;
 
         if (! touched.empty())
         {

@@ -2822,7 +2822,7 @@ void MainView::aimComposerAtArrangement()
     if (composerWindow == nullptr)
         return;
     const auto& blocks = studio.getSongSections().blocks;
-    if (blocks.empty())
+    if (blocks.empty() || studio.isArrangeOnly())   // (0.320.0) arrange only: the blocks are labels
         return;
     auto index = pr7s::sectionAt (studio.getSongSectionPlaces(), studio.getEngine().getPosition());
     if (! juce::isPositiveAndBelow (index, (int) blocks.size()))
@@ -2837,7 +2837,7 @@ void MainView::aimComposerAtArrangement()
 void MainView::openSectionInComposer (int index)
 {
     const auto& blocks = studio.getSongSections().blocks;
-    if (! juce::isPositiveAndBelow (index, (int) blocks.size()))
+    if (! juce::isPositiveAndBelow (index, (int) blocks.size()) || studio.isArrangeOnly())
         return;
     openComposer();
     if (composerWindow == nullptr)

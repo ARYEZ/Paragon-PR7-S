@@ -2,6 +2,28 @@
 
 Each version's notes appear on its GitHub Release page.
 
+## 0.320.0
+
+**ARRANGE ONLY on the SECTIONS row** (you asked: blocks laid over music that's already written, moved and duplicated like an arranger, without the chords changing anything; and the key changed without the chords moving). One switch for the whole song: **ARRANGE ONLY** on the SECTIONS row's header (also in the row's right-click menu).
+
+While it's on, the blocks are labels over the music:
+
+- **A new block moves nothing.** It starts at the bar you put it on (inside another block: straight after it) and runs as long as you asked, or up to the next block. The music under it stays where it is.
+- **Dragging a block** takes its music and its chords with it, as before. **Duplicating** copies them.
+- **Making a block longer or shorter** moves only its end. Nothing after it is pushed, and no music is cut out.
+- **Deleting a block** removes only the label. The music stays.
+- **Changing chords never rewrites notes.** Your MIDI stays as you played it.
+- **The writing tools are off:** section types, Into the Next, ROLL MUSIC, blueprints' BUILD and opening a block in ARCHITECT. ARCHITECT goes back to its own chords and length.
+
+**Songs brought in from your other DAW** (DAWproject import, and Import Tracks from Project) start with ARRANGE ONLY on. New songs start with it off. Switch it off and the blocks write music again as before.
+
+**Changing the key without moving anything.** The SECTIONS row's KEY menu now has two groups:
+
+- **CHANGE THE KEY AND MOVE THE MUSIC INTO IT** is the old way: the chords and notes move into the new key.
+- **CHANGE THE KEY ONLY (KEEP THE CHORDS AND NOTES)** sets the song's key (the scale strip, KEY CHECK, the suggestions) and leaves every chord and note as written.
+
+Under ARRANGE ONLY the key-only group comes first, and a block's own key in the section editor keeps the music too.
+
 ## 0.319.0
 
 **More harmony layers on LEAD GUITAR** (you asked: "like a sixth above the riff"). Five more, after 0.318.0's. Like the others they follow whatever riff the GUITAR lane plays, and they're offered after every section type's own lead options.
