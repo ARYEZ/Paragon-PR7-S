@@ -100,6 +100,7 @@ add_executable(ParagonPR7STests
     Speed0113Tests.cpp
     CleanGuitarTests.cpp
     AcousticLaneTests.cpp
+    SoloLaneTests.cpp
     GuitarToneTests.cpp
     SectionToneTests.cpp
     MyRiffLaneTests.cpp

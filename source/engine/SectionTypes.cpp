@@ -3847,6 +3847,9 @@ namespace pr7s
                      "STACCATO STRING CELLS ENDING HELD",
                      // (0.306.0) Round fourteen (the owner's 29 songs); most are this round's types' own, shared as they are.
                      "PIANO: OCTAVE ROOT ON ONE, THEN DYADS AND OCTAVES IN TURN", "BROKEN CHORD EIGHTHS, THE TOP CLIMBING AT THE END", "CHORD ROLLED IN OVER THREE SIXTEENTHS, HELD THE BAR", "STACKED FOURTHS STABS IN A TWO-BAR RHYTHM", "FOURTH DYAD HELD ON EVERY QUARTER", "TOP NOTE HELD ON ONE AND THREE, FIFTH ON THE ANDS" };
+        // (0.317.0, the owner) LEAD GUITAR's octave layers over the guitar's riff, after every type's own lead options.
+        if (layer == ComposerLayer::lead)
+            return octaveLayerNames();
         return {};
     }
 
@@ -3854,13 +3857,15 @@ namespace pr7s
     juce::StringArray extraApproaches (ComposerLayer layer)
     {
         static const juce::StringArray drums = extraApproachesUncached (ComposerLayer::drums), bass = extraApproachesUncached (ComposerLayer::bass),
-                                       guitar = extraApproachesUncached (ComposerLayer::guitar), chords = extraApproachesUncached (ComposerLayer::chords);
+                                       guitar = extraApproachesUncached (ComposerLayer::guitar), chords = extraApproachesUncached (ComposerLayer::chords),
+                                       lead = extraApproachesUncached (ComposerLayer::lead);
         switch (layer)
         {
             case ComposerLayer::drums: return drums;
             case ComposerLayer::bass: return bass;
             case ComposerLayer::guitar: return guitar;
             case ComposerLayer::chords: return chords;
+            case ComposerLayer::lead: return lead;
             default: return {};
         }
     }

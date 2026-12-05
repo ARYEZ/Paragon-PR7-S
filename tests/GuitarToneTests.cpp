@@ -272,11 +272,11 @@ TEST_CASE ("0.204.0: one of the owner's PR7-G rigs", "[tones204]")
 TEST_CASE ("0.204.0: the tone suggested by the part's style", "[tones204]")
 {
     using P = LineIdea::Part;
-    CHECK (suggestedTone (P::lead, "Solo: Shred Runs").name == "SHRED LEAD");
-    CHECK (suggestedTone (P::lead, "Solo: Soaring Bends").name == "SOARING LEAD");
-    CHECK (suggestedTone (P::lead, "Pentatonic box").name == "SOARING LEAD");   // (nothing matched: the default)
-    CHECK (suggestedTone (P::lead, "Solo: Blues Hammer").name == "BLUES LEAD");
-    CHECK (suggestedTone (P::lead, "Solo: Twin Lead Harmony").name == "TWIN LEAD");
+    CHECK (suggestedTone (P::solo, "Solo: Shred Runs").name == "SHRED LEAD");
+    CHECK (suggestedTone (P::solo, "Solo: Soaring Bends").name == "SOARING LEAD");
+    CHECK (suggestedTone (P::solo, "Solo: Pentatonic box").name == "SOARING LEAD");   // (nothing matched: the default)
+    CHECK (suggestedTone (P::solo, "Solo: Blues Hammer").name == "BLUES LEAD");
+    CHECK (suggestedTone (P::solo, "Solo: Twin Lead Harmony").name == "TWIN LEAD");
     CHECK (suggestedTone (P::clean, "RINGING ARPEGGIO").name == "CLEAN SHIMMER");
     CHECK (suggestedTone (P::clean, "PEDAL HOOK").name == "CLEAN PULSE");
     CHECK (suggestedTone (P::clean, "").name == "CLEAN SHIMMER");
@@ -286,7 +286,9 @@ TEST_CASE ("0.204.0: the tone suggested by the part's style", "[tones204]")
     CHECK_FALSE (hasGuitarTones (P::bass));
     CHECK (hasGuitarTones (P::lead));
     CHECK (Studio::suggestedToneName (P::rhythm, "x").isEmpty());
-    CHECK (guitarTonesFor (P::lead).size() == 5);
+    CHECK (guitarTonesFor (P::solo).size() == 5);
+    CHECK (guitarTonesFor (P::lead).size() == 3);   // (0.317.0: OCTAVE LAYER, WIDE LAYER, LINE LAYER)
+    CHECK (hasGuitarTones (P::solo));
     CHECK (guitarTonesFor (P::clean).size() == 3);
     CHECK (guitarTonesFor (P::acoustic).size() == 3);
 }
@@ -333,8 +335,8 @@ TEST_CASE ("0.204.0: BUILD puts PR7-G with the tone on a lead's track", "[tones2
     Maker maker;
     maker.attach (studio);
     const auto spans = oneBar();
-    studio.buildSection ({ ideaOf (LineIdea::Part::lead, "Solo: Shred Runs") }, spans, "Verse");
-    const auto* lead = trackNamed (studio, studio.newIdeaTrackName (LineIdea::Part::lead));
+    studio.buildSection ({ ideaOf (LineIdea::Part::solo, "Solo: Shred Runs") }, spans, "Verse");
+    const auto* lead = trackNamed (studio, studio.newIdeaTrackName (LineIdea::Part::solo));
     REQUIRE (lead != nullptr);
     REQUIRE (maker.made.size() == 1);
     CHECK (pr7gCount (studio, lead->id) == 1);
@@ -344,23 +346,23 @@ TEST_CASE ("0.204.0: BUILD puts PR7-G with the tone on a lead's track", "[tones2
         CHECK_THAT (paramOf (*settings, id), WithinAbs (value, 1.0e-4));
     CHECK (settings->getStringAttribute ("ampModelPath") == "C:/Amps/My Amp.nam");
     CHECK (settings->getStringAttribute ("rigName") == "SHRED LEAD");
-    CHECK (studio.getLastTones().joinIntoString (",") == "LEAD: SHRED LEAD ON PR7-G");
+    CHECK (studio.getLastTones().joinIntoString (",") == "SOLO GUITAR: SHRED LEAD ON PR7-G");
     // The insert keeps the settings too (saved with the song).
     CHECK (readPr7gSettings ((*studio.getInserts (lead->id)).back().state) != nullptr);
 
     // Again: the PR7-G there is the owner's now: left alone.
     maker.made[0]->bytes = rawState (*pr7gTree());
     const auto sets = maker.made[0]->setCount;
-    studio.buildSection ({ ideaOf (LineIdea::Part::lead, "Solo: Shred Runs") }, spans, "Verse");
+    studio.buildSection ({ ideaOf (LineIdea::Part::solo, "Solo: Shred Runs") }, spans, "Verse");
     CHECK (maker.made.size() == 1);
     CHECK (pr7gCount (studio, lead->id) == 1);
     CHECK (maker.made[0]->setCount == sets);
     CHECK (studio.getLastTones().isEmpty());
 
     // Asked for (the lane's menu): replaced.
-    studio.setToneChoice (LineIdea::Part::lead, { Studio::ToneChoice::Kind::tone, "AMBIENT LEAD" });
+    studio.setToneChoice (LineIdea::Part::solo, { Studio::ToneChoice::Kind::tone, "AMBIENT LEAD" });
     juce::String error;
-    REQUIRE (studio.toneTrack (lead->id, ideaOf (LineIdea::Part::lead, "Solo: Shred Runs"), true, &error));
+    REQUIRE (studio.toneTrack (lead->id, ideaOf (LineIdea::Part::solo, "Solo: Shred Runs"), true, &error));
     CHECK (pr7gCount (studio, lead->id) == 1);
     settings = maker.made[0]->settings();
     CHECK (settings->getStringAttribute ("rigName") == "AMBIENT LEAD");
@@ -408,17 +410,17 @@ TEST_CASE ("0.204.0: the Hub's TONE boxes", "[tones204][ui]")
     page.setSize (1100, 700);
     CHECK (page.getToneBox (0) == nullptr);   // (bass)
     CHECK (page.getToneBox (1) == nullptr);   // (guitar)
-    auto* lead = page.getToneBox (2);
+    auto* lead = page.getToneBox (8);
     REQUIRE (lead != nullptr);
     REQUIRE (page.getToneBox (6) != nullptr);
     REQUIRE (page.getToneBox (7) != nullptr);
     CHECK (lead->getText() == "AUTOMATIC (BY STYLE)");
-    page.setTone (2, { Studio::ToneChoice::Kind::tone, "BLUES LEAD" });
-    CHECK (studio.getToneChoice (LineIdea::Part::lead).value == "BLUES LEAD");
+    page.setTone (8, { Studio::ToneChoice::Kind::tone, "BLUES LEAD" });
+    CHECK (studio.getToneChoice (LineIdea::Part::solo).value == "BLUES LEAD");
     CHECK (lead->getText() == "BLUES LEAD");
     // The box itself: OFF.
     lead->setSelectedId (2, juce::sendNotificationSync);
-    CHECK (studio.getToneChoice (LineIdea::Part::lead).kind == Studio::ToneChoice::Kind::off);
+    CHECK (studio.getToneChoice (LineIdea::Part::solo).kind == Studio::ToneChoice::Kind::off);
     // A clean tone chosen in its box.
     auto* clean = page.getToneBox (6);
     for (int i = 0; i < clean->getNumItems(); ++i)

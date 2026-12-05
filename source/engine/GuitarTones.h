@@ -34,13 +34,13 @@ namespace pr7s
         std::vector<juce::String> words;                          // style words it's suggested for (lower case)
     };
 
-    // Every tone, the lead's, the clean guitar's and the acoustic's, each part's default first.
+    // Every tone, the lead's, the solo's (0.317.0), the clean guitar's and the acoustic's, each part's default first.
     const std::vector<GuitarTone>& guitarTones();
     std::vector<const GuitarTone*> guitarTonesFor (LineIdea::Part);
     const GuitarTone* toneNamed (const juce::String&);   // (any case; none: nullptr)
-    bool hasGuitarTones (LineIdea::Part);                // lead, clean and acoustic only
+    bool hasGuitarTones (LineIdea::Part);                // lead, solo, clean and acoustic only
     // The tone whose words the style holds most of (the style lower case; "Solo: Shred Runs" holds "shred" and
-    // "run"); none: the part's default (SOARING LEAD, CLEAN SHIMMER, ACOUSTIC ROOM). A part without tones: the lead's.
+    // "run"); none: the part's default (OCTAVE LAYER, SOARING LEAD, CLEAN SHIMMER, ACOUSTIC ROOM). A part without tones: the lead's.
     const GuitarTone& suggestedTone (LineIdea::Part, const juce::String& style);
 
     // PR7-G's own settings element (<ParagonX1>) from an instance's state, either form; nullptr when it isn't PR7-G's.

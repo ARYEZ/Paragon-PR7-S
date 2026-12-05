@@ -1123,7 +1123,7 @@ TEST_CASE ("0.97.0: CLEAN VERSE: a verse type with five clean guitar parts and t
     CHECK (baseSectionApproaches (s, ComposerLayer::bass).size() == 6);   // (0.97.2: LOCKED WITH THE KICK; 0.100.0: OUT, THEN IN HALFWAY)
     CHECK (baseSectionApproaches (s, ComposerLayer::drums).size() == 6);   // (0.100.0: OUT, THEN IN HALFWAY; 0.101.0: HALF-TIME HATS, TOM GROOVE)
     CHECK (baseSectionApproaches (s, ComposerLayer::chords).size() == 5);   // (0.100.0: OCTAVE DRONE)
-    CHECK (sectionApproaches (s, ComposerLayer::lead).size() == 2);   // (0.101.0: the swells; automatic: the lead's own style)
+    CHECK (baseSectionApproaches (s, ComposerLayer::lead).size() == 2);   // (0.101.0: the swells; automatic: the lead's own style)
     CHECK (sectionApproaches (s, ComposerLayer::melody).isEmpty());
     CHECK_FALSE (typedGuitarFlavour (s).has_value());   // (clean parts, not riff kinds)
 }
@@ -1279,7 +1279,7 @@ TEST_CASE ("0.97.1: a lane the section type writes offers the type's options, ea
         CHECK (ideas.size() == n);
         CHECK (distinct (ideas) == n);   // (the keys' SILENT is the one with no notes)
     }
-    CHECK (distinct (composerChoices (ComposerLayer::lead, droning, spans, c)) == 3);
+    CHECK (distinct (composerChoices (ComposerLayer::lead, droning, spans, c)) == 3 + (size_t) octaveLayerNames().size());   // (0.317.0: the octave layers)
     // WALKING INTO THE CHANGES: the root held, then two eighths stepping into the next chord's root.
     {
         auto s = droning;
@@ -1371,7 +1371,7 @@ TEST_CASE ("0.98.0: the DRIVING chorus's options for every lane", "[sections][ty
     CHECK (baseSectionApproaches (s, ComposerLayer::bass).size() == 6);   // (0.117.0: the dominant pedal)
     CHECK (baseSectionApproaches (s, ComposerLayer::drums).size() == 7);   // (0.116.0: two more)
     CHECK (baseSectionApproaches (s, ComposerLayer::chords).size() == 4);
-    CHECK (sectionApproaches (s, ComposerLayer::lead).size() == 4);   // (0.117.0: the falling octaves)
+    CHECK (baseSectionApproaches (s, ComposerLayer::lead).size() == 4);   // (0.117.0: the falling octaves)
     // Every option of every lane a different part.
     s.lane (ComposerLayer::lead).on = true;
     const auto spans = cleanSpans();
@@ -1542,7 +1542,7 @@ TEST_CASE ("0.99.0: SYNCOPATED DRIVE: a chorus type with its options", "[section
     CHECK (baseSectionApproaches (s, ComposerLayer::bass).size() == 5);   // (0.117.0: the dominant pedal)
     CHECK (baseSectionApproaches (s, ComposerLayer::drums).size() == 4);
     CHECK (baseSectionApproaches (s, ComposerLayer::chords).size() == 3);
-    CHECK (sectionApproaches (s, ComposerLayer::lead).size() == 3);
+    CHECK (baseSectionApproaches (s, ComposerLayer::lead).size() == 3);
     s.lane (ComposerLayer::lead).on = true;
     const auto spans = cleanSpans();
     for (const auto l : { ComposerLayer::guitar, ComposerLayer::bass, ComposerLayer::drums, ComposerLayer::chords, ComposerLayer::lead })
@@ -2008,7 +2008,7 @@ TEST_CASE ("0.102.0: a pre-chorus's own types, every lane's options a different 
         for (const auto l : composerLayers())
         {
             const auto options = sectionApproaches (s, l);
-            CHECK (sectionTypeWritesLane (l, s, c) == (l != ComposerLayer::melody && ! options.isEmpty()));
+            CHECK (sectionTypeWritesLane (l, s, c) == (l != ComposerLayer::melody && l != ComposerLayer::solo && ! options.isEmpty()));
             if (options.isEmpty())
                 continue;
             if (l == ComposerLayer::bass)
@@ -2622,7 +2622,7 @@ TEST_CASE ("0.105.0: a bridge's own types, every lane's options a different part
         for (const auto l : composerLayers())
         {
             const auto options = sectionApproaches (s, l);
-            CHECK (sectionTypeWritesLane (l, s, c) == (l != ComposerLayer::melody && ! options.isEmpty()));
+            CHECK (sectionTypeWritesLane (l, s, c) == (l != ComposerLayer::melody && l != ComposerLayer::solo && ! options.isEmpty()));
             if (options.isEmpty())
                 continue;
             if (l == ComposerLayer::bass)
@@ -2801,7 +2801,7 @@ TEST_CASE ("0.109.0: a breakdown's own types, every lane's options a different p
         for (const auto l : composerLayers())
         {
             const auto options = sectionApproaches (s, l);
-            CHECK (sectionTypeWritesLane (l, s, c) == (l != ComposerLayer::melody && ! options.isEmpty()));
+            CHECK (sectionTypeWritesLane (l, s, c) == (l != ComposerLayer::melody && l != ComposerLayer::solo && ! options.isEmpty()));
             if (options.isEmpty())
                 continue;
             if (l == ComposerLayer::bass)
@@ -2995,7 +2995,7 @@ TEST_CASE ("0.110.0: interlude and post-chorus types, every lane's options a dif
         for (const auto l : composerLayers())
         {
             const auto options = sectionApproaches (s, l);
-            CHECK (sectionTypeWritesLane (l, s, c) == (l != ComposerLayer::melody && ! options.isEmpty()));
+            CHECK (sectionTypeWritesLane (l, s, c) == (l != ComposerLayer::melody && l != ComposerLayer::solo && ! options.isEmpty()));
             if (options.isEmpty())
                 continue;
             if (l == ComposerLayer::bass)
@@ -3155,7 +3155,7 @@ TEST_CASE ("0.111.0: intro and outro types, every lane's options a different par
         for (const auto l : composerLayers())
         {
             const auto options = sectionApproaches (s, l);
-            CHECK (sectionTypeWritesLane (l, s, c) == (l != ComposerLayer::melody && ! options.isEmpty()));
+            CHECK (sectionTypeWritesLane (l, s, c) == (l != ComposerLayer::melody && l != ComposerLayer::solo && ! options.isEmpty()));
             if (options.isEmpty())
                 continue;
             if (l == ComposerLayer::bass)
@@ -3285,7 +3285,7 @@ TEST_CASE ("0.116.0: the other four chorus types, every lane's options a differe
         for (const auto l : composerLayers())
         {
             const auto options = sectionApproaches (s, l);
-            CHECK (sectionTypeWritesLane (l, s, c) == (l != ComposerLayer::melody && ! options.isEmpty()));
+            CHECK (sectionTypeWritesLane (l, s, c) == (l != ComposerLayer::melody && l != ComposerLayer::solo && ! options.isEmpty()));
             if (options.isEmpty())
                 continue;
             if (l == ComposerLayer::bass)
@@ -3337,7 +3337,7 @@ TEST_CASE ("0.115.0: the four chorus types from the owner's songs, every lane's 
         for (const auto l : composerLayers())
         {
             const auto options = sectionApproaches (s, l);
-            CHECK (sectionTypeWritesLane (l, s, c) == (l != ComposerLayer::melody && ! options.isEmpty()));
+            CHECK (sectionTypeWritesLane (l, s, c) == (l != ComposerLayer::melody && l != ComposerLayer::solo && ! options.isEmpty()));
             if (options.isEmpty())
                 continue;
             if (l == ComposerLayer::bass)
@@ -3685,7 +3685,7 @@ TEST_CASE ("0.118.0: the verse types, every lane's options a different part", "[
         for (const auto l : composerLayers())
         {
             const auto options = sectionApproaches (s, l);
-            CHECK (sectionTypeWritesLane (l, s, c) == (l != ComposerLayer::melody && ! options.isEmpty()));
+            CHECK (sectionTypeWritesLane (l, s, c) == (l != ComposerLayer::melody && l != ComposerLayer::solo && ! options.isEmpty()));
             if (options.isEmpty())
                 continue;
             if (l == ComposerLayer::bass)
@@ -3816,7 +3816,7 @@ TEST_CASE ("0.122.0: the rock songs' bridges and breakdowns, every lane's option
         for (const auto l : composerLayers())
         {
             const auto options = sectionApproaches (s, l);
-            CHECK (sectionTypeWritesLane (l, s, c) == (l != ComposerLayer::melody && l != ComposerLayer::clean && ! options.isEmpty()));
+            CHECK (sectionTypeWritesLane (l, s, c) == (l != ComposerLayer::melody && l != ComposerLayer::solo && l != ComposerLayer::clean && ! options.isEmpty()));
             if (options.isEmpty())
                 continue;
             if (l == ComposerLayer::bass)
@@ -3986,7 +3986,7 @@ TEST_CASE ("0.123.0: the rock songs' pre-choruses, every lane's options a differ
         for (const auto l : composerLayers())
         {
             const auto options = sectionApproaches (s, l);
-            CHECK (sectionTypeWritesLane (l, s, c) == (l != ComposerLayer::melody && l != ComposerLayer::clean && ! options.isEmpty()));
+            CHECK (sectionTypeWritesLane (l, s, c) == (l != ComposerLayer::melody && l != ComposerLayer::solo && l != ComposerLayer::clean && ! options.isEmpty()));
             if (options.isEmpty())
                 continue;
             if (l == ComposerLayer::bass)
@@ -4218,7 +4218,7 @@ TEST_CASE ("0.139.0: the twelve verse types from the 61 songs, every lane's opti
         for (const auto l : composerLayers())
         {
             const auto options = sectionApproaches (s, l);
-            CHECK (sectionTypeWritesLane (l, s, c) == (l != ComposerLayer::melody && ! options.isEmpty()));
+            CHECK (sectionTypeWritesLane (l, s, c) == (l != ComposerLayer::melody && l != ComposerLayer::solo && ! options.isEmpty()));
             if (options.isEmpty())
                 continue;
             if (l == ComposerLayer::bass)
@@ -4574,7 +4574,7 @@ TEST_CASE ("0.141.0: the pre-chorus and post-chorus types from the 61 songs, eve
         for (const auto l : composerLayers())
         {
             const auto options = sectionApproaches (s, l);
-            CHECK (sectionTypeWritesLane (l, s, c) == (l != ComposerLayer::melody && ! options.isEmpty()));
+            CHECK (sectionTypeWritesLane (l, s, c) == (l != ComposerLayer::melody && l != ComposerLayer::solo && ! options.isEmpty()));
             if (options.isEmpty())
                 continue;
             if (l == ComposerLayer::bass)
@@ -4707,7 +4707,7 @@ TEST_CASE ("0.142.0: the bridge and breakdown types from the 61 songs, every lan
         for (const auto l : composerLayers())
         {
             const auto options = sectionApproaches (s, l);
-            CHECK (sectionTypeWritesLane (l, s, c) == (l != ComposerLayer::melody && ! options.isEmpty()));
+            CHECK (sectionTypeWritesLane (l, s, c) == (l != ComposerLayer::melody && l != ComposerLayer::solo && ! options.isEmpty()));
             if (options.isEmpty())
                 continue;
             if (l == ComposerLayer::bass)
@@ -4840,7 +4840,7 @@ TEST_CASE ("0.143.0: the intro and outro types from the 61 songs, every lane's o
         for (const auto l : composerLayers())
         {
             const auto options = sectionApproaches (s, l);
-            CHECK (sectionTypeWritesLane (l, s, c) == (l != ComposerLayer::melody && ! options.isEmpty()));
+            CHECK (sectionTypeWritesLane (l, s, c) == (l != ComposerLayer::melody && l != ComposerLayer::solo && ! options.isEmpty()));
             if (options.isEmpty())
                 continue;
             if (l == ComposerLayer::bass)
@@ -5307,7 +5307,7 @@ TEST_CASE ("0.146.0: the guitar ideas as verse types, every lane's options a dif
         for (const auto l : composerLayers())
         {
             const auto options = baseSectionApproaches (s, l);
-            CHECK (sectionTypeWritesLane (l, s, c) == (l != ComposerLayer::melody && l != ComposerLayer::lead && l != ComposerLayer::clean && l != ComposerLayer::acoustic));
+            CHECK (sectionTypeWritesLane (l, s, c) == (l != ComposerLayer::melody && l != ComposerLayer::solo && l != ComposerLayer::lead && l != ComposerLayer::clean && l != ComposerLayer::acoustic));
             if (options.isEmpty())
                 continue;
             if (l == ComposerLayer::bass)
@@ -5454,7 +5454,7 @@ TEST_CASE ("0.147.0: round four's verse types, every lane's options a different 
         for (const auto l : composerLayers())
         {
             const auto options = baseSectionApproaches (s, l);
-            CHECK (sectionTypeWritesLane (l, s, c) == (l != ComposerLayer::melody && l != ComposerLayer::lead && l != ComposerLayer::clean && l != ComposerLayer::acoustic));
+            CHECK (sectionTypeWritesLane (l, s, c) == (l != ComposerLayer::melody && l != ComposerLayer::solo && l != ComposerLayer::lead && l != ComposerLayer::clean && l != ComposerLayer::acoustic));
             if (options.isEmpty())
                 continue;
             if (l == ComposerLayer::bass)
@@ -5564,7 +5564,7 @@ TEST_CASE ("0.148.0: round four's chorus types, every lane's options a different
         for (const auto l : composerLayers())
         {
             const auto options = baseSectionApproaches (s, l);
-            CHECK (sectionTypeWritesLane (l, s, c) == (l != ComposerLayer::melody && l != ComposerLayer::lead && l != ComposerLayer::clean && l != ComposerLayer::acoustic));
+            CHECK (sectionTypeWritesLane (l, s, c) == (l != ComposerLayer::melody && l != ComposerLayer::solo && l != ComposerLayer::lead && l != ComposerLayer::clean && l != ComposerLayer::acoustic));
             if (options.isEmpty())
                 continue;
             if (l == ComposerLayer::bass)
@@ -5673,7 +5673,7 @@ TEST_CASE ("0.149.0: round four's pre-chorus and post-chorus types, every lane's
         for (const auto l : composerLayers())
         {
             const auto options = baseSectionApproaches (s, l);
-            CHECK (sectionTypeWritesLane (l, s, c) == (l != ComposerLayer::melody && ! options.isEmpty()));
+            CHECK (sectionTypeWritesLane (l, s, c) == (l != ComposerLayer::melody && l != ComposerLayer::solo && ! options.isEmpty()));
             if (options.isEmpty())
                 continue;
             if (l == ComposerLayer::bass)
@@ -5775,7 +5775,7 @@ TEST_CASE ("0.150.0: round four's bridge and breakdown types, every lane's optio
         for (const auto l : composerLayers())
         {
             const auto options = baseSectionApproaches (s, l);
-            CHECK (sectionTypeWritesLane (l, s, c) == (l != ComposerLayer::melody && ! options.isEmpty()));
+            CHECK (sectionTypeWritesLane (l, s, c) == (l != ComposerLayer::melody && l != ComposerLayer::solo && ! options.isEmpty()));
             if (options.isEmpty())
                 continue;
             if (l == ComposerLayer::bass)
@@ -5870,7 +5870,7 @@ TEST_CASE ("0.151.0: round four's intro and outro types, every lane's options a 
         for (const auto l : composerLayers())
         {
             const auto options = baseSectionApproaches (s, l);
-            CHECK (sectionTypeWritesLane (l, s, c) == (l != ComposerLayer::melody && ! options.isEmpty()));
+            CHECK (sectionTypeWritesLane (l, s, c) == (l != ComposerLayer::melody && l != ComposerLayer::solo && ! options.isEmpty()));
             if (options.isEmpty())
                 continue;
             if (l == ComposerLayer::bass)
@@ -5966,7 +5966,7 @@ TEST_CASE ("0.185.0: round six's intro and outro types, every lane's options a d
         for (const auto l : composerLayers())
         {
             const auto options = baseSectionApproaches (s, l);
-            CHECK (sectionTypeWritesLane (l, s, c) == (l != ComposerLayer::melody && ! options.isEmpty()));
+            CHECK (sectionTypeWritesLane (l, s, c) == (l != ComposerLayer::melody && l != ComposerLayer::solo && ! options.isEmpty()));
             if (options.isEmpty())
                 continue;
             if (l == ComposerLayer::bass)
@@ -6485,7 +6485,7 @@ TEST_CASE ("0.168.0: round five's verse types, every lane's options a different 
         for (const auto l : composerLayers())
         {
             const auto options = baseSectionApproaches (s, l);
-            CHECK (sectionTypeWritesLane (l, s, c) == (l != ComposerLayer::melody && l != ComposerLayer::lead && l != ComposerLayer::clean && l != ComposerLayer::acoustic));
+            CHECK (sectionTypeWritesLane (l, s, c) == (l != ComposerLayer::melody && l != ComposerLayer::solo && l != ComposerLayer::lead && l != ComposerLayer::clean && l != ComposerLayer::acoustic));
             if (options.isEmpty())
                 continue;
             if (l == ComposerLayer::bass)
@@ -6968,7 +6968,7 @@ TEST_CASE ("0.181.0: round six's verse types, every lane's options a different p
         for (const auto l : composerLayers())
         {
             const auto options = baseSectionApproaches (s, l);
-            CHECK (sectionTypeWritesLane (l, s, c) == (l != ComposerLayer::melody && l != ComposerLayer::lead && l != ComposerLayer::clean && l != ComposerLayer::acoustic));
+            CHECK (sectionTypeWritesLane (l, s, c) == (l != ComposerLayer::melody && l != ComposerLayer::solo && l != ComposerLayer::lead && l != ComposerLayer::clean && l != ComposerLayer::acoustic));
             if (options.isEmpty())
                 continue;
             if (l == ComposerLayer::bass)
@@ -7212,7 +7212,7 @@ TEST_CASE ("0.183.0: round six's pre-chorus types, every lane's options a differ
         for (const auto l : composerLayers())
         {
             const auto options = baseSectionApproaches (s, l);
-            CHECK (sectionTypeWritesLane (l, s, c) == (l != ComposerLayer::melody && ! options.isEmpty()));
+            CHECK (sectionTypeWritesLane (l, s, c) == (l != ComposerLayer::melody && l != ComposerLayer::solo && ! options.isEmpty()));
             if (options.isEmpty())
                 continue;
             if (l == ComposerLayer::bass)
@@ -7342,7 +7342,7 @@ TEST_CASE ("0.184.0: round six's bridge and breakdown types, every lane's option
         for (const auto l : composerLayers())
         {
             const auto options = baseSectionApproaches (s, l);
-            CHECK (sectionTypeWritesLane (l, s, c) == (l != ComposerLayer::melody && ! options.isEmpty()));
+            CHECK (sectionTypeWritesLane (l, s, c) == (l != ComposerLayer::melody && l != ComposerLayer::solo && ! options.isEmpty()));
             if (options.isEmpty())
                 continue;
             if (l == ComposerLayer::bass)
@@ -7697,7 +7697,7 @@ TEST_CASE ("0.194.0: round seven's verse types, every lane's options a different
         for (const auto l : composerLayers())
         {
             const auto options = baseSectionApproaches (s, l);
-            CHECK (sectionTypeWritesLane (l, s, c) == (l != ComposerLayer::melody && l != ComposerLayer::lead && l != ComposerLayer::clean
+            CHECK (sectionTypeWritesLane (l, s, c) == (l != ComposerLayer::melody && l != ComposerLayer::solo && l != ComposerLayer::lead && l != ComposerLayer::clean
                                                        && (l != ComposerLayer::acoustic || led)));
             if (options.isEmpty())
                 continue;
@@ -7895,7 +7895,7 @@ TEST_CASE ("0.195.0: round seven's chorus types, every lane's options a differen
         for (const auto l : composerLayers())
         {
             const auto options = baseSectionApproaches (s, l);
-            CHECK (sectionTypeWritesLane (l, s, c) == (l != ComposerLayer::melody && l != ComposerLayer::lead && l != ComposerLayer::clean
+            CHECK (sectionTypeWritesLane (l, s, c) == (l != ComposerLayer::melody && l != ComposerLayer::solo && l != ComposerLayer::lead && l != ComposerLayer::clean
                                                        && (l != ComposerLayer::acoustic || led)));
             if (options.isEmpty())
                 continue;
@@ -8212,7 +8212,7 @@ TEST_CASE ("0.196.0: round seven's pre-chorus and post-chorus / interlude types,
         for (const auto l : composerLayers())
         {
             const auto options = baseSectionApproaches (s, l);
-            CHECK (sectionTypeWritesLane (l, s, c) == (l != ComposerLayer::melody && l != ComposerLayer::lead && l != ComposerLayer::clean
+            CHECK (sectionTypeWritesLane (l, s, c) == (l != ComposerLayer::melody && l != ComposerLayer::solo && l != ComposerLayer::lead && l != ComposerLayer::clean
                                                        && (l != ComposerLayer::acoustic || isLed)));
             if (options.isEmpty())
                 continue;
@@ -8458,7 +8458,7 @@ TEST_CASE ("0.197.0: round seven's bridge and breakdown types, every lane's opti
         for (const auto l : composerLayers())
         {
             const auto options = baseSectionApproaches (s, l);
-            CHECK (sectionTypeWritesLane (l, s, c) == (l != ComposerLayer::melody && l != ComposerLayer::clean
+            CHECK (sectionTypeWritesLane (l, s, c) == (l != ComposerLayer::melody && l != ComposerLayer::solo && l != ComposerLayer::clean
                                                        && (l != ComposerLayer::lead || withLead.count (type) > 0)
                                                        && (l != ComposerLayer::acoustic || isLed)));
             if (options.isEmpty())
@@ -8759,7 +8759,7 @@ TEST_CASE ("0.198.0: round seven's intro and outro types, every lane's options a
         for (const auto l : composerLayers())
         {
             const auto options = baseSectionApproaches (s, l);
-            CHECK (sectionTypeWritesLane (l, s, c) == (l != ComposerLayer::melody && l != ComposerLayer::clean
+            CHECK (sectionTypeWritesLane (l, s, c) == (l != ComposerLayer::melody && l != ComposerLayer::solo && l != ComposerLayer::clean
                                                        && (l != ComposerLayer::lead || withLead.count (type) > 0)
                                                        && (l != ComposerLayer::acoustic || isLed)));
             if (options.isEmpty())

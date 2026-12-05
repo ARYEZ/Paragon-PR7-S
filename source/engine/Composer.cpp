@@ -16,8 +16,8 @@ namespace pr7s
     const std::array<ComposerLayer, composerLayerCount>& composerLayers()
     {
         static const std::array<ComposerLayer, composerLayerCount> all { ComposerLayer::chords, ComposerLayer::melody, ComposerLayer::bass,
-                                                                          ComposerLayer::guitar, ComposerLayer::lead, ComposerLayer::clean,
-                                                                          ComposerLayer::acoustic, ComposerLayer::drums };
+                                                                          ComposerLayer::guitar, ComposerLayer::lead, ComposerLayer::solo,
+                                                                          ComposerLayer::clean, ComposerLayer::acoustic, ComposerLayer::drums };
         return all;
     }
 
@@ -29,7 +29,8 @@ namespace pr7s
             case ComposerLayer::melody: return "MELODY";
             case ComposerLayer::bass: return "BASS";
             case ComposerLayer::guitar: return "GUITAR";
-            case ComposerLayer::lead: return "LEAD";
+            case ComposerLayer::lead: return "LEAD GUITAR";   // (0.317.0: was LEAD)
+            case ComposerLayer::solo: return "SOLO GUITAR";
             case ComposerLayer::clean: return "CLEAN GUITAR";
             case ComposerLayer::acoustic: return "ACOUSTIC GUITAR";
             case ComposerLayer::drums: return "DRUMS";
@@ -46,6 +47,7 @@ namespace pr7s
             case ComposerLayer::bass: return LineIdea::Part::bass;
             case ComposerLayer::guitar: return LineIdea::Part::rhythm;
             case ComposerLayer::lead: return LineIdea::Part::lead;
+            case ComposerLayer::solo: return LineIdea::Part::solo;
             case ComposerLayer::clean: return LineIdea::Part::clean;
             case ComposerLayer::acoustic: return LineIdea::Part::acoustic;
             case ComposerLayer::drums: return LineIdea::Part::drums;
@@ -57,6 +59,8 @@ namespace pr7s
     ComposerState::ComposerState()
     {
         lane (ComposerLayer::lead).on = false;
+        lane (ComposerLayer::lead).style = leadLineCount + 2;   // (0.317.0: OCTAVES ON THE RINGING HITS when it's switched on)
+        lane (ComposerLayer::solo).on = false;   // (0.317.0: on by itself in a Solo section)
         lane (ComposerLayer::clean).on = false;   // (0.114.0: off until you turn it on, so songs build as before)
         lane (ComposerLayer::acoustic).on = false;   // (0.193.0: likewise)
         // The bass on the drums' kick to start with (the two as one: the usual way a band locks up).
@@ -152,8 +156,29 @@ namespace pr7s
              + "|2";   // (0.177.0: FIT THE KICK chosen in this version or later; older text reads as off, the new default)
     }
 
+    namespace
+    {
+        ComposerState stateFromText (const juce::String& text, bool& movedToSolo);
+    }
+
     ComposerState ComposerState::fromString (const juce::String& text)
     {
+        auto moved = false;
+        return stateFromText (text, moved);
+    }
+
+    bool composerTextMovesLeadToSolo (const juce::String& text)
+    {
+        auto moved = false;
+        stateFromText (text, moved);
+        return moved;
+    }
+
+    namespace
+    {
+    ComposerState stateFromText (const juce::String& text, bool& movedToSolo)
+    {
+        movedToSolo = false;
         ComposerState s;
         const auto parts = juce::StringArray::fromTokens (text, "|", "");
         if (parts.size() < 8)
@@ -228,7 +253,37 @@ namespace pr7s
             // (0.177.0, the owner: "turn fit the kick off by default") On only when chosen since 0.177.0.
             s.fitKicks = parts.size() >= 18 && parts[16] != "0";
         }
+        // (0.317.0) Text from before SOLO GUITAR: a lead lane on its seventh style was playing the whole solo. It moves onto
+        // SOLO (the same lane settings: the same notes, the studio's SOLO STYLE as before) and the lead is off, unless the
+        // section type was writing the lead (its style didn't count then).
+        if (lanesText.size() < composerLayerCount)
+        {
+            auto& lead = s.lane (ComposerLayer::lead);
+            if (lead.style == leadLineCount && ! sectionTypeWritesLane (ComposerLayer::lead, s, ComposerContext {}))
+            {
+                auto solo = lead;
+                solo.style = 0;
+                solo.approach = -1;
+                solo.ownStyles = false;
+                s.lane (ComposerLayer::solo) = solo;
+                lead = ComposerLane {};
+                lead.on = false;
+                lead.style = leadLineCount + 2;
+                const auto from = (int) ComposerLayer::lead, to = (int) ComposerLayer::solo;
+                if (s.syncLane == from)
+                    s.syncLane = to;
+                if (s.riffLane == from)
+                    s.riffLane = to;
+                for (auto& each : s.lanes)
+                    if (each.syncTo == from)
+                        each.syncTo = to;
+                movedToSolo = true;
+            }
+            else if (lead.style == leadLineCount)
+                lead.style = 0;   // (the type's part plays; its own style wasn't heard)
+        }
         return s;
+    }
     }
 
     //==========================================================================
@@ -314,7 +369,13 @@ namespace pr7s
     int composerStyleCount (ComposerLayer l)
     {
         // (0.65.0) The lead's seventh is the whole solo; the drums' seventh the solo section.
-        return l == ComposerLayer::bass || l == ComposerLayer::lead ? 7 : l == ComposerLayer::drums ? (int) drumSections().size()
+        // (0.317.0) The lead: its six lead lines, then the four octave layers (the solo moved to SOLO GUITAR); SOLO GUITAR
+        // one: the studio's SOLO STYLE (chosen in its menu).
+        if (l == ComposerLayer::lead)
+            return leadLineCount + octaveLayerNames().size();
+        if (l == ComposerLayer::solo)
+            return 1;
+        return l == ComposerLayer::bass ? 7 : l == ComposerLayer::drums ? (int) drumSections().size()
              : l == ComposerLayer::clean ? (int) cleanGuitarStyles().size()
              : l == ComposerLayer::acoustic ? (int) acousticGuitarStyles().size() : 6;
     }
@@ -723,6 +784,7 @@ namespace pr7s
         LineIdea acousticLaneOf (const ComposerState&, const std::vector<ChordSpan>&, const ComposerContext&);   // (0.193.0; below)
 
         LineIdea rawLayer (ComposerLayer, const ComposerState&, const std::vector<ChordSpan>&, const ComposerContext&);   // (0.190.0: the memo, below)
+        LineIdea unsyncedGuitarWithHandOver (const ComposerState&, const std::vector<ChordSpan>&, const ComposerContext&);   // (0.317.0; below)
         LineIdea rawLayerMade (ComposerLayer l, const ComposerState& s, const std::vector<ChordSpan>& spans, const ComposerContext& c)
         {
             const auto& lane = s.lane (l);
@@ -751,13 +813,31 @@ namespace pr7s
                 case ComposerLayer::clean: return cleanLaneOf (s, spans, c);
                 case ComposerLayer::acoustic: return acousticLaneOf (s, spans, c);
                 case ComposerLayer::lead:
+                case ComposerLayer::solo:
                 {
+                    // (0.317.0) LEAD GUITAR's styles 6-9: the octave layers over the guitar's riff.
+                    if (l == ComposerLayer::lead && lane.style >= leadLineCount)
+                        return octaveLayer (lane.style - leadLineCount, unsyncedGuitarWithHandOver (s, spans, c), spans, c);
                     const auto& profile = c.leadProfile.has_value() ? c.leadProfile : c.guitarProfile;
                     const auto tuning = profile.has_value() ? profile->tuning() : c.tuning;
                     const auto velocities = profile.has_value() && profile->velocities.has_value() ? *profile->velocities : c.velocities;
-                    auto idea = pick (guitarLeadIdeas (spans, c.beatsPerBar, lane.variation, tuning, velocities, c.style, c.solo,
-                                                       profile.has_value() ? profile->shortestNote : 0.0, c.bpm), lane.style);
-                    thinTake (idea, c.beatsPerBar, takeOf (lane, l, 0, 127));
+                    // The six lead lines (the guitar STYLE's; rock: IDEAS' own six), as the lead's first six styles were.
+                    auto leads = c.style != GuitarStyle::rock ? styleLeadIdeas (c.style, spans, c.beatsPerBar, lane.variation, tuning, velocities)
+                                                              : guitarLeadIdeas (spans, c.beatsPerBar, lane.variation, tuning, velocities);
+                    LineIdea idea;
+                    if (l == ComposerLayer::solo)
+                    {
+                        // (0.317.0) SOLO GUITAR: the whole solo in the studio's SOLO STYLE (BY STYLE: the guitar STYLE's), as the
+                        // lead's seventh style made it (its take still seeded as the lead's, so old songs' solos stay the same).
+                        const auto chosen = c.solo == SoloStyle::automatic ? soloStyleForGuitarStyle ((int) c.style, lane.variation) : c.solo;
+                        idea = composeSolo (chosen, spans, c.beatsPerBar, tuning, velocities, lane.variation,
+                                            profile.has_value() ? profile->shortestNote : 0.0, c.bpm);
+                        if (idea.notes.empty())
+                            idea = pick (std::move (leads), leadLineCount);
+                    }
+                    else
+                        idea = pick (std::move (leads), lane.style);
+                    thinTake (idea, c.beatsPerBar, takeOf (lane, ComposerLayer::lead, 0, 127));
                     if (profile.has_value())
                         keepInRange (idea, profile->rangeLow(), profile->rangeHigh());
                     return idea;
@@ -56240,6 +56320,12 @@ namespace pr7s
             if (! leaderLayer.has_value())
                 if (auto extra = extraOptionLayer (l, s, spans, c))
                     return std::move (*extra);
+            // (0.317.0) The octave layers added to every type's lead list.
+            if (! leaderLayer.has_value() && l == ComposerLayer::lead && ! spans.empty())
+                if (const auto& lane = s.lane (l); lane.approach >= 0)
+                    if (const auto names = sectionApproaches (s, l); lane.approach < names.size())
+                        if (const auto kind = octaveLayerNames().indexOf (names[lane.approach]); kind >= 0)
+                            return octaveLayer (kind, unsyncedGuitarWithHandOver (s, spans, c), spans, c);
             // (0.161.0) A type's own round-four versions.
             if (! leaderLayer.has_value())
                 if (auto version = typeVersionLayer (l, s, spans, c))
@@ -56391,6 +56477,7 @@ namespace pr7s
                 }
                 case ComposerLayer::melody:
                 case ComposerLayer::lead:
+                case ComposerLayer::solo:
                 case ComposerLayer::clean:
                 case ComposerLayer::acoustic:
                 {
@@ -56499,8 +56586,9 @@ namespace pr7s
     LaneStrings composerStrings (ComposerLayer l, const ComposerContext& c)
     {
         LaneStrings out;
-        const auto& profile = l == ComposerLayer::bass ? c.bassProfile : l == ComposerLayer::lead && c.leadProfile.has_value() ? c.leadProfile : c.guitarProfile;
-        if (profile.has_value() && (l == ComposerLayer::bass || l == ComposerLayer::guitar || l == ComposerLayer::lead))
+        const auto leadLike = l == ComposerLayer::lead || l == ComposerLayer::solo;   // (0.317.0)
+        const auto& profile = l == ComposerLayer::bass ? c.bassProfile : leadLike && c.leadProfile.has_value() ? c.leadProfile : c.guitarProfile;
+        if (profile.has_value() && (l == ComposerLayer::bass || l == ComposerLayer::guitar || leadLike))
         {
             out.strings = profile->strings;
             out.frets = profile->frets;
@@ -56513,6 +56601,8 @@ namespace pr7s
 
     bool sectionTypeWritesLane (ComposerLayer l, const ComposerState& s, const ComposerContext& c)
     {
+        if (l == ComposerLayer::solo)
+            return false;   // (0.317.0: the solos are SOLO GUITAR's own, under every type)
         if (l == ComposerLayer::chords && s.lane (l).world == (int) LaneWorld::cyberpunk)   // (0.219.0: the world's parts)
             return true;
         if (s.leaderOf (l).has_value() || s.lane (l).ownStyles)
@@ -61219,6 +61309,156 @@ namespace pr7s
             Transition (*t, spans, c).apply (l, idea);
     }
 
+    //==========================================================================
+    // (0.317.0, the owner: "layer the rhythm guitars with the same riff played as octave chords") LEAD GUITAR's octave
+    // layers. Our rule: the riff's hits (notes starting together are one hit; keyswitches and a second guitar's notes
+    // left out), each one's lowest note as an octave shape (that note and the note an octave over it; the string
+    // between is muted, so nothing is written for it) in the register over the low string.
+    const juce::StringArray& octaveLayerNames()
+    {
+        static const juce::StringArray names { "OCTAVE DOUBLE", "HIGH OCTAVE DOUBLE", "OCTAVES ON THE RINGING HITS", "OCTAVES ON THE ACCENTS, RUNG" };
+        return names;
+    }
+
+    bool isOctaveLayerStyle (const juce::String& style)
+    {
+        for (const auto& n : octaveLayerNames())
+            if (style.equalsIgnoreCase (n))
+                return true;
+        return false;
+    }
+
+    std::optional<int> octaveLayerOf (const ComposerState& s, const ComposerContext& c)
+    {
+        const auto& lane = s.lane (ComposerLayer::lead);
+        if (c.myRiff.has_value() && s.riffLayer() == ComposerLayer::lead)
+            return std::nullopt;
+        if (lane.approach >= 0 && ! lane.ownStyles && ! s.leaderOf (ComposerLayer::lead).has_value())
+            if (const auto names = sectionApproaches (s, ComposerLayer::lead); lane.approach < names.size())
+                if (const auto kind = octaveLayerNames().indexOf (names[lane.approach]); kind >= 0)
+                    return kind;
+        if (lane.style >= leadLineCount && ! sectionTypeWritesLane (ComposerLayer::lead, s, c))
+            return lane.style - leadLineCount;
+        return std::nullopt;
+    }
+
+    LineIdea octaveLayer (int kind, const LineIdea& guitar, const std::vector<ChordSpan>& spans, const ComposerContext& c)
+    {
+        kind = juce::jlimit (0, octaveLayerNames().size() - 1, kind);
+        const auto& name = octaveLayerNames()[kind];
+        static const char* descriptions[] {
+            "Every hit of the guitar's riff as an octave shape an octave over the low string, the chugs palm-muted",
+            "Every hit of the guitar's riff as an octave shape two octaves over the low string: bright, over the wall",
+            "The riff's ringing hits as octave shapes rung to the next one; the palm-muted chugs left to the low guitar",
+            "An octave shape two octaves over the low string on the riff's accents (its open hits, held notes and each bar's first), rung over the chugs between" };
+        LineIdea out { LineIdea::Part::lead, name.substring (0, 1) + name.substring (1).toLowerCase(), descriptions[kind], {} };
+        if (spans.empty())
+            return out;
+        const auto& profile = c.leadProfile.has_value() ? c.leadProfile : c.guitarProfile;
+        const auto velocities = profile.has_value() && profile->velocities.has_value() ? *profile->velocities : c.velocities;
+        const auto strings = composerStrings (ComposerLayer::lead, c).strings;
+        const auto lowString = strings.empty() ? 40 : *std::min_element (strings.begin(), strings.end());
+        const auto base = lowString + (kind == 1 || kind == 3 ? 24 : 12);
+        const auto end = spans.back().end - spans.front().start;
+
+        struct Hit { double beat = 0.0, length = 0.0; int low = 127; float velocity = 0.0f; };
+        std::vector<LineNote> played;
+        for (const auto& n : guitar.notes)
+            if (! n.keyswitch && ! n.harmony)
+                played.push_back (n);
+        std::stable_sort (played.begin(), played.end(), [] (const LineNote& a, const LineNote& b) { return a.beat < b.beat; });
+        std::vector<Hit> hits;
+        for (const auto& n : played)
+        {
+            if (hits.empty() || n.beat - hits.back().beat > HumanizeLimits::together)
+                hits.push_back ({ n.beat, n.length, n.pitch, n.velocity });
+            else
+            {
+                auto& h = hits.back();
+                h.length = juce::jmax (h.length, n.beat + n.length - h.beat);
+                h.low = juce::jmin (h.low, n.pitch);
+                h.velocity = juce::jmax (h.velocity, n.velocity);
+            }
+        }
+        const auto isOpen = [] (const Hit& h) { return GuitarVelocity::midiOf (h.velocity) >= 60; };
+        std::vector<Hit> kept;
+        if (kind == 0 || kind == 1)
+            kept = hits;
+        else if (kind == 2)
+        {
+            // Open hits, a repeated note rung through (not struck again); a riff of nothing but chugs: each bar's first hit.
+            const auto anyOpen = std::any_of (hits.begin(), hits.end(), isOpen);
+            auto lastBar = -1;
+            for (const auto& h : hits)
+            {
+                const auto bar = (int) std::floor (h.beat / c.beatsPerBar + 1.0e-9);
+                const auto take = anyOpen ? isOpen (h) : bar != lastBar;
+                lastBar = bar;
+                if (take && (kept.empty() || kept.back().low % 12 != h.low % 12))
+                    kept.push_back (h);
+            }
+        }
+        else
+        {
+            const auto accents = syncRhythmOf (ComposerLayer::guitar, guitar, c.beatsPerBar, 0.0).accents;
+            for (const auto& h : hits)
+                if (std::any_of (accents.begin(), accents.end(), [&h] (double a) { return std::abs (a - h.beat) < 1.0e-4; }))
+                    kept.push_back (h);
+        }
+        const auto add = [&out] (double beat, double length, int pitch, float velocity)
+        {
+            LineNote n;
+            n.beat = beat;
+            n.length = length;
+            n.pitch = juce::jlimit (0, 127, pitch);
+            n.velocity = velocity;
+            out.notes.push_back (n);
+        };
+        for (size_t i = 0; i < kept.size(); ++i)
+        {
+            const auto& h = kept[i];
+            if (h.beat >= end - 1.0e-6)
+                continue;
+            const auto low = pitchOfClassIn (((h.low % 12) + 12) % 12, base, base + 11);
+            const auto next = i + 1 < kept.size() ? kept[i + 1].beat : end;
+            double length;
+            float velocity;
+            if (kind <= 1)
+            {
+                length = h.length;
+                velocity = isOpen (h) ? GuitarVelocity::of (velocities.open (GuitarVelocity::midiOf (h.velocity))) : GuitarVelocity::of (velocities.muteLoose);
+            }
+            else
+            {
+                length = next - h.beat - 1.0 / 480.0;   // (rung right up to the next)
+                velocity = GuitarVelocity::of (kind == 3 ? velocities.sustainHard : velocities.sustain);
+            }
+            length = juce::jlimit (1.0 / 32.0, juce::jmax (1.0 / 32.0, end - h.beat), length);
+            add (h.beat, length, low, velocity);
+            add (h.beat, length, low + 12, velocity);
+        }
+        return out;
+    }
+
+    namespace
+    {
+        // (0.317.0) The riff an octave layer doubles: the guitar lane as it plays (no sync anywhere, its bar locks in) with the
+        // block's hand-over to the next, so the double ends as the riff does.
+        LineIdea unsyncedGuitarWithHandOver (const ComposerState& s, const std::vector<ChordSpan>& spans, const ComposerContext& c)
+        {
+            auto guitar = unsyncedGuitar (s, spans, c);
+            // A type with the rhythm guitar out: the riff it would play under its own styles, so the octaves carry it alone.
+            if (std::none_of (guitar.notes.begin(), guitar.notes.end(), [] (const LineNote& n) { return ! n.keyswitch; }))
+            {
+                auto own = s;
+                own.lane (ComposerLayer::guitar).ownStyles = true;
+                guitar = unsyncedGuitar (own, spans, c);
+            }
+            applyTransition (ComposerLayer::guitar, guitar, s, spans, c);
+            return guitar;
+        }
+    }
+
     // (0.175.0) One lane as composeLayers makes it (each lane is made on its own: the TYPE browser asks for the
     // drums alone, and a section's rewrite for the lanes it still holds).
     LineIdea composeLayer (ComposerLayer l, const ComposerState& s, const std::vector<ChordSpan>& spans, const ComposerContext& c)
@@ -61237,7 +61477,13 @@ namespace pr7s
             }
             auto idea = syncedLayerUnlocked (l, s, spans, c);   // (0.202.0: its bar locks laid over last, as they were kept)
             idea.part = composerPartOf (l);
-            applyTransition (l, idea, s, spans, c);   // (0.104.0: the block's hand-over to the next)
+            // (0.317.0) An octave layer made its hand-over from the guitar's (it doubles the riff as it ends too); the solo
+            // takes the lead's, as it did on the lead lane.
+            const auto octaves = l == ComposerLayer::lead && isOctaveLayerStyle (idea.style);
+            if (! octaves)
+                applyTransition (l == ComposerLayer::solo ? ComposerLayer::lead : l, idea, s, spans, c);   // (0.104.0: the block's hand-over to the next)
+            const auto leadLike = l == ComposerLayer::lead || l == ComposerLayer::solo;
+            const auto seedLayer = l == ComposerLayer::solo ? ComposerLayer::lead : l;   // (old songs' solos keep their takes)
             // IDEAS' HUMANIZE, the same rules (a guitar's velocity layers kept; FEEL: rhythm and bass ahead,
             // leads and melodies behind).
             if (c.humanize > 0.0f && ! idea.notes.empty())
@@ -61247,21 +61493,21 @@ namespace pr7s
                 o.bpm = c.bpm;
                 o.beatsPerBar = c.beatsPerBar;
                 o.originBeat = spans.front().start;
-                if (l == ComposerLayer::guitar || l == ComposerLayer::lead)
+                if (l == ComposerLayer::guitar || leadLike)
                     o.layers = guitarLayers();
                 if (c.feel)
-                    o.feelMs = c.humanize * (l == ComposerLayer::guitar || l == ComposerLayer::bass ? HumanizeLimits::feelAheadMs
-                                             : l == ComposerLayer::lead || l == ComposerLayer::melody ? HumanizeLimits::feelBehindMs : 0.0);
+                    o.feelMs = c.humanize * (l == ComposerLayer::guitar || l == ComposerLayer::bass || octaves ? HumanizeLimits::feelAheadMs
+                                             : leadLike || l == ComposerLayer::melody ? HumanizeLimits::feelBehindMs : 0.0);
                 const auto& lane = s.lane (l);
-                o.seed = (juce::uint32) (lane.variation * 1009 + (int) l * 101 + lane.style + 1);
+                o.seed = (juce::uint32) (lane.variation * 1009 + (int) seedLayer * 101 + (l == ComposerLayer::solo ? leadLineCount : lane.style) + 1);
                 idea.notes = humanize (std::move (idea.notes), o);
             }
             // (0.63.1) What the instrument can play: its shortest note, its chugs in a row.
-            if (hasLowString (l) || l == ComposerLayer::lead)
+            if (hasLowString (l) || leadLike)
                 if (const auto* profile = composerStrings (l, c).profile)
                     keepPlayable (idea, profile->shortestNote, profile->chugRun, spans.back().end - spans.front().start);
             // (0.63.0) Power chords by the instrument's keyswitch (its root alone), single notes back on theirs.
-            if (l == ComposerLayer::guitar || l == ComposerLayer::lead)
+            if (l == ComposerLayer::guitar || leadLike)
                 if (const auto* profile = composerStrings (l, c).profile)
                     useArticulationKeys (idea, ArticulationKeys::of (*profile));   // (0.66.0: tapping, tremolo, harmonics too)
             // ONLY STRING (0.62.0): onto that string, its keyswitch (the INSTRUMENTS profile's) held through it.

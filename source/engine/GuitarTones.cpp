@@ -98,20 +98,43 @@ namespace pr7s
                 tones.push_back ({ name, description, part, std::move (s), std::move (words) });
             };
 
-            // LEAD (SOARING LEAD the default).
+            // LEAD GUITAR (0.317.0: OCTAVE LAYER the default): parts over the riff, tight to it, the octave doubles first.
+            {
+                auto s = base (false);
+                comp (s, classic, -18.0f, 2.5f, 1.0f);
+                reverb (s, room, 0.3f, 0.1f, 5.0f);
+                add ("OCTAVE LAYER", "Evened out with a small room and no echo: octave shapes stay locked to the riff under them",
+                     P::lead, s, { "double" });
+            }
+            {
+                auto s = base (false);
+                mod (s, doubler, 0.5f, 0.35f, 0.4f, true);
+                reverb (s, plate, 0.4f, 0.14f, 10.0f);
+                add ("WIDE LAYER", "A doubler spread to both sides and a plate: ringing octaves and held notes made wide over the wall",
+                     P::lead, s, { "ring", "rung", "accent", "held", "shimmer", "pedal", "drone" });
+            }
+            {
+                auto s = base (false);
+                delay (s, digital, eighth, 250.0f, 0.15f, 0.1f, false, 0.5f, 6.5f);
+                reverb (s, plate, 0.4f, 0.12f, 10.0f);
+                add ("LINE LAYER", "A short eighth-note echo that ducks while you play, and a plate: lead lines and arpeggios over the band",
+                     P::lead, s, { "pentatonic", "blues", "lick", "run", "fours", "neoclassical", "tremolo", "arpeggio", "melody", "line" });
+            }
+
+            // SOLO GUITAR (SOARING LEAD the default; 0.317.0: the lead's five, moved with the solos).
             {
                 auto s = base (false);
                 delay (s, tape, dottedQuarter, 375.0f, 0.38f, 0.22f, false, 0.45f, 5.5f);
                 reverb (s, hall, 0.62f, 0.2f, 30.0f, 0.3f);
                 add ("SOARING LEAD", "A tape echo a dotted quarter behind and a hall: the echo ducks while you play and blooms in the gaps",
-                     P::lead, s, { "soar", "bend", "scream", "wail", "anthem" });
+                     P::solo, s, { "soar", "bend", "scream", "wail", "anthem" });
             }
             {
                 auto s = base (false);
                 delay (s, digital, eighth, 250.0f, 0.18f, 0.12f, false, 0.6f, 7.0f);
                 reverb (s, plate, 0.4f, 0.12f, 10.0f);
                 add ("SHRED LEAD", "A short, tight digital echo on the eighths and a small plate: fast runs stay clear",
-                     P::lead, s, { "shred", "fire", "run", "sextuplet", "sweep", "tap", "gypsy", "thrash", "prog", "flash", "stream",
+                     P::solo, s, { "shred", "fire", "run", "sextuplet", "sweep", "tap", "gypsy", "thrash", "prog", "flash", "stream",
                                    "gear", "burst", "cell", "climb", "storm" });
             }
             {
@@ -119,7 +142,7 @@ namespace pr7s
                 delay (s, analog, off, 110.0f, 0.1f, 0.18f, false, 0.0f, 5.0f);
                 reverb (s, spring, 0.35f, 0.14f, 5.0f);
                 add ("BLUES LEAD", "A single slapback echo and a spring: close and dry, as a small amp in a room",
-                     P::lead, s, { "blues", "sleaze", "swagger", "hammer", "shuffle", "talk", "riff", "stab", "stutter" });
+                     P::solo, s, { "blues", "sleaze", "swagger", "hammer", "shuffle", "talk", "riff", "stab", "stutter" });
             }
             {
                 auto s = base (false);
@@ -128,7 +151,7 @@ namespace pr7s
                 delay (s, tape, dottedQuarter, 375.0f, 0.5f, 0.3f, false, 0.3f, 5.0f);
                 reverb (s, cathedral, 0.8f, 0.32f, 40.0f, 0.15f);
                 add ("AMBIENT LEAD", "Sustain, a slow chorus, long tape echoes and a big space: for melodies that float",
-                     P::lead, s, { "swell", "float", "ballad", "hymn", "melody", "chant", "cry", "warble", "singalong", "theme", "slow",
+                     P::solo, s, { "swell", "float", "ballad", "hymn", "melody", "chant", "cry", "warble", "singalong", "theme", "slow",
                                    "sing", "held" });
             }
             {
@@ -136,7 +159,7 @@ namespace pr7s
                 delay (s, digital, dottedEighth, 280.0f, 0.25f, 0.15f, true, 0.4f, 6.5f);
                 reverb (s, hall, 0.5f, 0.18f, 20.0f, 0.2f);
                 add ("TWIN LEAD", "An echo bouncing left and right and a medium hall: room for a second guitar a third above",
-                     P::lead, s, { "twin", "harmony", "third" });
+                     P::solo, s, { "twin", "harmony", "third" });
             }
 
             // CLEAN GUITAR (CLEAN SHIMMER the default).
@@ -264,7 +287,7 @@ namespace pr7s
 
     bool hasGuitarTones (LineIdea::Part part)
     {
-        return part == LineIdea::Part::lead || part == LineIdea::Part::clean || part == LineIdea::Part::acoustic;
+        return part == LineIdea::Part::lead || part == LineIdea::Part::clean || part == LineIdea::Part::acoustic || part == LineIdea::Part::solo;
     }
 
     const GuitarTone& suggestedTone (LineIdea::Part part, const juce::String& style)

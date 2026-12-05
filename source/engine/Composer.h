@@ -42,8 +42,11 @@ namespace pr7s
     // (0.114.0, the owner: "a composer lane after lead guitar called clean guitar") CLEAN appended (saved settings
     // keep the others' numbers); composerLayers() lists it after LEAD.
     // (0.193.0) ACOUSTIC appended after it (composerLayers() lists it after CLEAN GUITAR).
-    enum class ComposerLayer { chords, melody, bass, guitar, lead, drums, clean, acoustic };
-    constexpr int composerLayerCount = 8;
+    // (0.317.0, the owner: "the lead guitar track becomes solo guitar and lead guitar now gets things like this octave
+    // double") SOLO appended: the solos (the studio's SOLO STYLE); LEAD keeps the section types' lead parts, the six
+    // lead lines and the octave layers that follow the guitar's riff. composerLayers() lists SOLO after LEAD.
+    enum class ComposerLayer { chords, melody, bass, guitar, lead, drums, clean, acoustic, solo };
+    constexpr int composerLayerCount = 9;
     const std::array<ComposerLayer, composerLayerCount>& composerLayers();
     juce::String composerLayerName (ComposerLayer);
     const juce::StringArray& cleanGuitarStyles();      // (0.114.0) the CLEAN GUITAR lane's styles    // "CHORDS", "MELODY"...
@@ -217,6 +220,18 @@ namespace pr7s
 
     // How many styles a layer has (the bass: 7, the last locked to the drums' kick).
     int composerStyleCount (ComposerLayer);
+    // (0.317.0) LEAD GUITAR's octave layers: the guitar lane's riff as octave shapes (the root and its octave, the string
+    // between muted), on the lead's own track(s). Its styles 6-9 (after the six lead lines), and offered after every
+    // section type's own lead options.
+    const juce::StringArray& octaveLayerNames();   // "OCTAVE DOUBLE", "HIGH OCTAVE DOUBLE", "OCTAVES ON THE RINGING HITS", "OCTAVES ON THE ACCENTS, RUNG"
+    constexpr int leadLineCount = 6;               // the lead's own lead lines before them
+    bool isOctaveLayerStyle (const juce::String& style);   // an idea's style one of them (any case)
+    // Which octave layer the lead plays in this state (none: something else).
+    std::optional<int> octaveLayerOf (const ComposerState&, const ComposerContext&);
+    // The layer itself over the riff `guitar` (beats from the first span's start).
+    LineIdea octaveLayer (int kind, const LineIdea& guitar, const std::vector<ChordSpan>&, const ComposerContext&);
+    // (0.317.0) True when old text (no SOLO lane) had the lead playing the solo: fromString then moves it onto SOLO.
+    bool composerTextMovesLeadToSolo (const juce::String&);
     // Every style of a layer for these chords, at the lane's variation (not humanized): the style menu.
     std::vector<LineIdea> composerChoices (ComposerLayer, const ComposerState&, const std::vector<ChordSpan>&, const ComposerContext&);
     // (0.263.0) The type's option `index` alone, as composerChoices' entry of that place when the type writes the lane.

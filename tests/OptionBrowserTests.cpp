@@ -424,9 +424,10 @@ TEST_CASE ("0.157.0: the solo style's short menu and browser", "[options][compos
     Studio studio (false);
     ComposerPage page (studio);
     page.setRandomSeed (3);
-    page.setOn (L::lead, true);
-    const auto menu = page.makeStyleMenu (L::lead);
+    page.setOn (L::solo, true);
+    const auto menu = page.makeStyleMenu (L::solo);   // (0.317.0: SOLO GUITAR's menu)
     CHECK (hasItem (menu, ComposerPage::moreSolosItem));
+    CHECK_FALSE (hasItem (page.makeStyleMenu (L::lead), ComposerPage::moreSolosItem));
     // Not all 92 in the menu: the one playing, then the browser.
     CHECK (countItems (menu, [] (const juce::PopupMenu::Item& i) { return i.itemID >= 5000 && i.itemID < 6000; }) < 5);
 

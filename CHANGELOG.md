@@ -2,6 +2,22 @@
 
 Each version's notes appear on its GitHub Release page.
 
+## 0.317.0
+
+**SOLO GUITAR and the octave layers** (what you asked for: the rhythm guitars doubled by the same riff as octave shapes, the trick heard on so many big choruses). ARCHITECT's LEAD lane is split in two.
+
+- **SOLO GUITAR** (a new lane under LEAD GUITAR): every solo. Its menu is the SOLO STYLE list (your favourites and recent, MORE SOLO STYLES... for all of them), and it switches on by itself when you pick the SOLO section. It gets the solo tones (SOARING LEAD, SHRED LEAD, BLUES LEAD, AMBIENT LEAD, TWIN LEAD) and finds tracks named Solo Guitar or Solo.
+- **LEAD GUITAR** (the old LEAD lane): the section types' own lead parts and the six lead lines as before, plus four **octave layers** that follow whatever riff the GUITAR lane plays (any riff kind, a section type's riff, a shared option, MY RIFF, its locked bars and its hand-over into the next block):
+  - **OCTAVE DOUBLE:** every hit of the riff as an octave shape (the root and its octave, the string between muted) an octave over the low string; the palm-muted chugs palm-muted.
+  - **HIGH OCTAVE DOUBLE:** the same an octave higher, bright over the wall.
+  - **OCTAVES ON THE RINGING HITS** (what LEAD GUITAR starts on when you switch it on): only the riff's open, ringing hits, each held right up to the next; the chugs left to the low guitar.
+  - **OCTAVES ON THE ACCENTS, RUNG:** an octave shape two octaves over the low string on the riff's accents (its open hits, held notes and each bar's first), rung over the chugs between.
+  They're in LEAD GUITAR's style menu, and offered after the own lead options of every section type that has them.
+- **Your octave tracks:** LEAD GUITAR plays on every track with OCTAVE in its name, the way the rhythm lane finds your rhythm guitars: tracks called "Octave Guitar L" and "Octave Guitar R" both get the octave part (the Hub's ARCHITECT TRACKS: LEAD GUITAR's usual names are now Lead Guitar, Octave Guitar, Octave with EVERY MATCHING TRACK on). If you'd saved your own lead names, Octave Guitar and Octave were added to them once; take them out there if you don't want them.
+- **LEAD GUITAR's tones** (PR7-G, as the other guitar lanes): OCTAVE LAYER (evened out, a small room, no echo: the double stays locked to the riff), WIDE LAYER (a doubler and a plate for ringing octaves) and LINE LAYER (a short ducking echo for the lead lines). Like every tone, they set PR7-G's effects, not its amp's gain. A tone you'd chosen for LEAD before is now SOLO GUITAR's, and LEAD GUITAR starts on AUTOMATIC.
+- **Your songs:** a song or a built section whose LEAD played the whole solo opens with it on SOLO GUITAR: the same notes, on the same track, and a chord change rebuilds it as the solo. Blueprints' Solo blocks put their solo on SOLO GUITAR too.
+- The shapes are our own rule (each hit's lowest note and the octave over it), not taken from any song. **Not checked here:** how the doubles sound with your guitars; that needs your ears.
+
 ## 0.316.0
 
 **ORACLE's AI voice engine** (the last of the three PitchNet ideas you chose). ORACLE's panel has a SOUND ENGINE row: **STRETCHER** (how edited notes were made until now) or **AI VOICE**.

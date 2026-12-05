@@ -386,6 +386,14 @@ TEST_CASE ("Snapshot: the composer (0.58.0)", "[.][snapshot-composer]")
             page.setWorld (L::chords, 1);
             page.styleMenuChosen (L::chords, ComposerPage::approachItems + 1 + 3);
         }
+        // (0.317.0) PARAGON_SNAPSHOT_OCTAVE=1: LEAD GUITAR on the ringing octaves over the riff, SOLO GUITAR on.
+        if (juce::SystemStats::getEnvironmentVariable ("PARAGON_SNAPSHOT_OCTAVE", {}) == "1")
+        {
+            page.setSize (1700, 1000);
+            page.setOn (L::lead, true);
+            page.setStyle (L::lead, leadLineCount + 2);
+            page.setOn (L::solo, true);
+        }
         const auto image = page.createComponentSnapshot (page.getLocalBounds(), true, 1.0f);
         juce::File (path).deleteFile();
         juce::FileOutputStream out { juce::File (path) };
@@ -578,13 +586,12 @@ TEST_CASE ("0.70.0: the composer's lead lane chooses the Solo Style (the setting
     Studio studio (false);
     ComposerPage page (studio);
     page.setRandomSeed (3);
-    page.setOn (L::lead, true);
     page.setSoloStyle (SoloStyle::tapAndDive);
     CHECK (studio.getSoloStyle() == SoloStyle::tapAndDive);
-    CHECK (page.getState().lane (L::lead).style == composerStyleCount (L::lead) - 1);
-    CHECK (page.getIdea (L::lead).style == "Solo: Tap & Dive");
+    CHECK (page.getState().lane (L::solo).on);   // (0.317.0: SOLO GUITAR, not the lead's last style)
+    CHECK (page.getIdea (L::solo).style == "Solo: Tap & Dive");
     page.setSoloStyle (SoloStyle::grungeMelody);
-    CHECK (page.getIdea (L::lead).style == "Solo: Grunge Melody");
+    CHECK (page.getIdea (L::solo).style == "Solo: Grunge Melody");
 }
 
 TEST_CASE ("0.74.0: SECTION and BUILD: a song built a section at a time, the next one chosen", "[composer][ui][suite]")
@@ -632,10 +639,9 @@ TEST_CASE ("0.74.0: SECTION and BUILD: a song built a section at a time, the nex
     page.getNextKey (page.getNumNextKeys() - 1)->onClick();
     CHECK (studio.getBuiltSections().size() == 2);
 
-    // SOLO: the lead on, playing the whole solo.
+    // SOLO: SOLO GUITAR on, playing the whole solo (0.317.0: was the lead's last style).
     page.setSection (DrumSection::solo);
-    CHECK (page.getState().lane (L::lead).on);
-    CHECK (page.getState().lane (L::lead).style == composerStyleCount (L::lead) - 1);
+    CHECK (page.getState().lane (L::solo).on);
 
     // Forgotten: the next BUILD at the playhead again; the parts stay.
     page.forgetSong();

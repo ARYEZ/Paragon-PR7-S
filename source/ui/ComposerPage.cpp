@@ -1116,9 +1116,11 @@ void ComposerPage::setOn (ComposerLayer l, bool on)
 
 void ComposerPage::setSoloStyle (pr7s::SoloStyle st)
 {
-    // The setting IDEAS' SOLO box uses; the lead lane switched to the solo (its last style) so it's heard.
+    // The setting IDEAS' SOLO box uses; (0.317.0) SOLO GUITAR switched on so it's heard.
     studio.setSoloStyle (st);
-    setStyle (ComposerLayer::lead, pr7s::composerStyleCount (ComposerLayer::lead) - 1);
+    taken[(size_t) ComposerLayer::solo].reset();
+    state.lane (ComposerLayer::solo).on = true;
+    refresh();
 }
 
 void ComposerPage::setStyle (ComposerLayer l, int style)
@@ -2247,12 +2249,11 @@ void ComposerPage::setSection (pr7s::DrumSection section)
     const auto index = (int) std::distance (all.begin(), std::find (all.begin(), all.end(), section));
     taken[(size_t) ComposerLayer::drums].reset();
     state.lane (ComposerLayer::drums).style = juce::jlimit (0, (int) all.size() - 1, index);
-    // A solo: the lead plays the whole solo (its last style).
-    if (section == pr7s::DrumSection::solo && ! state.lane (ComposerLayer::lead).locked)
+    // A solo: SOLO GUITAR plays the whole solo (0.317.0: it was the lead's last style).
+    if (section == pr7s::DrumSection::solo && ! state.lane (ComposerLayer::solo).locked)
     {
-        taken[(size_t) ComposerLayer::lead].reset();
-        state.lane (ComposerLayer::lead).on = true;
-        state.lane (ComposerLayer::lead).style = pr7s::composerStyleCount (ComposerLayer::lead) - 1;
+        taken[(size_t) ComposerLayer::solo].reset();
+        state.lane (ComposerLayer::solo).on = true;
     }
     // (0.94.0) A type this section doesn't have: STANDARD (a block's own type is put on by targetSection after).
     if (state.sectionType.isNotEmpty() && ! pr7s::isSectionTypeOf (typeSectionName(), state.sectionType))
@@ -2429,6 +2430,7 @@ std::optional<ComposerLayer> ComposerPage::layerOf (pr7s::LineIdea::Part part)
         case P::bass: return ComposerLayer::bass;
         case P::rhythm: return ComposerLayer::guitar;
         case P::lead: return ComposerLayer::lead;
+        case P::solo: return ComposerLayer::solo;
         case P::clean: return ComposerLayer::clean;
         case P::acoustic: return ComposerLayer::acoustic;
         case P::drums: case P::groove: return ComposerLayer::drums;
@@ -2518,9 +2520,35 @@ juce::PopupMenu ComposerPage::makeStyleMenu (ComposerLayer l)
             menu.addItem (worldItems + w, pr7s::laneWorldNames()[w], true, state.lane (l).world == w);
         menu.addSeparator();
     }
+    // (0.70.0, the owner asked) The solo's SOLO STYLE chosen here (the same setting as IDEAS' SOLO box); (0.317.0) on SOLO
+    // GUITAR's own menu, at its top (it was the lead's seventh style).
+    if (l == ComposerLayer::solo)
+    {
+        // (0.157.0) The short list: the one playing, favourites and recent; the rest in the browser.
+        juce::PopupMenu solos;
+        const auto now = studio.getSoloStyle();
+        const auto memory = studio.getOptionMemory();
+        juce::StringArray named { pr7s::soloStyleName (now) };
+        for (const auto& n : memory.favouritesOf (soloListKey))
+            named.addIfNotAlreadyThere (n);
+        for (const auto& n : memory.recentOf (soloListKey))
+            named.addIfNotAlreadyThere (n);
+        for (const auto& n : named)
+            for (int i = 0; i < (int) pr7s::soloStyles().size(); ++i)
+            {
+                const auto st = pr7s::soloStyles()[(size_t) i];
+                if (pr7s::soloStyleName (st) == n)
+                    solos.addItem (soloItems + i, (memory.isFavourite (soloListKey, n) ? juce::String (juce::CharPointer_UTF8 ("\xe2\x98\x85 ")) : juce::String()) + n, true, st == now);
+            }
+        solos.addSeparator();
+        solos.addItem (moreSolosItem, "MORE SOLO STYLES... (all " + juce::String ((int) pr7s::soloStyles().size()) + ", with search and feel filters)");
+        menu.addSectionHeader ("SOLO STYLE: " + pr7s::soloStyleName (now));
+        for (juce::PopupMenu::MenuItemIterator it (solos); it.next();)
+            menu.addItem (it.getItem());
+    }
     // (0.156.0, the owner's mock-up D) The short list: Automatic, the type's own options, favourites and recent;
     // everything else behind MORE OPTIONS... (the option browser, with the feel filters).
-    const auto options = laneOptions (l, false);   // (0.179.0: the grooves' names: none of their parts is shown here)
+    const auto options = l == ComposerLayer::solo ? decltype (laneOptions (l, false)) {} : laneOptions (l, false);   // (0.317.0: the solo's are above)   // (0.179.0: the grooves' names: none of their parts is shown here)
     const auto memory = studio.getOptionMemory();
     const auto key = optionsKeyFor (l);
     const auto showingGrooves = showsLibraryGrooves (l);
@@ -2608,31 +2636,6 @@ juce::PopupMenu ComposerPage::makeStyleMenu (ComposerLayer l)
     {
         menu.addSeparator();
         menu.addItem (ownStylesItem, "Follow the Section Type Again (" + state.sectionType + ")");
-    }
-    // (0.70.0, the owner asked) The lead's last choice is the whole solo: its SOLO STYLE chosen here too (the
-    // same setting as IDEAS' SOLO box).
-    if (l == ComposerLayer::lead)
-    {
-        // (0.157.0) The short list: the one playing, favourites and recent; the rest in the browser.
-        juce::PopupMenu solos;
-        const auto now = studio.getSoloStyle();
-        const auto memory = studio.getOptionMemory();
-        juce::StringArray named { pr7s::soloStyleName (now) };
-        for (const auto& n : memory.favouritesOf (soloListKey))
-            named.addIfNotAlreadyThere (n);
-        for (const auto& n : memory.recentOf (soloListKey))
-            named.addIfNotAlreadyThere (n);
-        for (const auto& n : named)
-            for (int i = 0; i < (int) pr7s::soloStyles().size(); ++i)
-            {
-                const auto st = pr7s::soloStyles()[(size_t) i];
-                if (pr7s::soloStyleName (st) == n)
-                    solos.addItem (soloItems + i, (memory.isFavourite (soloListKey, n) ? juce::String (juce::CharPointer_UTF8 ("\xe2\x98\x85 ")) : juce::String()) + n, true, st == now);
-            }
-        solos.addSeparator();
-        solos.addItem (moreSolosItem, "MORE SOLO STYLES... (all " + juce::String ((int) pr7s::soloStyles().size()) + ", with search and feel filters)");
-        menu.addSeparator();
-        menu.addSubMenu ("Solo Style: " + pr7s::soloStyleName (now), solos);
     }
     if (l == ComposerLayer::guitar)
     {
@@ -3541,18 +3544,18 @@ std::unique_ptr<OptionBrowser> ComposerPage::makeSoloBrowser()
         if (safe == nullptr)
             return;
         const auto was = safe->studio.getSoloStyle();
-        const auto lead = safe->state.lane (ComposerLayer::lead);
-        safe->beginTrial (soloListKey, [safe, was, lead]
+        const auto solo = safe->state.lane (ComposerLayer::solo);
+        safe->beginTrial (soloListKey, [safe, was, solo]
         {
             if (safe == nullptr)
                 return;
             safe->studio.setSoloStyle (was);
-            safe->state.lane (ComposerLayer::lead) = lead;
-            safe->taken[(size_t) ComposerLayer::lead].reset();
+            safe->state.lane (ComposerLayer::solo) = solo;
+            safe->taken[(size_t) ComposerLayer::solo].reset();
             safe->refresh();
         });
-        if (! safe->state.lane (ComposerLayer::lead).on)
-            safe->state.lane (ComposerLayer::lead).on = true;
+        if (! safe->state.lane (ComposerLayer::solo).on)
+            safe->state.lane (ComposerLayer::solo).on = true;
         safe->setSoloStyle ((pr7s::SoloStyle) id);
         if (! safe->hearing)
             safe->hear();

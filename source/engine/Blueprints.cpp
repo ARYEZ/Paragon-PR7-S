@@ -172,8 +172,8 @@ namespace pr7s
 
     juce::String blueprintPartName (int layer)
     {
-        static const char* names[] { "chords", "melody", "bass", "guitar", "lead", "drums", "clean", "acoustic" };
-        return juce::isPositiveAndBelow (layer, 8) ? juce::String (names[layer]) : juce::String();
+        static const char* names[] { "chords", "melody", "bass", "guitar", "lead", "drums", "clean", "acoustic", "solo" };   // (0.317.0: solo)
+        return juce::isPositiveAndBelow (layer, 9) ? juce::String (names[layer]) : juce::String();
     }
 
     std::vector<std::pair<int, juce::String>> blueprintParts (const juce::String& text)
@@ -182,7 +182,7 @@ namespace pr7s
         for (const auto& item : juce::StringArray::fromTokens (text, "|", ""))
         {
             const auto name = item.upToFirstOccurrenceOf ("=", false, false).trim().toLowerCase();
-            for (int l = 0; l < 8; ++l)
+            for (int l = 0; l < 9; ++l)
                 if (name == blueprintPartName (l))
                     out.emplace_back (l, item.fromFirstOccurrenceOf ("=", false, false).trim());
         }

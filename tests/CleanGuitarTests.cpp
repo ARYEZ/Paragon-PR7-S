@@ -15,7 +15,7 @@ TEST_CASE ("CLEAN GUITAR: a composer lane after LEAD, off to start with, its own
     using L = ComposerLayer;
     const auto& order = composerLayers();
     const auto at = [&order] (L l) { return std::find (order.begin(), order.end(), l) - order.begin(); };
-    CHECK (at (L::clean) == at (L::lead) + 1);
+    CHECK (at (L::clean) == at (L::lead) + 2);   // (0.317.0: SOLO GUITAR between them)
     CHECK (composerLayerName (L::clean) == "CLEAN GUITAR");
     CHECK (composerPartOf (L::clean) == LineIdea::Part::clean);
 
@@ -71,7 +71,7 @@ TEST_CASE ("CLEAN GUITAR: built onto a \"Clean Guitar\" track, its own row in CO
     CHECK (studio.getComposerTracks (LineIdea::Part::clean).names == juce::StringArray ("Clean Guitar"));
     studio.setComposerTracks (LineIdea::Part::clean, { juce::StringArray ("Clean L", "Clean R"), true });
     CHECK (studio.getComposerTracks (LineIdea::Part::clean).names == juce::StringArray ("Clean L", "Clean R"));
-    CHECK (studio.getComposerTracks (LineIdea::Part::lead).names == juce::StringArray ("Lead Guitar"));
+    CHECK (studio.getComposerTracks (LineIdea::Part::lead).names == juce::StringArray ("Lead Guitar", "Octave Guitar", "Octave"));
 
     ComposerState s;
     s.lane (ComposerLayer::clean).on = true;

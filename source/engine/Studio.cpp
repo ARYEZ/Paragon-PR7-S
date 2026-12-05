@@ -11009,6 +11009,16 @@ namespace pr7s
         project = std::move (*loaded);
         composerRiffBlock = 0;
         giveOldRiffToBlocks();   // (0.226.0)
+        // (0.317.0) Blocks built before SOLO GUITAR whose lead played the whole solo: their recipe's solo moves onto SOLO and
+        // the track it wrote is that lane's now (a chord change rebuilds it as the same solo).
+        for (auto& block : project.songSections.blocks)
+            if (block.recipe.isNotEmpty() && composerTextMovesLeadToSolo (block.recipe))
+            {
+                block.recipe = ComposerState::fromString (block.recipe).toString();
+                for (auto& lane : block.lanes)
+                    if (lane.layer == (int) ComposerLayer::lead)
+                        lane.layer = (int) ComposerLayer::solo;
+            }
         loadComposerRiff();   // (0.206.0: the song's own ARCHITECT state and riff)
         ++songGeneration;
         for (const auto& track : project.tracks)   // (never a new track with an old one's number)
@@ -11662,6 +11672,7 @@ namespace pr7s
             case LineIdea::Part::chords: return "Piano";
             case LineIdea::Part::rhythm: return "Guitar";
             case LineIdea::Part::lead: return "Lead Guitar";
+            case LineIdea::Part::solo: return "Solo Guitar";   // (0.317.0)
             case LineIdea::Part::clean: return "Clean Guitar";
             case LineIdea::Part::acoustic: return "Acoustic Guitar";
             case LineIdea::Part::pattern: return "Pattern";
@@ -11951,7 +11962,7 @@ namespace pr7s
         part.length = length;
         part.name = name;
         auto range = 2;
-        const auto use = idea.part == LineIdea::Part::lead ? ProfileUse::lead
+        const auto use = idea.part == LineIdea::Part::lead || idea.part == LineIdea::Part::solo ? ProfileUse::lead
                        : idea.part == LineIdea::Part::rhythm || idea.part == LineIdea::Part::clean || idea.part == LineIdea::Part::acoustic ? ProfileUse::guitar : ProfileUse::bass;
         auto profile = profileFor (use);
         if (! profile.has_value() && use == ProfileUse::lead)
@@ -12012,7 +12023,7 @@ namespace pr7s
     {
         static const LineIdea::Part parts[] { LineIdea::Part::bass, LineIdea::Part::rhythm, LineIdea::Part::lead,
                                               LineIdea::Part::chords, LineIdea::Part::tune, LineIdea::Part::drums, LineIdea::Part::clean,
-                                              LineIdea::Part::acoustic };
+                                              LineIdea::Part::acoustic, LineIdea::Part::solo };
         return parts[juce::jlimit (0, numComposerTrackLanes - 1, lane)];
     }
 
@@ -12030,6 +12041,7 @@ namespace pr7s
             case LineIdea::Part::groove: return 5;
             case LineIdea::Part::clean:  return 6;   // (0.114.0: appended, so saved names keep their lanes)
             case LineIdea::Part::acoustic: return 7;   // (0.193.0)
+            case LineIdea::Part::solo: return 8;   // (0.317.0)
             case LineIdea::Part::pattern: break;
         }
         return -1;
@@ -12064,9 +12076,37 @@ namespace pr7s
                 }
             }
         }
+        // (0.317.0, the owner: "the lead lane plays on the tracks that have the word octave in them, just like the rhythm
+        // guitars") LEAD GUITAR's usual names take any OCTAVE track too (EVERY: both sides of a doubled pair), SOLO GUITAR's
+        // a SOLO track. A lead list saved before is given the octave names once.
+        const auto leadLane = (size_t) composerTrackLane (LineIdea::Part::lead);
+        if (settings != nullptr && ! settings->getBoolValue ("composerTracksOctave0317", false))
+        {
+            auto& lead = lanes[leadLane];
+            if (! lead.names.isEmpty() && ! lead.names.joinIntoString (",").containsIgnoreCase ("octave"))
+            {
+                lead.names.addArray ({ "Octave Guitar", "Octave" });
+                lead.every = true;
+                juce::StringArray lines;
+                for (const auto& l : lanes)
+                    lines.add ((l.every ? "1|" : "0|") + l.names.joinIntoString (", "));
+                settings->setValue ("composerTracks", lines.joinIntoString ("\n"));
+            }
+            settings->setValue ("composerTracksOctave0317", true);
+        }
         for (int i = 0; i < numComposerTrackLanes; ++i)
             if (lanes[(size_t) i].names.isEmpty())
-                lanes[(size_t) i].names = juce::StringArray (linePartName (composerTrackPart (i)));
+            {
+                const auto part = composerTrackPart (i);
+                lanes[(size_t) i].names = juce::StringArray (linePartName (part));
+                if (part == LineIdea::Part::lead)
+                {
+                    lanes[(size_t) i].names.addArray ({ "Octave Guitar", "Octave" });
+                    lanes[(size_t) i].every = true;
+                }
+                else if (part == LineIdea::Part::solo)
+                    lanes[(size_t) i].names.add ("Solo");
+            }
         return lanes;
     }
 
@@ -12083,9 +12123,7 @@ namespace pr7s
         const auto lane = composerTrackLane (part);
         if (lane < 0)
             return;
-        tracks.names = cleanTrackNames (tracks.names);
-        if (tracks.names.isEmpty())
-            tracks.names = juce::StringArray (linePartName (part));
+        tracks.names = cleanTrackNames (tracks.names);   // (none: the lane's usual names, 0.317.0's octave ones on the lead)
         auto lanes = readComposerTracks();
         lanes[(size_t) lane] = tracks;
         composerTracksHere = lanes;
@@ -12209,22 +12247,22 @@ namespace pr7s
 
     float Studio::defaultLaneLevel (int lane)
     {
-        // (0.201.0, the owner's) bass, guitar, lead, chords, melody, drums, clean, acoustic
-        static const float levels[] { -5.5f, 0.0f, 0.0f, -11.5f, -9.5f, 0.0f, 0.0f, 0.0f };
+        // (0.201.0, the owner's) bass, guitar, lead, chords, melody, drums, clean, acoustic (0.317.0: solo)
+        static const float levels[] { -5.5f, 0.0f, 0.0f, -11.5f, -9.5f, 0.0f, 0.0f, 0.0f, 0.0f };
         static_assert (std::size (levels) == (size_t) numComposerTrackLanes);
         return levels[juce::jlimit (0, numComposerTrackLanes - 1, lane)];
     }
 
-    std::array<float, 8> Studio::getLaneLevels() const
+    std::array<float, 9> Studio::getLaneLevels() const
     {
-        static_assert (numComposerTrackLanes == 8);
+        static_assert (numComposerTrackLanes == 9);
         if (settings == nullptr)
             return laneLevelsHere;
         // (0.229.0) Parsed once per text: ARCHITECT's timer asks for each lane 30 times a second.
         const auto text = settings->getValue ("composerLaneLevels");
         if (laneLevelsRead && text == laneLevelsText)
             return laneLevelsParsed;
-        std::array<float, 8> levels {};
+        std::array<float, 9> levels {};
         const auto lines = juce::StringArray::fromLines (text);
         for (int i = 0; i < numComposerTrackLanes; ++i)
         {
@@ -12284,27 +12322,32 @@ namespace pr7s
     {
         int toneSlotOf (LineIdea::Part part)
         {
-            return part == LineIdea::Part::lead ? 0 : part == LineIdea::Part::clean ? 1 : part == LineIdea::Part::acoustic ? 2 : -1;
+            return part == LineIdea::Part::lead ? 0 : part == LineIdea::Part::clean ? 1 : part == LineIdea::Part::acoustic ? 2
+                 : part == LineIdea::Part::solo ? 3 : -1;
         }
 
-        const char* toneKeyOf (int slot) { return slot == 0 ? "lead" : slot == 1 ? "clean" : "acoustic"; }
+        const char* toneKeyOf (int slot) { return slot == 0 ? "lead" : slot == 1 ? "clean" : slot == 2 ? "acoustic" : "solo"; }
 
         juce::String tonePartLabel (LineIdea::Part part)
         {
-            return part == LineIdea::Part::lead ? "LEAD" : part == LineIdea::Part::clean ? "CLEAN GUITAR" : "ACOUSTIC GUITAR";
+            return part == LineIdea::Part::lead ? "LEAD GUITAR" : part == LineIdea::Part::clean ? "CLEAN GUITAR"
+                 : part == LineIdea::Part::solo ? "SOLO GUITAR" : "ACOUSTIC GUITAR";
         }
     }
 
-    std::array<Studio::ToneChoice, 3> Studio::readToneChoices() const
+    std::array<Studio::ToneChoice, 4> Studio::readToneChoices() const
     {
         if (settings == nullptr)
             return toneChoicesHere;
-        std::array<ToneChoice, 3> choices {};
-        for (const auto& line : juce::StringArray::fromLines (settings->getValue ("guitarTones")))
+        std::array<ToneChoice, 4> choices {};
+        auto sawSolo = false;
+        const auto lines = juce::StringArray::fromLines (settings->getValue ("guitarTones"));
+        for (const auto& line : lines)
         {
             const auto key = line.upToFirstOccurrenceOf ("|", false, false).trim();
             const auto what = line.fromFirstOccurrenceOf ("|", false, false).trim();
-            for (int i = 0; i < 3; ++i)
+            sawSolo = sawSolo || key == "solo";
+            for (int i = 0; i < 4; ++i)
                 if (key == toneKeyOf (i))
                 {
                     ToneChoice c;
@@ -12316,6 +12359,14 @@ namespace pr7s
                         c = { ToneChoice::Kind::rig, what.fromFirstOccurrenceOf ("rig:", false, false) };
                     choices[(size_t) i] = c;
                 }
+        }
+        // (0.317.0) Chosen before SOLO GUITAR: the lead's choice was for the solos (its tones moved there); the lead starts
+        // on AUTOMATIC (its new tones), or stays off.
+        if (! sawSolo && ! lines.isEmpty())
+        {
+            choices[3] = choices[0];
+            if (choices[0].kind != ToneChoice::Kind::off)
+                choices[0] = {};
         }
         return choices;
     }
@@ -12343,7 +12394,7 @@ namespace pr7s
         if (settings != nullptr)
         {
             juce::StringArray lines;
-            for (int i = 0; i < 3; ++i)
+            for (int i = 0; i < 4; ++i)
             {
                 const auto& c = choices[(size_t) i];
                 lines.add (juce::String (toneKeyOf (i)) + "|"
@@ -12369,7 +12420,7 @@ namespace pr7s
             return false;
         };
         if (! hasGuitarTones (idea.part))
-            return fail ("Only the lead, clean and acoustic guitar lanes have tones");
+            return fail ("Only the lead, solo, clean and acoustic guitar lanes have tones");
         const auto choice = getToneChoice (idea.part);
         if (choice.kind == ToneChoice::Kind::off)
             return fail ("The " + tonePartLabel (idea.part).toLowerCase() + "'s TONE is off (the Hub's ARCHITECT TRACKS)");
@@ -18129,7 +18180,7 @@ namespace pr7s
         applySectionType (state, block.name, block.type);
         state.lane (ComposerLayer::melody).on = false;   // (the singer's: ours would sit where the vocal goes)
         if (sectionBaseOf (block.name) == "Solo")
-            state.lane (ComposerLayer::lead).on = true;
+            state.lane (ComposerLayer::solo).on = true;   // (0.317.0: SOLO GUITAR; was the lead)
         // The song's own lanes and options, when the blueprint says what played there.
         if (bp != nullptr && juce::isPositiveAndBelow (index, (int) bp->blocks.size()))
         {
@@ -18144,6 +18195,12 @@ namespace pr7s
                     state.lane (l).on = true;
                     if (option.isNotEmpty())
                         state.lane (l).approach = sectionApproaches (state, l).indexOf (option, true);
+                }
+                // (0.317.0) A Solo block's lead with no option of its own is the solo: SOLO GUITAR plays it.
+                if (sectionBaseOf (block.name) == "Solo" && state.lane (ComposerLayer::lead).on && state.lane (ComposerLayer::lead).approach < 0)
+                {
+                    state.lane (ComposerLayer::lead).on = false;
+                    state.lane (ComposerLayer::solo).on = true;
                 }
             }
         }

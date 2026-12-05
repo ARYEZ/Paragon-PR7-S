@@ -52,7 +52,7 @@ TEST_CASE ("0.112.0: COMPOSER TRACKS: the names each lane looks for", "[composer
     studio.setComposerTracks (LineIdea::Part::lead, { juce::StringArray::fromTokens ("  Solo ,solo,, Lead Guitar ", ",", ""), false });
     CHECK (studio.getComposerTracks (LineIdea::Part::lead).names == juce::StringArray ("Solo", "Lead Guitar"));
     studio.setComposerTracks (LineIdea::Part::lead, { juce::StringArray (" , "), false });
-    CHECK (studio.getComposerTracks (LineIdea::Part::lead).names == juce::StringArray ("Lead Guitar"));
+    CHECK (studio.getComposerTracks (LineIdea::Part::lead).names == juce::StringArray ("Lead Guitar", "Octave Guitar", "Octave"));   // (0.317.0: the usual ones)
 
     // EVERY: all matches in the track list's order; off: the first.
     const auto left = addNamed (studio, "Guitar L"), right = addNamed (studio, "Guitar R");

@@ -458,7 +458,7 @@ namespace pr7s
         // as two takes would be. Kept in the settings ("composerTracks", "composerLooseCopies"; in memory
         // without a settings file).
         struct ComposerTracks { juce::StringArray names; bool every = false; bool operator== (const ComposerTracks&) const = default; };
-        static constexpr int numComposerTrackLanes = 8;   // (0.114.0: CLEAN GUITAR the seventh; 0.193.0: ACOUSTIC GUITAR the eighth)
+        static constexpr int numComposerTrackLanes = 9;   // (0.317.0: SOLO GUITAR the ninth)   // (0.114.0: CLEAN GUITAR the seventh; 0.193.0: ACOUSTIC GUITAR the eighth)
         static LineIdea::Part composerTrackPart (int lane);   // bass, rhythm, lead, chords, tune, drums
         static int composerTrackLane (LineIdea::Part);        // (-1: not a composer lane's)
         ComposerTracks getComposerTracks (LineIdea::Part) const;
@@ -486,7 +486,7 @@ namespace pr7s
         // name keep their own fader. Settings "composerLaneLevels" (dB a line; in memory without a settings file),
         // -60 to +6. resetLaneLevels: the owner's numbers again (the page's ALL BACK TO THE USUAL key does both).
         static float defaultLaneLevel (int lane);
-        std::array<float, 8> getLaneLevels() const;
+        std::array<float, 9> getLaneLevels() const;
         float getLaneLevel (LineIdea::Part) const;
         void setLaneLevel (int lane, float db);
         void resetLaneLevels();
@@ -2136,7 +2136,7 @@ namespace pr7s
         std::optional<Project> composerMixCopy() const;   // (0.229.0) the hearing's levels and solos, no layers' parts
         bool hearingMix (Project&) const;                 // the lanes' levels and the hearing's solos on a copy; false: none play
         mutable juce::String laneLevelsText;              // (0.229.0) the lane levels as last parsed
-        mutable std::array<float, 8> laneLevelsParsed {};
+        mutable std::array<float, 9> laneLevelsParsed {};
         mutable bool laneLevelsRead = false;
         mutable juce::String profilesText;                // (0.229.0) the instrument profiles as last parsed
         mutable std::vector<InstrumentProfile> profilesParsed;
@@ -2393,12 +2393,12 @@ namespace pr7s
         juce::StringArray recentRiffsHere;   // (0.233.0) newest last
         bool sectionTonesHere = true;   // (0.205.0, without a settings file)
         int sectionToneBlocks = 0;
-        std::array<ToneChoice, 3> toneChoicesHere {};   // (0.204.0; lead, clean, acoustic, without a settings file)
-        std::array<ToneChoice, 3> readToneChoices() const;
+        std::array<ToneChoice, 4> toneChoicesHere {};   // (0.204.0; lead, clean, acoustic, without a settings file)
+        std::array<ToneChoice, 4> readToneChoices() const;
         juce::String lastTone;
         juce::String lastPatch;
         juce::StringArray lastTones;
-        std::array<float, 8> laneLevelsHere { -5.5f, 0.0f, 0.0f, -11.5f, -9.5f, 0.0f, 0.0f, 0.0f };   // (0.201.0; without a settings file)
+        std::array<float, 9> laneLevelsHere { -5.5f, 0.0f, 0.0f, -11.5f, -9.5f, 0.0f, 0.0f, 0.0f, 0.0f };   // (0.201.0; without a settings file)
         juce::StringArray grooveFavouritesHere;   // (0.178.0; without a settings file)
         std::array<TrackTypeLook, numTrackTypes> readTrackTypeLooks() const;
         void giveTypeLook (Track&, int index) const;   // a new track's colour and list colour   // (without a settings file: the tests)
