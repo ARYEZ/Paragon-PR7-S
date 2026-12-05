@@ -98,7 +98,7 @@ TEST_CASE ("0.65.0: SOLO is a section: its drums ride, the composer and the sugg
     }
     CHECK (generatedBeats (GuitarStyle::groove, spans, 4.0, {}, 0).size() == drumSections().size());
 
-    CHECK (composerStyleCount (ComposerLayer::lead) == 10);   // (0.317.0: the six lead lines and the octave layers; the solo is SOLO GUITAR's)
+    CHECK (composerStyleCount (ComposerLayer::lead) == 15);   // (0.318.0: nine layers; 0.317.0: the six lead lines and the octave layers; the solo is SOLO GUITAR's)
     CHECK (composerStyleCount (ComposerLayer::solo) == 1);
     CHECK (composerStyleCount (ComposerLayer::drums) == 7);
 

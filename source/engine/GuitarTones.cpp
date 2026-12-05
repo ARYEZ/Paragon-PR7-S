@@ -104,14 +104,14 @@ namespace pr7s
                 comp (s, classic, -18.0f, 2.5f, 1.0f);
                 reverb (s, room, 0.3f, 0.1f, 5.0f);
                 add ("OCTAVE LAYER", "Evened out with a small room and no echo: octave shapes stay locked to the riff under them",
-                     P::lead, s, { "double" });
+                     P::lead, s, { "double", "third", "fifth" });
             }
             {
                 auto s = base (false);
                 mod (s, doubler, 0.5f, 0.35f, 0.4f, true);
                 reverb (s, plate, 0.4f, 0.14f, 10.0f);
                 add ("WIDE LAYER", "A doubler spread to both sides and a plate: ringing octaves and held notes made wide over the wall",
-                     P::lead, s, { "ring", "rung", "accent", "held", "shimmer", "pedal", "drone" });
+                     P::lead, s, { "ring", "rung", "accent", "held", "shimmer", "pedal", "drone", "twin", "power" });
             }
             {
                 auto s = base (false);

@@ -6,6 +6,8 @@
 #include "engine/Composer.h"
 #include "engine/SectionTypes.h"
 #include "engine/GuitarTones.h"
+#include "engine/KeyCheck.h"
+#include <map>
 
 // (0.317.0, the owner) SOLO GUITAR (the solos, moved off the lead) and LEAD GUITAR's octave layers over the guitar's riff.
 
@@ -146,7 +148,7 @@ TEST_CASE ("0.317.0: the octave layers double the guitar's riff as octave shapes
     REQUIRE (hits.size() > 8);
     const auto lowString = *std::min_element (c.tuning.strings.begin(), c.tuning.strings.end());
 
-    for (int kind = 0; kind < octaveLayerNames().size(); ++kind)
+    for (int kind = 0; kind < 4; ++kind)
     {
         INFO (octaveLayerNames()[kind]);
         s.lane (ComposerLayer::lead).style = leadLineCount + kind;
@@ -311,4 +313,82 @@ TEST_CASE ("0.317.0: a lead track list saved before gets the octave names once",
     CHECK (! lead.every);
     studio.setSettingsForTests (nullptr);
     settingsFile.deleteFile();
+}
+
+TEST_CASE ("0.318.0: the harmony layers: a third and a fifth above the riff, twin thirds, high power chords", "[composer][octavelayers]")
+{
+    const auto spans = soloSpans();
+    ComposerContext c;
+    ComposerState s;
+    s.lane (ComposerLayer::lead).on = true;
+    const auto guitar = composeLayer (ComposerLayer::guitar, s, spans, c);
+    const auto hits = hitsOf (guitar);
+    REQUIRE (hits.size() > 8);
+    const auto& key = spans.front().key;
+    const auto lowString = *std::min_element (c.tuning.strings.begin(), c.tuning.strings.end());
+    const auto layer = [&] (const juce::String& name)
+    {
+        auto t = s;
+        t.lane (ComposerLayer::lead).style = leadLineCount + octaveLayerNames().indexOf (name);
+        return composeLayer (ComposerLayer::lead, t, spans, c);
+    };
+    const auto starts = [] (const std::vector<LineNote>& notes)
+    {
+        std::map<double, std::vector<LineNote>> at;
+        for (const auto& n : notes)
+            at[n.beat].push_back (n);
+        return at;
+    };
+    const auto doubled = starts (playedOf (layer ("OCTAVE DOUBLE")));
+    // A third / a fifth above the octave double's low note, in the key, on every hit.
+    for (const auto& [name, sizes] : std::vector<std::pair<juce::String, std::pair<int, int>>> { { "THIRD ABOVE THE RIFF", { 3, 4 } }, { "FIFTH ABOVE THE RIFF", { 6, 7 } } })
+    {
+        INFO (name);
+        const auto idea = layer (name);
+        CHECK (isOctaveLayerStyle (idea.style));
+        const auto at = starts (playedOf (idea));
+        CHECK (at.size() == hits.size());
+        for (const auto& [beat, notes] : at)
+        {
+            REQUIRE (notes.size() == 1);
+            REQUIRE (doubled.count (beat) == 1);
+            const auto interval = notes[0].pitch - doubled.at (beat).front().pitch;
+            CHECK ((interval == sizes.first || interval == sizes.second));
+            CHECK (isPitchClassInKey (notes[0].pitch % 12, key) == isPitchClassInKey (doubled.at (beat).front().pitch % 12, key));
+        }
+    }
+    // The third in octaves: two notes an octave apart, the lower a third over the double.
+    for (const auto& [beat, notes] : starts (playedOf (layer ("THIRD ABOVE, IN OCTAVES"))))
+    {
+        REQUIRE (notes.size() == 2);
+        CHECK (std::abs (notes[1].pitch - notes[0].pitch) == 12);
+        const auto lower = juce::jmin (notes[0].pitch, notes[1].pitch) - doubled.at (beat).front().pitch;
+        CHECK ((lower == 3 || lower == 4));
+    }
+    // Twin thirds: the riff's note on the first track, the third as the second track's harmony note.
+    {
+        const auto twin = layer ("TWIN THIRDS");
+        auto harmony = 0, first = 0;
+        for (const auto& n : twin.notes)
+            (n.harmony ? harmony : first) += n.keyswitch ? 0 : 1;
+        CHECK (harmony == (int) hits.size());
+        CHECK (first == (int) hits.size());
+        for (const auto& n : twin.notes)
+            if (! n.harmony && ! n.keyswitch)
+                CHECK (n.pitch >= lowString + 12);
+    }
+    // High power chords: root, fifth, octave on the ringing octaves' hits.
+    {
+        const auto ringing = starts (playedOf (layer ("OCTAVES ON THE RINGING HITS")));
+        const auto power = starts (playedOf (layer ("HIGH POWER CHORDS ON THE RINGING HITS")));
+        CHECK (power.size() == ringing.size());
+        for (const auto& [beat, notes] : power)
+        {
+            REQUIRE (notes.size() == 3);
+            CHECK (notes[1].pitch - notes[0].pitch == 7);
+            CHECK (notes[2].pitch - notes[0].pitch == 12);
+            CHECK (ringing.count (beat) == 1);
+        }
+    }
+    CHECK (composerStyleCount (ComposerLayer::lead) == leadLineCount + 9);
 }

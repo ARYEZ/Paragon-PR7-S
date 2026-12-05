@@ -10,6 +10,7 @@
 #include <unordered_map>
 
 #include "engine/DrumIdeas.h"
+#include "engine/KeyCheck.h"
 
 namespace pr7s
 {
@@ -61316,7 +61317,10 @@ namespace pr7s
     // between is muted, so nothing is written for it) in the register over the low string.
     const juce::StringArray& octaveLayerNames()
     {
-        static const juce::StringArray names { "OCTAVE DOUBLE", "HIGH OCTAVE DOUBLE", "OCTAVES ON THE RINGING HITS", "OCTAVES ON THE ACCENTS, RUNG" };
+        static const juce::StringArray names { "OCTAVE DOUBLE", "HIGH OCTAVE DOUBLE", "OCTAVES ON THE RINGING HITS", "OCTAVES ON THE ACCENTS, RUNG",
+                                               // (0.318.0, the owner: "add more octave ideas like a harmony a third above the riff")
+                                               "THIRD ABOVE THE RIFF", "THIRD ABOVE, IN OCTAVES", "FIFTH ABOVE THE RIFF", "TWIN THIRDS",
+                                               "HIGH POWER CHORDS ON THE RINGING HITS" };
         return names;
     }
 
@@ -61350,7 +61354,12 @@ namespace pr7s
             "Every hit of the guitar's riff as an octave shape an octave over the low string, the chugs palm-muted",
             "Every hit of the guitar's riff as an octave shape two octaves over the low string: bright, over the wall",
             "The riff's ringing hits as octave shapes rung to the next one; the palm-muted chugs left to the low guitar",
-            "An octave shape two octaves over the low string on the riff's accents (its open hits, held notes and each bar's first), rung over the chugs between" };
+            "An octave shape two octaves over the low string on the riff's accents (its open hits, held notes and each bar's first), rung over the chugs between",
+            "The riff a third higher (the key's own third over each note), single notes an octave over the low string: a harmony guitar",
+            "The third above the riff as octave shapes: the harmony doubled an octave up",
+            "The riff a fifth higher (the key's own fifth over each note), single notes: a darker, heavier harmony",
+            "The riff on the lane's first track and the third above it on its second: a twin-guitar harmony across your two octave tracks",
+            "The riff's ringing hits as high power chords (root, fifth and octave over the low string's octave), rung to the next" };
         LineIdea out { LineIdea::Part::lead, name.substring (0, 1) + name.substring (1).toLowerCase(), descriptions[kind], {} };
         if (spans.empty())
             return out;
@@ -61359,6 +61368,24 @@ namespace pr7s
         const auto strings = composerStrings (ComposerLayer::lead, c).strings;
         const auto lowString = strings.empty() ? 40 : *std::min_element (strings.begin(), strings.end());
         const auto base = lowString + (kind == 1 || kind == 3 ? 24 : 12);
+        // (0.318.0) The key's own third / fifth over a note (the one of the two sizes that's in the key at that beat).
+        const auto keyAt = [&spans] (double beat) -> const Key&
+        {
+            const auto at = spans.front().start + beat;
+            for (const auto& sp : spans)
+                if (at >= sp.start - 1.0e-9 && at < sp.end - 1.0e-9)
+                    return sp.key;
+            return spans.back().key;
+        };
+        const auto inKeyOver = [&keyAt] (int pitch, double beat, int smaller, int larger)
+        {
+            const auto& key = keyAt (beat);
+            if (isPitchClassInKey ((pitch + smaller) % 12, key))
+                return pitch + smaller;
+            if (isPitchClassInKey ((pitch + larger) % 12, key))
+                return pitch + larger;
+            return pitch + smaller;
+        };
         const auto end = spans.back().end - spans.front().start;
 
         struct Hit { double beat = 0.0, length = 0.0; int low = 127; float velocity = 0.0f; };
@@ -61382,9 +61409,9 @@ namespace pr7s
         }
         const auto isOpen = [] (const Hit& h) { return GuitarVelocity::midiOf (h.velocity) >= 60; };
         std::vector<Hit> kept;
-        if (kind == 0 || kind == 1)
+        if (kind == 0 || kind == 1 || (kind >= 4 && kind <= 7))
             kept = hits;
-        else if (kind == 2)
+        else if (kind == 2 || kind == 8)
         {
             // Open hits, a repeated note rung through (not struck again); a riff of nothing but chugs: each bar's first hit.
             const auto anyOpen = std::any_of (hits.begin(), hits.end(), isOpen);
@@ -61405,9 +61432,10 @@ namespace pr7s
                 if (std::any_of (accents.begin(), accents.end(), [&h] (double a) { return std::abs (a - h.beat) < 1.0e-4; }))
                     kept.push_back (h);
         }
-        const auto add = [&out] (double beat, double length, int pitch, float velocity)
+        const auto add = [&out] (double beat, double length, int pitch, float velocity, bool harmony = false)
         {
             LineNote n;
+            n.harmony = harmony;
             n.beat = beat;
             n.length = length;
             n.pitch = juce::jlimit (0, 127, pitch);
@@ -61423,7 +61451,7 @@ namespace pr7s
             const auto next = i + 1 < kept.size() ? kept[i + 1].beat : end;
             double length;
             float velocity;
-            if (kind <= 1)
+            if (kind <= 1 || (kind >= 4 && kind <= 7))
             {
                 length = h.length;
                 velocity = isOpen (h) ? GuitarVelocity::of (velocities.open (GuitarVelocity::midiOf (h.velocity))) : GuitarVelocity::of (velocities.muteLoose);
@@ -61434,8 +61462,31 @@ namespace pr7s
                 velocity = GuitarVelocity::of (kind == 3 ? velocities.sustainHard : velocities.sustain);
             }
             length = juce::jlimit (1.0 / 32.0, juce::jmax (1.0 / 32.0, end - h.beat), length);
-            add (h.beat, length, low, velocity);
-            add (h.beat, length, low + 12, velocity);
+            switch (kind)
+            {
+                case 4: add (h.beat, length, inKeyOver (low, h.beat, 3, 4), velocity); break;
+                case 5:
+                {
+                    const auto third = inKeyOver (low, h.beat, 3, 4);
+                    add (h.beat, length, third, velocity);
+                    add (h.beat, length, third + 12, velocity);
+                    break;
+                }
+                case 6: add (h.beat, length, inKeyOver (low, h.beat, 7, 6), velocity); break;
+                case 7:
+                    add (h.beat, length, low, velocity);
+                    add (h.beat, length, inKeyOver (low, h.beat, 3, 4), velocity, true);   // (the lane's second track)
+                    break;
+                case 8:
+                    add (h.beat, length, low, velocity);
+                    add (h.beat, length, low + 7, velocity);
+                    add (h.beat, length, low + 12, velocity);
+                    break;
+                default:
+                    add (h.beat, length, low, velocity);
+                    add (h.beat, length, low + 12, velocity);
+                    break;
+            }
         }
         return out;
     }

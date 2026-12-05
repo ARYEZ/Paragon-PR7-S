@@ -2,6 +2,19 @@
 
 Each version's notes appear on its GitHub Release page.
 
+## 0.318.0
+
+**More octave ideas on LEAD GUITAR** (you asked: "like a harmony a third above the riff"). Five more layers, after the four from 0.317.0. Each follows whatever riff the GUITAR lane plays, as those do, and they're offered after every section type's own lead options too.
+
+- **THIRD ABOVE THE RIFF:** the riff as single notes a third higher: the key's own third over each note (a minor or major third, whichever is in the key there), an octave over the low string. A harmony guitar.
+- **THIRD ABOVE, IN OCTAVES:** that third as octave shapes (the harmony doubled an octave up).
+- **FIFTH ABOVE THE RIFF:** the riff a fifth higher, the key's own fifth (a flat fifth on the one note of the key that has no perfect one): darker and heavier.
+- **TWIN THIRDS:** the riff on LEAD GUITAR's first track and the third above it on its second. With your "Octave Guitar L" and "Octave Guitar R" tracks that's a twin-guitar harmony across the two sides; on one track you hear both.
+- **HIGH POWER CHORDS ON THE RINGING HITS:** the riff's ringing hits as power chords (root, fifth and octave) up over the low string's octave, rung to the next.
+- Chromatic notes in a riff (one not in the key) get a minor third, or a perfect fifth, over them.
+- The tones: the thirds and the fifth suggest OCTAVE LAYER, TWIN THIRDS and the power chords WIDE LAYER.
+- **Not checked here:** how they sound with your guitars; that needs your ears.
+
 ## 0.317.0
 
 **SOLO GUITAR and the octave layers** (what you asked for: the rhythm guitars doubled by the same riff as octave shapes, the trick heard on so many big choruses). ARCHITECT's LEAD lane is split in two.

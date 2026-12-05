@@ -223,7 +223,10 @@ namespace pr7s
     // (0.317.0) LEAD GUITAR's octave layers: the guitar lane's riff as octave shapes (the root and its octave, the string
     // between muted), on the lead's own track(s). Its styles 6-9 (after the six lead lines), and offered after every
     // section type's own lead options.
-    const juce::StringArray& octaveLayerNames();   // "OCTAVE DOUBLE", "HIGH OCTAVE DOUBLE", "OCTAVES ON THE RINGING HITS", "OCTAVES ON THE ACCENTS, RUNG"
+    // "OCTAVE DOUBLE", "HIGH OCTAVE DOUBLE", "OCTAVES ON THE RINGING HITS", "OCTAVES ON THE ACCENTS, RUNG"; (0.318.0) "THIRD ABOVE
+    // THE RIFF", "THIRD ABOVE, IN OCTAVES", "FIFTH ABOVE THE RIFF", "TWIN THIRDS" (the third a harmony note: the lane's second
+    // track), "HIGH POWER CHORDS ON THE RINGING HITS". Only appended (they're the lead's styles by number).
+    const juce::StringArray& octaveLayerNames();
     constexpr int leadLineCount = 6;               // the lead's own lead lines before them
     bool isOctaveLayerStyle (const juce::String& style);   // an idea's style one of them (any case)
     // Which octave layer the lead plays in this state (none: something else).
