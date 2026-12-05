@@ -654,7 +654,7 @@ void MainView::paint (juce::Graphics& g)
 {
     g.fillAll (ParagonColours::background);
 
-    // The header: the emblem, PARAGON and the PR7-S mark. (0.191.0: only when the redraw reaches them: the
+    // The header: the emblem and the PR7-S mark. (0.191.0: only when the redraw reaches them: the
     // whole window's children repainting through here drew the mark's paths each time.)
     auto header = getLocalBounds().removeFromTop (headerHeight).toFloat();
     if (g.getClipBounds().getY() < headerHeight)
@@ -666,10 +666,8 @@ void MainView::paint (juce::Graphics& g)
     g.strokePath (triangle, juce::PathStrokeType (4.0f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
     g.setColour (ParagonColours::glow);
     g.strokePath (triangle, juce::PathStrokeType (1.8f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
-    g.setColour (ParagonColours::text);
-    g.setFont (font (18.0f, juce::Font::plain));
-    g.drawText ("PARAGON", juce::Rectangle<float> (56.0f, 0.0f, 110.0f, header.getHeight()), juce::Justification::centredLeft, false);
-    Logo::drawMark (g, juce::Rectangle<float> (150.0f, 18.0f, 110.0f, 16.0f), juce::Justification::centredLeft,
+    // The mark alone, where PARAGON began (the owner took the word off every family header).
+    Logo::drawMark (g, juce::Rectangle<float> (56.0f, 18.0f, 110.0f, 16.0f), juce::Justification::centredLeft,
                     { ParagonColours::glow, ParagonColours::glow, {}, {}, 1.0f, true });
     g.setColour (ParagonColours::panelEdge);
     g.fillRect (header.withY (header.getBottom() - 1.0f).withHeight (1.0f));
