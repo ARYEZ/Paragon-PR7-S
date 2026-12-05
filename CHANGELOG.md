@@ -2,6 +2,14 @@
 
 Each version's notes appear on its GitHub Release page.
 
+## 0.320.1
+
+**The ARRANGE ONLY key is always on the SECTIONS row.** In 0.320.0 it only showed when the track list was wide, so at the usual width it was hidden.
+
+- It now comes before FIND SECTIONS and BLUEPRINTS.
+- When room is short it reads ARRANGE, and the KEY box shrinks to make room for it.
+- It lights while the switch is on.
+
 ## 0.320.0
 
 **ARRANGE ONLY on the SECTIONS row** (you asked: blocks laid over music that's already written, moved and duplicated like an arranger, without the chords changing anything; and the key changed without the chords moving). One switch for the whole song: **ARRANGE ONLY** on the SECTIONS row's header (also in the row's right-click menu).

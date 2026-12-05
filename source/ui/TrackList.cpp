@@ -1007,11 +1007,7 @@ public:
             shownDraft = owner.studio.isSectionsDraft();
             resized();
         }
-        if ((bool) arrange.getProperties()["lit"] != owner.studio.isArrangeOnly())
-        {
-            arrange.getProperties().set ("lit", owner.studio.isArrangeOnly());
-            arrange.repaint();
-        }
+        arrange.setToggleState (owner.studio.isArrangeOnly(), juce::dontSendNotification);   // (a pedal key lights by its toggle)
         repaint();
     }
 
@@ -1075,6 +1071,7 @@ public:
         g.setColour (ParagonColours::text);
         g.setFont (ParagonLookAndFeel::titleFont (14.0f));
         const auto bars = sections.totalBars();
+        if (nameArea.getWidth() >= 30.0f)   // (0.320.0: no lone ".." when the keys take the room)
         g.drawFittedText ((sections.draft ? juce::String ("SECTIONS: DRAFT") : sections.arrangeOnly ? juce::String ("SECTIONS: ARRANGE") : juce::String ("SECTIONS")) + (bars > 0 ? "  " + juce::String (bars) + " BARS" : juce::String()), nameArea.toNearestInt(),
                           juce::Justification::centredLeft, 1, 0.7f);
     }
@@ -1104,22 +1101,25 @@ public:
         }
         add.setBounds (area.removeFromRight (92).withSizeKeepingCentre (92, juce::jmin (24, area.getHeight())));
         area.removeFromRight (4);
+        // (0.320.0) ARRANGE ONLY first of the extras (a song from the other DAW starts with it on, so it must be seen):
+        // its full name when there's room, else "ARRANGE"; the KEY box gives way down to 90 px for it.
+        const auto arrangeWidth = area.getWidth() >= 118 + 190 + 80 ? 118 : area.getWidth() >= 80 + 4 + 90 ? 80 : 0;
+        arrange.setVisible (arrangeWidth > 0);
+        arrange.setButtonText (arrangeWidth >= 118 ? "ARRANGE ONLY" : "ARRANGE");
+        arrange.setBounds (area.removeFromRight (arrangeWidth).withSizeKeepingCentre (arrangeWidth, juce::jmin (24, area.getHeight())));
+        if (arrangeWidth > 0)
+            area.removeFromRight (4);
         const auto blueprintWidth = area.getWidth() >= 92 + 190 + 80 ? 92 : 0;
         blueprints.setVisible (blueprintWidth > 0);
         blueprints.setBounds (area.removeFromRight (blueprintWidth).withSizeKeepingCentre (blueprintWidth, juce::jmin (24, area.getHeight())));
         if (blueprintWidth > 0)
-            area.removeFromRight (4);
-        const auto arrangeWidth = area.getWidth() >= 118 + 190 + 80 ? 118 : 0;   // (0.320.0)
-        arrange.setVisible (arrangeWidth > 0);
-        arrange.setBounds (area.removeFromRight (arrangeWidth).withSizeKeepingCentre (arrangeWidth, juce::jmin (24, area.getHeight())));
-        if (arrangeWidth > 0)
             area.removeFromRight (4);
         const auto findWidth = area.getWidth() >= 112 + 190 + 80 ? 112 : 0;
         find.setVisible (findWidth > 0);
         find.setBounds (area.removeFromRight (findWidth).withSizeKeepingCentre (findWidth, juce::jmin (24, area.getHeight())));
         if (findWidth > 0)
             area.removeFromRight (4);
-        const auto keyWidth = juce::jmin (190, juce::jmax (0, area.getWidth() - 80));
+        const auto keyWidth = juce::jmin (190, area.getWidth(), juce::jmax (juce::jmin (90, area.getWidth()), area.getWidth() - 80));
         key.setBounds (area.removeFromRight (keyWidth).withSizeKeepingCentre (keyWidth, juce::jmin (24, area.getHeight())));
         area.removeFromRight (4);
         nameArea = area.toFloat();

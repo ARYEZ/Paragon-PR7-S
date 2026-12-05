@@ -8,6 +8,7 @@
 
 #include "engine/Studio.h"
 #include "engine/KeyCheck.h"
+#include "ui/TrackList.h"
 
 using namespace pr7s;
 using Catch::Matchers::WithinAbs;
@@ -184,4 +185,24 @@ TEST_CASE ("0.320.0: tracks imported from another song turn arrange only on", "[
     juce::String report;
     REQUIRE (studio.importTracks (source, { { 1, 0 } }, {}, report));
     CHECK (studio.isArrangeOnly());
+}
+
+TEST_CASE ("0.320.0: the ARRANGE ONLY key shows at the track list's usual width and switches it", "[arrangeonly][ui]")
+{
+    Song song;
+    song.studio.setArrangeOnly (false);
+    REQUIRE (song.studio.placeSongSection ("Verse", 4, 0) == 0);
+    Timeline timeline;
+    TrackList list (song.studio, timeline);
+    list.setSize (300, 800);
+    song.studio.dispatchPendingMessages();
+    auto* arrange = list.getArrangeOnlyButton();
+    REQUIRE (arrange != nullptr);
+    CHECK (arrange->isVisible());
+    CHECK (arrange->getButtonText() == "ARRANGE");
+    REQUIRE (arrange->onClick != nullptr);
+    arrange->onClick();
+    CHECK (song.studio.isArrangeOnly());
+    list.setSize (600, 800);
+    CHECK (arrange->getButtonText() == "ARRANGE ONLY");
 }
