@@ -1616,24 +1616,53 @@ TEST_CASE ("Snapshot: the Hub", "[.][snapshot-hub]")
         }
         if (juce::SystemStats::getEnvironmentVariable ("PARAGON_SNAPSHOT_HUB", {}) == "updates")
         {
-            // (0.296.0) A made-up answer: two versions newer than ours, the key lit as a quiet check leaves it.
-            paragon::updates::Release newest, next;
+            // (0.323.0) Made-up plug-ins in a made-up folder and made-up answers: the studio and three plug-ins
+            // newer, one up to date, one waiting for the studio to close.
+            const auto folder = root.getChildFile ("Plugins");
+            const auto bundle = [&] (const juce::String& member, const juce::String& version, bool instrument)
+            {
+                const auto b = folder.getChildFile ("Paragon PR7-" + member + ".vst3");
+                b.getChildFile ("Contents/Resources").createDirectory();
+                b.getChildFile ("Contents/Resources/moduleinfo.json").replaceWithText ("{ \"Name\": \"Paragon PR7-" + member + "\", \"Version\": \""
+                    + version + "\", \"Classes\": [ { \"Sub Categories\": [ \"" + (instrument ? "Instrument" : "Fx") + "\", ], }, ], }");
+            };
+            bundle ("K", "1.36.0", true);
+            bundle ("D", "0.96.2", true);
+            bundle ("G", "0.92.0", false);
+            bundle ("C", "0.5.1", false);
+            bundle ("X", "0.27.0", false);
+            auto& page = hub.getUpdatesPage();
+            page.setPluginFoldersForTests ({ folder.getFullPathName() });
             const auto version = paragon::updates::versionNumbers (PR7S_VERSION);
-            const auto ahead = [&] (int by) { return juce::String (version[0]) + "." + juce::String (version[1] + by) + ".0"; };
-            newest.version = ahead (2);
-            newest.notes = "\n**The MediaBay remembers your last search.** Typing waits until you stop, and the results keep their place.\n\n"
-                           "- **FIND A RIFF** reads three times faster on a big library.\n- The Hub's song list shows each song's tempo.\n\n"
-                           "Can't be checked here: how it feels on the owner's 120,000 files.\n\n## Installing\n\nDownload the zip.";
-            newest.assets.push_back ({ "ParagonPR7-S-v" + newest.version + "-Windows.zip", "https://example.com/w.zip", 108371478 });
-            newest.assets.push_back ({ "ParagonPR7-S-v" + newest.version + "-Linux.zip", "https://example.com/l.zip", 54139773 });
-            next.version = ahead (1);
-            next.notes = "**Round fourteen's verses: 14 more verse types** from the owner's newest songs, read for their shapes only.\n\n"
-                         "- **PEDAL UNDER A HIGH ANSWER.** A low muted pedal, a high note answering every other bar.\n"
-                         "- **HALF-TIME CHORDS, RIDE BELL.** Chords rung two beats over a ride bell.\n\n## Installing\nNot this.";
-            auto source = Hub::studioUpdateSource();
-            const auto answer = paragon::updates::answerFrom (source, { newest, next });
-            hub.showUpdateAnswer (answer, true);
-            hub.showUpdateAnswer (answer, false);
+            const auto ahead = juce::String (version[0]) + "." + juce::String (version[1] + 1) + ".0";
+            std::vector<paragon::updates::Answer> answers;
+            for (const auto& row : page.getRows())
+            {
+                paragon::updates::Release release;
+                const auto member = row.app.member;
+                release.version = member == "S" ? ahead : member == "K" ? juce::String ("1.36.2") : member == "G" ? juce::String ("0.93.2")
+                                : member == "C" ? juce::String ("0.5.3") : row.app.installed;
+                release.notes = member == "S" ? juce::String ("**The UPDATES page.** The studio and every Paragon plug-in on this computer in one list, "
+                                                              "each updated in the folder it's in.\n\n- **UPDATE ALL** does every row with a newer version.\n"
+                                                              "- **RESTART TO FINISH** puts in place what waited for the studio to close.\n\n## Installing\nNot this.")
+                                              : "**What's new in " + row.app.name + ".**\n\n## Installing\nNot this.";
+                release.assets.push_back ({ "Paragon-" + member + "-Windows-VST3.zip", "https://example.com/w.zip", 10000000 });
+                release.assets.push_back ({ "Paragon-" + member + "-Linux-VST3.zip", "https://example.com/l.zip", 10000000 });
+                release.assets.push_back ({ "Paragon-" + member + "-Windows.zip", "https://example.com/w.zip", 100000000 });
+                release.assets.push_back ({ "Paragon-" + member + "-Linux.zip", "https://example.com/l.zip", 100000000 });
+                answers.push_back (paragon::updates::answerFrom (row.app.source, { release }));
+            }
+            page.showAnswers (answers);
+            // PR7-C downloaded while another program had it: waiting for the studio to close.
+            const auto c = page.findRow ("Paragon PR7-C");
+            const auto staged = root.getChildFile ("Staged");
+            folder.getChildFile ("Paragon PR7-C.vst3").copyDirectoryTo (staged.getChildFile ("Paragon PR7-C.vst3"));
+            pr7s::PendingUpdates (studio.getSettings()).add ({ "Paragon PR7-C", "0.5.3", staged.getChildFile ("Paragon PR7-C.vst3"),
+                                                               folder.getChildFile ("Paragon PR7-C.vst3"), false });
+            page.refreshApps();   // (the row now waits)
+            juce::ignoreUnused (c);
+            hub.showUpdatesPage();
+            page.select (0);
         }
         const auto image = hub.createComponentSnapshot (hub.getLocalBounds(), true, 1.0f);
         juce::File (path).deleteFile();

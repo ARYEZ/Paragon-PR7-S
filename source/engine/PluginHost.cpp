@@ -145,6 +145,15 @@ namespace pr7s
         return best;
     }
 
+    juce::Array<juce::PluginDescription> PluginHost::getFoundBackline() const
+    {
+        juce::Array<juce::PluginDescription> found;
+        for (const auto* d : { &studioSynth, &studioDrums, &studioGuitar })
+            if (d->has_value())
+                found.add (**d);
+        return found;
+    }
+
     const juce::PluginDescription* PluginHost::getStudioSynth()
     {
         if (! findStudioSynth)

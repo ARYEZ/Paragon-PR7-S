@@ -73,6 +73,8 @@ namespace pr7s
         bool relocate (juce::PluginDescription& d);
         juce::StringArray pluginFolders() const;   // where plug-ins are looked for (no repeats)
         int getRelocations() const noexcept { return relocations; }
+        // (0.323.0, the UPDATES page) The Backline plug-ins already found (none looked for here: nothing is loaded).
+        juce::Array<juce::PluginDescription> getFoundBackline() const;
 
     private:
         void changeListenerCallback (juce::ChangeBroadcaster*) override;   // the list changed: keep it

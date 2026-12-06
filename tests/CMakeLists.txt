@@ -159,6 +159,7 @@ add_executable(ParagonPR7STests
     BreathTests.cpp
     VoiceEngineTests.cpp
     UpdateTests.cpp
+    PluginUpdateTests.cpp
     PerfTests.cpp
     Snapshot.cpp)
 

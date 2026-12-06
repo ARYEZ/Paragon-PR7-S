@@ -1,3 +1,4 @@
+#include "ui/UpdatesPage.h"
 #include <juce_audio_utils/juce_audio_utils.h>
 
 #include "engine/SessionLog.h"
@@ -73,6 +74,14 @@ public:
         // a hang here used to leave nothing in the log.
         pr7s::SessionLog::closing (30.0);
         stopTimer();
+        // (0.323.0) Plug-in updates waiting for the studio to close: a helper copies them once this process has ended.
+        if (studio != nullptr)
+        {
+            juce::String error;
+            const auto folder = UpdatesPage::downloadRoot();
+            if (! pr7s::PendingUpdates (studio->getSettings()).handToHelperOnQuit (folder, error) && error.isNotEmpty())
+                pr7s::SessionLog::note ("Update: the plug-in updates' helper didn't start (" + error + ")");
+        }
         {
             const pr7s::SessionLog::Step step ("Closing the window");
             window = nullptr;

@@ -1,5 +1,6 @@
 #include "MainView.h"
 #include "engine/Updates.h"
+#include "engine/PluginUpdates.h"
 #include "engine/SessionLog.h"
 #include "ui/DrumMapPage.h"
 #include "ui/AutomationPanel.h"
@@ -3119,6 +3120,7 @@ void MainView::openHub()
     hub.onSaveTemplate = [this] { saveAsTemplate(); };   // (0.78.2)
     // CHECK FOR UPDATES (0.296.0): after an update "UPDATED TO x" once; else a quiet check when it's due.
     hub.onInstallUpdate = [this] (const juce::File& unpacked, const juce::String& version) { installUpdate (unpacked, version); };
+    hub.onRestartForUpdates = [this] { restartForUpdates(); };   // (0.323.0)
     hubWindow = std::move (window);
     hub.showJustInstalled();
     if (! hub.isShowingUpdates())
@@ -3168,6 +3170,9 @@ void MainView::installUpdate (const juce::File& unpacked, const juce::String& ve
         // libraries. They're free once we've quit (the helper waits for that); a DAW elsewhere holding PR7-K,
         // PR7-D or PR7-G open would keep those files: the helper's log names what it couldn't copy.
         plan.copies.push_back ({ found.getParentDirectory(), appFolder });
+        // (0.323.0) Plug-in updates waiting for the studio to close go with it, after the studio's own files.
+        for (const auto& copy : pr7s::PendingUpdates (safe->studio.getSettings()).takeForHelper())
+            plan.copies.push_back (copy);
         plan.waitForPid = up::currentProcessId();
         plan.thenStart = app;
         plan.log = folder.getChildFile ("update log.txt");
@@ -3186,6 +3191,41 @@ void MainView::installUpdate (const juce::File& unpacked, const juce::String& ve
             settings->setValue ("updateJustInstalled", version);
             settings->saveIfNeeded();
         }
+        if (safe->onQuit)
+            safe->onQuit();
+    });
+}
+
+void MainView::restartForUpdates()
+{
+    namespace up = paragon::updates;
+    whenSongCanGo ([safe = juce::Component::SafePointer<MainView> (this)]
+    {
+        if (safe == nullptr)
+            return;
+        pr7s::PendingUpdates pending (safe->studio.getSettings());
+        up::HelperPlan plan;
+        plan.copies = pending.takeForHelper();
+        if (plan.copies.empty())
+            return;
+        const auto folder = Hub::studioUpdateSource().downloadFolder;
+        folder.createDirectory();
+        plan.waitForPid = up::currentProcessId();
+        plan.thenStart = juce::File::getSpecialLocation (juce::File::currentExecutableFile);
+        plan.log = folder.getChildFile ("update log.txt");
+        juce::String error;
+        juce::File script;
+        if (! up::startHelper (plan, folder, error, &script))
+        {
+            auto list = pending.get();   // (not handed after all)
+            for (auto& p : list)
+                pending.add ({ p.name, p.version, p.staged, p.bundle, false });
+            pr7s::SessionLog::note ("Update: the helper didn't start (" + error + ")");
+            juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, "The updates can't be put in place", error);
+            return;
+        }
+        pr7s::SessionLog::note ("Update: " + juce::String ((int) plan.copies.size()) + " plug-in update(s) handed to "
+                                + script.getFullPathName() + "; restarting");
         if (safe->onQuit)
             safe->onQuit();
     });

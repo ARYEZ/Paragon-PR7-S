@@ -92,6 +92,9 @@ public:
     // unsaved-changes question, then a helper script started that swaps the files once we've quit,
     // and the studio quits (onQuit). Not writable (Program Files): said, and the files shown to copy by hand.
     void installUpdate (const juce::File& unpacked, const juce::String& version);
+    // (0.323.0) RESTART TO FINISH: plug-in updates waiting for the studio to close handed to a helper that copies them
+    // once we've quit and starts the studio again; then the studio quits (after the unsaved-changes question).
+    void restartForUpdates();
     bool isAtHub() const noexcept { return atHub; }
     std::function<void()> onQuit;   // (Main: the program ends)
     // The Tempo Track Editor (0.13.0, Ctrl+T as the manual has it): opened, or closed if it's open.

@@ -5,7 +5,6 @@
 #include "ui/GrooveFoldersPage.h"
 #include "engine/DrumMaps.h"
 #include "engine/SessionLog.h"
-#include "ui/ProgressBox.h"
 
 #include "ui/Finish.h"
 #include "ui/Logo.h"
@@ -435,17 +434,18 @@ Hub::Hub (pr7s::Studio& s) : studio (s)
     studio.getDeviceManager().addChangeListener (this);
 
     // CHECK FOR UPDATES (0.296.0)
-    checkUpdates.setTooltip ("Asks GitHub whether a newer Paragon PR7-S is out, and shows what's new in it");
-    checkUpdates.onClick = [this] { if (lastAnswer.has_value() && lastAnswer->newer && updateKeyLit) showUpdateAnswer (*lastAnswer, false); else checkForUpdates (false); };
+    checkUpdates.setTooltip ("The studio and every Paragon plug-in on this computer: what's installed, what's new, and updating them");
+    checkUpdates.onClick = [this] { if (updates.hasChecked() || updates.isChecking()) showUpdatesPage(); else checkForUpdates (false); };
     autoUpdates.setTooltip ("When the Hub opens, at most once a day: nothing is shown unless a newer version is out, "
-                            "and then CHECK FOR UPDATES lights up as UPDATE READY");
+                            "and then UPDATES lights up with how many");
     autoUpdates.setToggleState (getAutoUpdates(), juce::dontSendNotification);
     autoUpdates.onClick = [this] { setAutoUpdates (autoUpdates.getToggleState()); };
-    addChildComponent (updatePanel);
-    updatePanel.onCheckAgain = [this] { checkForUpdates (false); };
-    updatePanel.onLater = [this] { showSettingsPage (false); };
-    updatePanel.onDownloadOnly = [this] { downloadUpdate (false); };
-    updatePanel.onUpdateNow = [this] { downloadUpdate (true); };
+    addChildComponent (updates);
+    updates.onChecked = [this] { if (auto* settings = studio.getSettings()) settings->setValue ("updateCheckLast", juce::String (juce::Time::currentTimeMillis()));
+                                 refreshUpdateKey(); };
+    updates.onCountChanged = [this] { refreshUpdateKey(); };
+    updates.onInstallStudio = [this] (const juce::File& unpacked, const juce::String& version) { if (onInstallUpdate) onInstallUpdate (unpacked, version); };
+    updates.onRestart = [this] { if (onRestartForUpdates) onRestartForUpdates(); };
 
     setSize (preferredWidth, preferredHeight);
     refreshAudio();
@@ -455,8 +455,6 @@ Hub::Hub (pr7s::Studio& s) : studio (s)
 
 Hub::~Hub()
 {
-    checkJob.reset();
-    downloadJob.reset();
     studio.getDeviceManager().removeChangeListener (this);
 }
 
@@ -817,7 +815,7 @@ void Hub::resized()
     header = area.removeFromTop (96);
     {
         auto h = header.reduced (24, 0).withTrimmedTop (36).withHeight (30);
-        checkUpdates.setBounds (h.removeFromRight (170));   // (0.296.0, beside SETTINGS)
+        checkUpdates.setBounds (h.removeFromRight (170));   // (0.296.0, beside SETTINGS; 0.323.0 UPDATES)
         h.removeFromRight (8);
         audioSettings.setBounds (h.removeFromRight (96));
         h.removeFromRight (8);
@@ -871,8 +869,8 @@ void Hub::resized()
         grooveFolders->setVisible (grooveFoldersPage);
         grooveFolders->setBounds (page.reduced (24, 18));
     }
-    updatePanel.setVisible (updatesPage);
-    updatePanel.setBounds (page.reduced (28, 22));
+    updates.setVisible (updatesPage);
+    updates.setBounds (page.reduced (24, 18));
     if (instrumentsPage || coloursPage || composerTracksPage || grooveFoldersPage || updatesPage)
     {
         for (auto* c : std::initializer_list<juce::Component*> { list.get(), &search, &createEmpty, &chooseFile, &open, &showPaths, &showLocation, &atStart, &autoUpdates,
@@ -1141,25 +1139,6 @@ bool Hub::keyPressed (const juce::KeyPress& key)
 
 //==============================================================================
 // CHECK FOR UPDATES (0.296.0)
-struct Hub::ProgressTimer final : public juce::Timer
-{
-    explicit ProgressTimer (std::function<void()> f) : tick (std::move (f)) { startTimerHz (15); }
-    void timerCallback() override { tick(); }
-    std::function<void()> tick;
-};
-
-paragon::updates::UpdateSource Hub::studioUpdateSource()
-{
-    paragon::updates::UpdateSource source;
-    source.repository = "ARYEZ/Paragon-PR7-S";
-    source.product = "Paragon PR7-S";
-    source.currentVersion = PR7S_VERSION;
-    source.userAgent = "Paragon-PR7-S updater";
-    source.downloadFolder = juce::File::getSpecialLocation (juce::File::userDocumentsDirectory)
-                                .getChildFile ("Paragon PR7-S").getChildFile ("Updates");
-    return source;
-}
-
 bool Hub::getAutoUpdates() const
 {
     if (auto* settings = studio.getSettings())
@@ -1180,7 +1159,7 @@ bool Hub::checkForUpdatesIfDue()
 {
     // Only in the running program with its settings file (never in tests), when allowed, once a day.
     auto* settings = studio.getSettings();
-    if (settings == nullptr || juce::JUCEApplicationBase::getInstance() == nullptr || ! getAutoUpdates() || checkJob != nullptr)
+    if (settings == nullptr || juce::JUCEApplicationBase::getInstance() == nullptr || ! getAutoUpdates() || updates.isChecking())
         return false;
     const auto now = juce::Time::currentTimeMillis();
     const auto last = (juce::int64) settings->getValue ("updateCheckLast", "0").getLargeIntValue();
@@ -1192,37 +1171,9 @@ bool Hub::checkForUpdatesIfDue()
 
 void Hub::checkForUpdates (bool quiet)
 {
-    if (auto* settings = studio.getSettings())
-        settings->setValue ("updateCheckLast", juce::String (juce::Time::currentTimeMillis()));
     if (! quiet)
-    {
-        updatePanel.showChecking();
         showUpdatesPage();
-    }
-    checkJob.reset();
-    const auto source = studioUpdateSource();
-    checkJob = std::make_unique<paragon::updates::Job<paragon::updates::Answer>> (
-        [source] (const std::atomic<bool>& cancelled) { return paragon::updates::checkReleases (source, &cancelled); },
-        [this, quiet] (paragon::updates::Answer answer)
-        {
-            // (the job is done: drop it later, not inside its own call)
-            juce::MessageManager::callAsync ([safe = juce::Component::SafePointer<Hub> (this)] { if (safe != nullptr) safe->checkJob.reset(); });
-            showUpdateAnswer (answer, quiet);
-        });
-}
-
-void Hub::showUpdateAnswer (const paragon::updates::Answer& answer, bool quiet)
-{
-    pr7s::SessionLog::note ("Update: checked (" + (answer.reached ? "newest " + answer.newest + (answer.newer ? ", newer than ours" : ", ours is up to date")
-                                                                   : "not reached: " + answer.error) + ")");
-    if (answer.reached)
-        lastAnswer = answer;
-    updateKeyLit = answer.reached && answer.newer;
-    refreshUpdateKey();
-    if (quiet)
-        return;   // (a quiet check only lights the key)
-    updatePanel.showAnswer (answer, PR7S_VERSION, studioUpdateSource().notesEndAt);
-    showUpdatesPage();
+    updates.checkNow (quiet);
 }
 
 void Hub::showUpdatesPage()
@@ -1235,108 +1186,27 @@ void Hub::showUpdatesPage()
 
 void Hub::refreshUpdateKey()
 {
-    checkUpdates.setButtonText (updateKeyLit ? "UPDATE READY" : "CHECK FOR UPDATES");
+    const auto n = updates.getUpdateCount();
+    updateKeyLit = n > 0;
+    checkUpdates.setButtonText (updateKeyLit ? "UPDATES (" + juce::String (n) + ")" : juce::String ("UPDATES"));
     // (the plain key's lit fill and black letters, as SAVE's "SAVED")
     if (updateKeyLit)
         checkUpdates.getProperties().set ("lit", true);
     else
         checkUpdates.getProperties().remove ("lit");
     checkUpdates.setColour (juce::TextButton::textColourOffId, updateKeyLit ? juce::Colours::black : ParagonColours::text);
-    checkUpdates.setTooltip (updateKeyLit && lastAnswer.has_value() ? lastAnswer->newest + " is out: click to see what's new and update"
-                                                                     : "Asks GitHub whether a newer Paragon PR7-S is out, and shows what's new in it");
+    checkUpdates.setTooltip (updateKeyLit ? juce::String (n) + (n == 1 ? " update is" : " updates are") + " out: click to see what's new and update"
+                                          : "The studio and every Paragon plug-in on this computer: what's installed, what's new, and updating them");
     checkUpdates.repaint();
 }
 
 void Hub::showJustInstalled()
 {
-    auto* settings = studio.getSettings();
-    if (settings == nullptr)
-        return;
-    const auto version = settings->getValue ("updateJustInstalled");
-    if (version.isEmpty())
-        return;
-    settings->removeValue ("updateJustInstalled");
-    if (paragon::updates::compareVersions (version, PR7S_VERSION) == 0)
+    if (updates.reportFinished())
     {
-        pr7s::SessionLog::note ("Update: now running " + version);
-        updatePanel.showInstalled (version);
+        refreshUpdateKey();
+        showUpdatesPage();
     }
-    else
-        updatePanel.showNotInstalled (version, "This is still " + juce::String (PR7S_VERSION) + ". What happened is in "
-                                      + studioUpdateSource().downloadFolder.getChildFile ("update log.txt").getFullPathName());
-    showUpdatesPage();
-}
-
-void Hub::downloadUpdate (bool install)
-{
-    if (! lastAnswer.has_value() || ! lastAnswer->asset.has_value() || downloadJob != nullptr)
-        return;
-    const auto source = studioUpdateSource();
-    const auto asset = *lastAnswer->asset;
-    const auto version = lastAnswer->newest;
-    pr7s::SessionLog::note ("Update: downloading " + asset.name + " (" + juce::String (asset.size) + " bytes)");
-    updatePanel.setBusy (true);
-    updatePanel.setStatus ("DOWNLOADING " + asset.name.toUpperCase() + "...");
-    downloadProgress = std::make_shared<std::atomic<double>> (0.0);
-    auto progress = downloadProgress;
-    progressBox = std::make_unique<ProgressBox>();
-    progressBox->setOnCancel ([this]
-    {
-        if (downloadJob != nullptr)
-            downloadJob->cancel();   // (the job's answer then never comes: finished here, after this click)
-        juce::MessageManager::callAsync ([safe = juce::Component::SafePointer<Hub> (this)]
-        {
-            if (safe != nullptr)
-                safe->downloadFinished ({ {}, {}, "Cancelled" }, false, {});
-        });
-    });
-    const auto what = "Downloading Paragon PR7-S " + version;
-    progressBox->set (0.0, what, this);
-    progressTimer = std::make_unique<ProgressTimer> ([this, progress, what, install, version]
-    {
-        const auto p = progress->load();
-        if (progressBox != nullptr)
-            progressBox->set (juce::jmax (0.0, p), p >= 1.0 && install ? "Unpacking Paragon PR7-S " + version : what, this);
-    });
-    downloadJob = std::make_unique<paragon::updates::Job<Downloaded>> (
-        [source, asset, version, install, progress] (const std::atomic<bool>& cancelled)
-        {
-            Downloaded result;
-            result.zip = paragon::updates::downloadAsset (asset, source.downloadFolder, source, result.error, &cancelled,
-                                                         [progress] (double p) { progress->store (p); });
-            if (result.error.isEmpty() && install && ! cancelled)
-            {
-                const auto into = source.downloadFolder.getChildFile (version);
-                if (paragon::updates::extractZip (result.zip, into, result.error))
-                    result.unpacked = into;
-            }
-            return result;
-        },
-        [this, install, version] (Downloaded result) { downloadFinished (result, install, version); });
-}
-
-void Hub::downloadFinished (const Downloaded& result, bool install, const juce::String& version)
-{
-    progressTimer.reset();
-    progressBox.reset();
-    juce::MessageManager::callAsync ([safe = juce::Component::SafePointer<Hub> (this)] { if (safe != nullptr) safe->downloadJob.reset(); });
-    updatePanel.setBusy (false);
-    if (result.error.isNotEmpty())
-    {
-        pr7s::SessionLog::note ("Update: download failed (" + result.error + ")");
-        updatePanel.setStatus ("THE DOWNLOAD DIDN'T FINISH: " + result.error.toUpperCase() + ". NOTHING WAS CHANGED.");
-        return;
-    }
-    pr7s::SessionLog::note ("Update: downloaded " + result.zip.getFullPathName());
-    if (! install)
-    {
-        updatePanel.setStatus ("DOWNLOADED: " + result.zip.getFullPathName());
-        result.zip.revealToUser();
-        return;
-    }
-    updatePanel.setStatus ("DOWNLOADED AND UNPACKED: " + result.unpacked.getFullPathName());
-    if (onInstallUpdate)
-        onInstallUpdate (result.unpacked, version);
 }
 
 //==============================================================================

@@ -13,4 +13,8 @@ namespace pr7s
     // studio ends its process without unloading anything), so that clean-up never runs under the
     // lock. Windows only (elsewhere it does nothing). Returns how many files it newly kept.
     int keepPluginLoaded (const juce::String& pluginPath);
+
+    // (0.323.0, the UPDATES page) Was a plug-in at this path (a .vst3 file or folder) loaded in this session?
+    // Every computer: keepPluginLoaded notes each path it's given. Message thread only.
+    bool pluginLoadedThisSession (const juce::String& path);
 }

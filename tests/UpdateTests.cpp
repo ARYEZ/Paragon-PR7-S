@@ -246,59 +246,56 @@ TEST_CASE ("0.296.0: the Hub's updates page and key, with the answer handed in",
     pr7s::Studio studio (false);
     Hub hub (studio);
     hub.setSize (Hub::preferredWidth, Hub::preferredHeight);
-    CHECK (hub.getCheckUpdatesKey().getButtonText() == "CHECK FOR UPDATES");
+    auto& page = hub.getUpdatesPage();
+    page.setPluginFoldersForTests ({});   // (only the studio's row)
+    CHECK (hub.getCheckUpdatesKey().getButtonText() == "UPDATES");
     CHECK (! hub.checkForUpdatesIfDue());   // (never in tests: no settings file, no application)
     CHECK (! hub.isCheckingForUpdates());
+    REQUIRE (page.getRows().size() == 1);
+    CHECK (page.getRows()[0].app.isStudio);
+    CHECK (page.getPillText (0) == "INSTALLED " + juce::String (PR7S_VERSION));
 
     juce::String error;
     const auto releases = parseReleases (releasesJson, error);
     auto source = Hub::studioUpdateSource();
 
-    // A quiet check finding nothing: nothing shown, nothing lit.
+    // A check finding nothing: nothing lit.
     source.currentVersion = "0.298.0";
-    hub.showUpdateAnswer (answerFrom (source, releases), true);
+    page.showAnswers ({ answerFrom (source, releases) });
     CHECK (! hub.isShowingUpdates());
     CHECK (! hub.isUpdateKeyLit());
+    CHECK (page.getFootText() == "EVERYTHING IS UP TO DATE");
 
-    // A quiet check finding a newer one: the key lit, no page.
+    // A check finding a newer one: the key lit with the count, the notes for the row.
     source.currentVersion = "0.296.0";
-    hub.showUpdateAnswer (answerFrom (source, releases), true);
+    page.showAnswers ({ answerFrom (source, releases) });
     CHECK (! hub.isShowingUpdates());
     CHECK (hub.isUpdateKeyLit());
-    CHECK (hub.getCheckUpdatesKey().getButtonText() == "UPDATE READY");
+    CHECK (hub.getCheckUpdatesKey().getButtonText() == "UPDATES (1)");
+    CHECK (page.getPillText (0) == "UPDATE 0.298.0");
+    CHECK (page.getFootText() == "1 UPDATE");
+    CHECK (page.getNotes().contains ("Bold news."));
+    REQUIRE (page.getUpdateKey (0) != nullptr);
+    CHECK (page.getUpdateKey (0)->isVisible());
+    CHECK (page.getUpdateAllKey().isEnabled());
 
-    // Asked: the page with the notes and the three keys.
-    hub.showUpdateAnswer (answerFrom (source, releases), false);
+    // The key opens the page (already checked: no new check).
+    hub.getCheckUpdatesKey().onClick();
     CHECK (hub.isShowingUpdates());
-    auto& panel = hub.getUpdatePanel();
-    CHECK (panel.isVisible());
-    CHECK (panel.getState() == UpdatePanel::State::ready);
-    CHECK (panel.getTitle() == "0.298.0 IS READY");
-    CHECK (panel.getNotes().contains ("Bold news."));
-    CHECK (panel.getUpdateNowKey().isVisible());
-    CHECK (panel.getDownloadKey().isVisible());
-    CHECK (panel.getLaterKey().isVisible());
-    // LATER: back to the projects.
-    panel.getLaterKey().onClick();
-    CHECK (! hub.isShowingUpdates());
+    CHECK (page.isVisible());
+    CHECK (! page.isChecking());
 
-    // Up to date, failed.
-    source.currentVersion = "0.298.0";
-    hub.showUpdateAnswer (answerFrom (source, releases), false);
-    CHECK (panel.getState() == UpdatePanel::State::upToDate);
-    CHECK (panel.getTitle() == "UP TO DATE: " + juce::String (PR7S_VERSION));   // (the version running)
-    CHECK (! panel.getUpdateNowKey().isVisible());
-    CHECK (panel.getCheckAgainKey().isVisible());
-    CHECK (! hub.isUpdateKeyLit());
+    // Failed: the row says why.
     Answer failed;
     failed.error = "Couldn't reach GitHub";
-    hub.showUpdateAnswer (failed, false);
-    CHECK (panel.getState() == UpdatePanel::State::failed);
-    CHECK (panel.getSubtitle().contains ("COULDN'T REACH GITHUB"));
+    page.showAnswers ({ failed });
+    CHECK (page.getRows()[0].note.contains ("Couldn't reach GitHub"));
+    CHECK (! page.getUpdateKey (0)->isVisible());
+    CHECK (! hub.isUpdateKeyLit());
 
     // Another tab hides the page; the auto toggle sits on HUB SETTINGS (on by default).
     hub.showSettingsPage (true);
-    CHECK (! panel.isVisible());
+    CHECK (! page.isVisible());
     CHECK (hub.getAutoUpdatesToggle().isVisible());
     CHECK (hub.getAutoUpdatesToggle().getToggleState());
     hub.getAutoUpdatesToggle().setToggleState (false, juce::sendNotification);
@@ -313,6 +310,7 @@ TEST_CASE ("0.296.0: the Hub's updates settings in the settings file", "[updates
     juce::PropertiesFile::Options options;
     studio.setSettingsForTests (std::make_unique<juce::PropertiesFile> (temp.getFile(), options));
     Hub hub (studio);
+    hub.getUpdatesPage().setPluginFoldersForTests ({});
     CHECK (hub.getAutoUpdates());
     hub.setAutoUpdates (false);
     CHECK (! studio.getSettings()->getBoolValue ("updateCheckAuto", true));
@@ -320,14 +318,14 @@ TEST_CASE ("0.296.0: the Hub's updates settings in the settings file", "[updates
     studio.getSettings()->setValue ("updateJustInstalled", PR7S_VERSION);
     hub.showJustInstalled();
     CHECK (hub.isShowingUpdates());
-    CHECK (hub.getUpdatePanel().getState() == UpdatePanel::State::installed);
-    CHECK (hub.getUpdatePanel().getTitle() == "UPDATED TO " + juce::String (PR7S_VERSION));
+    CHECK (hub.getUpdatesPage().getRows()[0].state == UpdatesPage::RowState::updated);
+    CHECK (hub.getUpdatesPage().getStatus() == "UPDATED TO " + juce::String (PR7S_VERSION));
     CHECK (studio.getSettings()->getValue ("updateJustInstalled").isEmpty());
     // A version that isn't the one running: the copy didn't happen.
     studio.getSettings()->setValue ("updateJustInstalled", "9.9.9");
     hub.showJustInstalled();
-    CHECK (hub.getUpdatePanel().getState() == UpdatePanel::State::notInstalled);
-    CHECK (hub.getUpdatePanel().getSubtitle().contains ("UPDATE LOG.TXT"));
+    CHECK (hub.getUpdatesPage().getRows()[0].state == UpdatesPage::RowState::notUpdated);
+    CHECK (hub.getUpdatesPage().getRows()[0].note.contains ("update log.txt"));
 }
 
 TEST_CASE ("0.296.0: GitHub really asked (needs the internet)", "[.updates-live]")

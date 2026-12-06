@@ -2,6 +2,24 @@
 
 Each version's notes appear on its GitHub Release page.
 
+## 0.323.0
+
+**CHECK FOR UPDATES is now an UPDATES page that updates the studio and every Paragon plug-in on your computer.** It works like PR7-U's page, for the studio's side of the family.
+
+- **One row per app.** The studio first, then every Paragon plug-in it finds: the ones in PLUGINS' list, the Backline, and any `Paragon PR7-...vst3` in your plug-in folders (G:\Paragon Studio\Plugins included). Each row shows the app's tile, its name, what it is, the folder it's in, and a pill: INSTALLED, UPDATE, CHECKING, DOWNLOADING, AFTER THE STUDIO CLOSES or UPDATED TO. Rows with a newer version have an UPDATE key, and every row has a menu: What's New, Show in Its Folder, Open the Release Page, Download the Zip Only.
+- **What's new** for the selected row is shown at the right.
+- **At the foot:** how many updates are out, CHECK NOW and UPDATE ALL. UPDATE ALL does the plug-ins first and the studio last, because the studio's own update closes it and starts it again.
+- **The key** beside SETTINGS is now called UPDATES. After a check finds something it lights up with the count, for example UPDATES (3). The once-a-day check when the Hub opens now covers the plug-ins too.
+
+**Each plug-in is updated in the folder it's already in.** Nothing is copied anywhere else, so nothing is doubled up. The version shown is read from the plug-in's own folder, so it's right even before your DAW rescans.
+
+**Plug-ins in use can't be replaced until they're let go.** Windows locks a plug-in's file while a program has it loaded, and the studio keeps every plug-in it loaded until it closes (since 0.80.1, to stop the freezes in your earlier logs). So:
+- **Not loaded in this session:** the plug-in is swapped straight away.
+- **Loaded here, or held by another program such as your DAW:** the new version waits in Documents\Paragon PR7-S\Updates and is put in place once the studio closes. **RESTART TO FINISH** does that now: the studio closes, the plug-ins are copied in, and the studio starts again. Closing the studio any other way does the same copy.
+- **At the next start**, the page tells you what was updated. If another program still had a plug-in open, it tells you that one wasn't updated: close that program and press UPDATE again. What happened is in update log.txt in that same folder.
+
+**Can't be checked here:** the copy on Windows itself, and whether Windows refuses to move a plug-in folder that a DAW has loaded. That refusal is how the studio tells a plug-in is in use. Swapping folders, the waiting copies and the next start's report are tested here on Linux.
+
 ## 0.322.0
 
 **The Inspector's insert names are the same size as the instrument's name.** The insert slots are now as tall as the instrument key, so their text matches it. Four inserts show at once; scroll the list to see the other twelve.
