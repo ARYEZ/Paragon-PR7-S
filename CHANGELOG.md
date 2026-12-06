@@ -2,6 +2,18 @@
 
 Each version's notes appear on its GitHub Release page.
 
+## 0.321.0
+
+**A section moved onto music no section covers now replaces that music instead of playing on top of it.**
+
+Before, if you dragged a block into a stretch of the song that had music but no block over it, the block's music was laid over what was already there. That meant two drum beats on the same track, two riffs at once. Music outside the blocks was left in place even where a block now landed.
+
+Now:
+- Where a block lands, only that block's music plays there. The music that was under it is taken out.
+- Music either side of where it lands stays where it was.
+- The same holds with ARRANGE ONLY on, and when a block is pushed later into music by another one.
+- Undo brings the music back.
+
 ## 0.320.1
 
 **The ARRANGE ONLY key is always on the SECTIONS row.** In 0.320.0 it only showed when the track list was wide, so at the usual width it was hidden.

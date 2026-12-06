@@ -16872,11 +16872,39 @@ namespace pr7s
                 const auto keptEnd = juce::jmin (oldMap.beatOfBar (p.firstBar + keepFrom + kept), keptStart + newPlaces[i].end - newPlaces[i].start);   // (0.104.0: a shortened last bar)
                 carries.push_back ({ keptStart, keptEnd, newPlaces[i].start - keptStart });
             }
+        // (0.321.0, the owner: a block dragged onto music no block covered was laid over it, two drum beats on one
+        // track) Music outside every block stays where it is only where no block now lands: where a block lands,
+        // the block's music replaces it. Nothing is ever carried on top of a block's own music. (Bars a block takes
+        // in that its own music doesn't fill, as when it's made longer, keep what was there.)
+        std::vector<std::pair<double, double>> landed;   // where the blocks' own music lands, in beats
+        for (const auto& c : carries)
+            landed.push_back ({ c.from + c.delta, c.to + c.delta });
         for (const auto& g : gaps)
         {
             const auto from = oldMap.beatOfBar (g.from);
             const auto to = g.to < 0 ? std::numeric_limits<double>::infinity() : oldMap.beatOfBar (g.to);
-            carries.push_back ({ from, to, newMap.beatOfBar (g.newFrom) - from });
+            const auto delta = newMap.beatOfBar (g.newFrom) - from;
+            std::vector<std::pair<double, double>> pieces { { from, to } };   // old beats
+            for (const auto& [landStart, landEnd] : landed)
+            {
+                std::vector<std::pair<double, double>> kept;
+                const auto cutFrom = landStart - delta, cutTo = landEnd - delta;
+                for (const auto& [f, t] : pieces)
+                {
+                    if (cutTo <= f + edge || cutFrom >= t - edge)
+                    {
+                        kept.push_back ({ f, t });
+                        continue;
+                    }
+                    if (cutFrom > f + edge)
+                        kept.push_back ({ f, cutFrom });
+                    if (cutTo < t - edge)
+                        kept.push_back ({ cutTo, t });
+                }
+                pieces = std::move (kept);
+            }
+            for (const auto& [f, t] : pieces)
+                carries.push_back ({ f, t, delta });
         }
 
         // 3. The tempo: each window starts at the tempo it had; what's inside moves with it.

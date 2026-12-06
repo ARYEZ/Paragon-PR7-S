@@ -484,3 +484,40 @@ TEST_CASE ("0.286.0: the bars to keep chosen on the row, like a cycle range", "[
     CHECK (pitchAt (studio, track, 0.0) == 66);
     CHECK (pitchAt (studio, track, 4.0) == 67);
 }
+
+TEST_CASE ("0.321.0: a block dragged onto music no block covers replaces it, never lies over it", "[freesections][nostack]")
+{
+    for (const auto arrangeOnly : { false, true })
+    {
+        Studio studio (false);
+        const auto track = studio.getProject().tracks[0].id;
+        studio.appendSongSection ("Verse", 4);
+        fill (studio, track, 0, 62);
+        {
+            Part loose;   // music in no block: bars 8-16, a note every bar
+            loose.start = 8 * 4.0;
+            loose.length = 8 * 4.0;
+            for (int b = 0; b < 8; ++b)
+                loose.notes.push_back ({ b * 4.0, 1.0, 70, 0.8f });
+            studio.addPart (track, loose);
+        }
+        if (arrangeOnly)
+            studio.setArrangeOnly (true);
+
+        // The verse dragged to bar 10: bars 10-14 are the verse's alone, the loose music either side stays.
+        REQUIRE (studio.moveSongSectionTo (0, 10));
+        CHECK (layout (studio) == std::vector<std::pair<juce::String, int>> { { "Verse", 10 } });
+        std::vector<std::pair<double, int>> heard;   // every note in the song: its beat and pitch
+        for (const auto& p : studio.getProject().findTrack (track)->parts)
+            for (const auto& n : p.notes)
+                heard.push_back ({ p.start + n.start, n.pitch });
+        std::sort (heard.begin(), heard.end());
+        CHECK (heard == std::vector<std::pair<double, int>> { { 32.0, 70 }, { 36.0, 70 }, { 40.0, 62 }, { 56.0, 70 }, { 60.0, 70 } });
+
+        // Nothing on top of anything: no two parts on the track cover the same beat.
+        auto parts = studio.getProject().findTrack (track)->parts;
+        std::sort (parts.begin(), parts.end(), [] (const Part& a, const Part& b) { return a.start < b.start; });
+        for (size_t i = 1; i < parts.size(); ++i)
+            CHECK (parts[i].start >= parts[i - 1].end() - 1.0e-6);
+    }
+}
