@@ -2,6 +2,10 @@
 
 Each version's notes appear on its GitHub Release page.
 
+## 0.326.0
+
+- **A studio update no longer puts PR7-K, PR7-D and PR7-G back beside the studio** when it finds them somewhere else (your G:\Paragon Studio\Plugins). UPDATE NOW used to copy the whole zip into the studio's folder, Backline included, so the copies you deleted came back and the UPDATES page listed each one twice. Now each part of the zip is copied on its own, and a Backline plug-in found outside the studio's folder is left out (the UPDATES page updates that copy where it is). The session log names what was left out. A fresh unzip still has all three.
+
 ## 0.325.0
 
 - **The Hub opens maximised** on the screen the studio is on (the middle one of your three), not as a small window in the middle. Its title bar now has minimise and maximise keys too, so you can still make it smaller; un-maximised it goes back to the old centred size.

@@ -104,6 +104,34 @@ namespace pr7s
         return source;
     }
 
+    std::vector<paragon::updates::Copy> studioUpdateCopies (const juce::File& unpackedRoot, const juce::File& appFolder,
+                                                            const juce::Array<juce::File>& bundlesElsewhere,
+                                                            juce::StringArray& leftOut)
+    {
+        std::vector<paragon::updates::Copy> copies;
+        auto foundElsewhere = [&] (const juce::String& name)
+        {
+            for (const auto& b : bundlesElsewhere)
+                if (b.getFileName().equalsIgnoreCase (name) && b.exists()
+                    && ! (b == appFolder || b.isAChildOf (appFolder)))
+                    return true;
+            return false;
+        };
+        auto children = unpackedRoot.findChildFiles (juce::File::findFilesAndDirectories, false, "*");
+        children.sort();
+        for (const auto& child : children)
+        {
+            const auto name = child.getFileName();
+            if (isVst3Path (name) && familyMemberOf (name).isNotEmpty() && foundElsewhere (name))
+            {
+                leftOut.add (name);
+                continue;
+            }
+            copies.push_back ({ child, appFolder.getChildFile (name) });
+        }
+        return copies;
+    }
+
     std::vector<FamilyApp> findFamilyPlugins (const juce::Array<juce::PluginDescription>& types,
                                               const juce::StringArray& folders, const juce::File& downloadRoot)
     {

@@ -326,3 +326,41 @@ TEST_CASE ("0.323.0: the UPDATES page's rows, an update now, one that waits", "[
     CHECK (handed == unpackedS);
     pr7s::PendingUpdates::clearForTests();
 }
+
+TEST_CASE ("0.326.0: a studio update leaves out the Backline plug-ins kept elsewhere", "[updates][pluginupdates]")
+{
+    const auto root = juce::File::createTempFile ("pr7s-studiocopies");
+    root.createDirectory();
+    const auto unpacked = root.getChildFile ("Unpacked");
+    const auto app = root.getChildFile ("Studio");
+    const auto drive = root.getChildFile ("Plugins");
+    for (const auto* name : { "Paragon PR7-K.vst3", "Paragon PR7-D.vst3", "Paragon PR7-G.vst3", "Stream Deck icons" })
+        unpacked.getChildFile (name).getChildFile ("Contents").createDirectory();
+    for (const auto* name : { "Paragon PR7-S.exe", "onnxruntime.dll" })
+        unpacked.getChildFile (name).replaceWithText ("x");
+    app.createDirectory();
+    drive.getChildFile ("Paragon PR7-K.vst3").createDirectory();
+    drive.getChildFile ("Paragon PR7-D.vst3").createDirectory();
+    app.getChildFile ("Paragon PR7-G.vst3").createDirectory();   // (beside the studio: still updated there)
+
+    juce::Array<juce::File> elsewhere { drive.getChildFile ("Paragon PR7-K.vst3"), drive.getChildFile ("Paragon PR7-D.vst3"),
+                                        app.getChildFile ("Paragon PR7-G.vst3"), drive.getChildFile ("Paragon PR7-Q.vst3") };
+    juce::StringArray leftOut;
+    const auto copies = pr7s::studioUpdateCopies (unpacked, app, elsewhere, leftOut);
+    leftOut.sort (true);
+    CHECK (leftOut == juce::StringArray { "Paragon PR7-D.vst3", "Paragon PR7-K.vst3" });
+    juce::StringArray copied;
+    for (const auto& c : copies)
+    {
+        CHECK (c.to == app.getChildFile (c.from.getFileName()));
+        copied.add (c.from.getFileName());
+    }
+    copied.sort (true);
+    CHECK (copied == juce::StringArray { "onnxruntime.dll", "Paragon PR7-G.vst3", "Paragon PR7-S.exe", "Stream Deck icons" });
+
+    // Nothing elsewhere: everything as before.
+    juce::StringArray none;
+    CHECK (pr7s::studioUpdateCopies (unpacked, app, {}, none).size() == 6);
+    CHECK (none.isEmpty());
+    root.deleteRecursively();
+}

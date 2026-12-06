@@ -55,6 +55,15 @@ namespace pr7s
     std::vector<FamilyApp> findFamilyPlugins (const juce::Array<juce::PluginDescription>& types,
                                               const juce::StringArray& folders, const juce::File& downloadRoot);
 
+    // (0.326.0, the owner) What a studio update copies into the studio's folder: each top-level file and folder of
+    // the unpacked zip on its own, except a family plug-in's .vst3 (the Backline: PR7-K, PR7-D, PR7-G) when a copy
+    // of the same name already lies outside the studio's folder among `bundlesElsewhere` (the owner keeps them on
+    // their own plug-in drive and deleted the ones beside the studio: an update put them back). Those left out are
+    // named in `leftOut`. A fresh unzip still has all of them.
+    std::vector<paragon::updates::Copy> studioUpdateCopies (const juce::File& unpackedRoot, const juce::File& appFolder,
+                                                            const juce::Array<juce::File>& bundlesElsewhere,
+                                                            juce::StringArray& leftOut);
+
     // In an unpacked zip: the child (file or folder) called `bundleName`, at the top or below.
     juce::File findBundleIn (const juce::File& unpacked, const juce::String& bundleName);
     // True when every file under `staged` is in `bundle` with the same contents (a copy that took).

@@ -3172,10 +3172,26 @@ void MainView::installUpdate (const juce::File& unpacked, const juce::String& ve
             return;
         const auto folder = Hub::studioUpdateSource().downloadFolder;
         up::HelperPlan plan;
-        // The whole unpacked zip over the studio's folder: the program, the Backline's .vst3 folders, the
-        // libraries. They're free once we've quit (the helper waits for that); a DAW elsewhere holding PR7-K,
-        // PR7-D or PR7-G open would keep those files: the helper's log names what it couldn't copy.
-        plan.copies.push_back ({ found.getParentDirectory(), appFolder });
+        // The unpacked zip over the studio's folder: the program, the libraries, the Backline's .vst3 folders.
+        // They're free once we've quit (the helper waits for that); a DAW elsewhere holding PR7-K, PR7-D or
+        // PR7-G open would keep those files: the helper's log names what it couldn't copy.
+        // (0.326.0, the owner) A Backline plug-in the studio finds outside its own folder (their plug-in drive)
+        // isn't copied beside the studio again: the UPDATES page updates that copy where it is.
+        auto& host = safe->studio.getPluginHost();
+        juce::Array<juce::File> elsewhere;
+        for (const auto& t : host.getKnownPlugins().getTypes())
+            if (t.pluginFormatName == "VST3")
+                elsewhere.add (pr7s::vst3BundleOf (t.fileOrIdentifier));
+        for (const auto& t : host.getFoundBackline())
+            elsewhere.add (pr7s::vst3BundleOf (t.fileOrIdentifier));
+        for (const auto& f : host.pluginFolders())
+            if (juce::File::isAbsolutePath (f))
+                for (const auto& child : juce::File (f).findChildFiles (juce::File::findFilesAndDirectories, false, "Paragon PR7-*.vst3"))
+                elsewhere.add (child);
+        juce::StringArray leftOut;
+        plan.copies = pr7s::studioUpdateCopies (found.getParentDirectory(), appFolder, elsewhere, leftOut);
+        if (! leftOut.isEmpty())
+            pr7s::SessionLog::note ("Update: not copied beside the studio (found elsewhere): " + leftOut.joinIntoString (", "));
         // (0.323.0) Plug-in updates waiting for the studio to close go with it, after the studio's own files.
         for (const auto& copy : pr7s::PendingUpdates (safe->studio.getSettings()).takeForHelper())
             plan.copies.push_back (copy);
