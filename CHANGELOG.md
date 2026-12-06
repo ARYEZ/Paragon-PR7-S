@@ -2,6 +2,14 @@
 
 Each version's notes appear on its GitHub Release page.
 
+## 0.323.1
+
+The UPDATES page talks only about the studio.
+
+- A plug-in updated in place now says "Updated: the studio uses the new version the next time it loads it". One put in place when the studio closed says "this is the new version". The old notes told you to rescan in another program; that's gone.
+- PLUGINS shows the new version number straight after an update, with no rescan. The studio writes the new number into its own list of scanned plug-ins; nothing is loaded to do it.
+- A copy that another program is holding still waits, and asks you to close that program first.
+
 ## 0.323.0
 
 **CHECK FOR UPDATES is now an UPDATES page that updates the studio and every Paragon plug-in on your computer.** It works like PR7-U's page, for the studio's side of the family.

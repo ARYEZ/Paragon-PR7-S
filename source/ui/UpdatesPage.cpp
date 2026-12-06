@@ -180,7 +180,7 @@ UpdatesPage::UpdatesPage (pr7s::Studio& s) : studio (s)
     checkKey.setTooltip ("Asks GitHub for the newest version of the studio and of every Paragon plug-in listed");
     updateAllKey.setTooltip ("Updates every row with a newer version: the plug-ins first, the studio last (it quits and starts again)");
     restartKey.setTooltip ("Closes the studio (asking about unsaved changes first), copies the plug-in updates that were waiting, "
-                           "and starts it again. Close any other program using those plug-ins (a DAW) first.");
+                           "and starts it again. Close any other program using those plug-ins first.");
     checkKey.onClick = [this] { checkNow (false); };
     updateAllKey.onClick = [this] { updateAll(); };
     restartKey.onClick = [this] { if (onRestart) onRestart(); };
@@ -597,13 +597,14 @@ void UpdatesPage::finishDownload (int row, const juce::File& unpacked, const juc
                 r.app.installed = now.isNotEmpty() ? now : version;
                 r.app.source.currentVersion = r.app.installed;
                 r.state = RowState::updated;
-                r.note = "Updated: rescan in other programs (a DAW) to see the new version";
+                r.note = "Updated: the studio uses the new version the next time it loads it";
+                studio.getPluginHost().noteBundleVersion (r.app.bundle, r.app.installed);
                 staged.getParentDirectory().deleteRecursively();
                 pr7s::SessionLog::note ("Update: " + r.app.name + " updated to " + version + " in " + r.app.bundle.getFullPathName());
                 break;
             }
             case pr7s::InstallOutcome::inUse:
-                wait ("Another program has it open (a DAW?): it's put in place when the studio closes; close that program first");
+                wait ("Another program has it open: it's put in place when the studio closes; close that program first");
                 break;
             case pr7s::InstallOutcome::failed:
                 r.state = RowState::ready;
@@ -650,11 +651,13 @@ bool UpdatesPage::reportFinished()
     {
         said.add (done.name.toUpperCase() + " UPDATED TO " + done.version);
         pr7s::SessionLog::note ("Update: " + done.name + " is now " + done.version + " (" + done.bundle.getFullPathName() + ")");
+        const auto now = pr7s::bundleVersion (done.bundle);
+        studio.getPluginHost().noteBundleVersion (done.bundle, now.isNotEmpty() ? now : done.version);
         for (auto& row : rows)
             if (row.app.bundle == done.bundle)
             {
                 row.state = RowState::updated;
-                row.note = "Updated when the studio closed: rescan in other programs (a DAW) to see the new version";
+                row.note = "Updated when the studio closed: this is the new version";
             }
     }
     for (const auto& failed : outcome.failed)
@@ -665,7 +668,7 @@ bool UpdatesPage::reportFinished()
             if (row.app.bundle == failed.bundle)
             {
                 row.state = RowState::notUpdated;
-                row.note = "Another program had it open (a DAW?): close it, then press UPDATE again";
+                row.note = "Another program had it open: close it, then press UPDATE again";
             }
         failed.staged.getParentDirectory().deleteRecursively();
     }

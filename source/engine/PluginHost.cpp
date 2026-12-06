@@ -363,4 +363,22 @@ namespace pr7s
         return juce::File::getSpecialLocation (juce::File::userApplicationDataDirectory)
             .getChildFile ("Paragon PR7-S").getChildFile ("ScanInProgress.txt");
     }
+    int PluginHost::noteBundleVersion (const juce::File& bundle, const juce::String& version)
+    {
+        if (version.isEmpty())
+            return 0;
+        int changed = 0;
+        for (auto type : known.getTypes())
+        {
+            const juce::File file (type.fileOrIdentifier);
+            if (! juce::File::isAbsolutePath (type.fileOrIdentifier) || (file != bundle && ! file.isAChildOf (bundle))
+                || type.version == version)
+                continue;
+            known.removeType (type);
+            type.version = version;
+            known.addType (type);
+            ++changed;
+        }
+        return changed;
+    }
 }

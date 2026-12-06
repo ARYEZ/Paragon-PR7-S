@@ -22,6 +22,9 @@ namespace pr7s
 
         juce::AudioPluginFormatManager& getFormats() noexcept { return formats; }
         juce::KnownPluginList& getKnownPlugins() noexcept { return known; }
+        // (0.323.1) A plug-in updated in place: the scanned list's entries from that .vst3 take the new version, so
+        // PLUGINS shows it without a rescan. Nothing is loaded. Returns how many entries changed.
+        int noteBundleVersion (const juce::File& bundle, const juce::String& version);
 
         // The VST3 instruments found so far, sorted by maker then name; and the effects.
         juce::Array<juce::PluginDescription> getInstruments() const;

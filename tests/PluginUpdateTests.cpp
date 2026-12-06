@@ -242,6 +242,27 @@ TEST_CASE ("0.323.0: the UPDATES page's rows, an update now, one that waits", "[
     page.select (3);
     CHECK (page.getNotes().contains ("You have the newest version"));
 
+    // (0.323.1) PLUGINS' list has PR7-C and PR7-K at their old versions: an update gives them the new ones.
+    auto known = [&] (const juce::File& bundle, const juce::String& member, const juce::String& version)
+    {
+        juce::PluginDescription d;
+        d.name = "Paragon PR7-" + member;
+        d.pluginFormatName = "VST3";
+        d.fileOrIdentifier = bundle.getFullPathName();
+        d.version = version;
+        d.uniqueId = member.hashCode();
+        studio.getPluginHost().getKnownPlugins().addType (d);
+    };
+    auto knownVersion = [&] (const juce::File& bundle)
+    {
+        for (const auto& t : studio.getPluginHost().getKnownPlugins().getTypes())
+            if (t.fileOrIdentifier == bundle.getFullPathName())
+                return t.version;
+        return juce::String();
+    };
+    known (c, "C", "0.5.1");
+    known (k, "K", "1.36.0");
+
     // PR7-C's download unpacked: not loaded here, so it's swapped now.
     const auto unpackedC = f.root.getChildFile ("Unpacked C");
     makeBundle (unpackedC, "C", "0.5.3", false, "new c");
@@ -251,6 +272,9 @@ TEST_CASE ("0.323.0: the UPDATES page's rows, an update now, one that waits", "[
     CHECK (pr7s::bundleVersion (c) == "0.5.3");
     CHECK (c.getChildFile ("Contents/x86_64-linux/Paragon PR7-C.so").loadFileAsString() == "new c");
     CHECK (page.getUpdateCount() == 1);
+    CHECK (knownVersion (c) == "0.5.3");
+    CHECK (! page.getRows()[1].note.containsIgnoreCase ("DAW"));
+    CHECK (! page.getRows()[1].note.containsIgnoreCase ("rescan"));
 
     // PR7-K's: the studio loaded it this session, so it waits for the close, and RESTART TO FINISH shows.
     pr7s::keepPluginLoaded (k.getChildFile ("Contents/x86_64-linux/Paragon PR7-K.so").getFullPathName());
@@ -284,6 +308,8 @@ TEST_CASE ("0.323.0: the UPDATES page's rows, an update now, one that waits", "[
     CHECK (next.getRows()[2].state == UpdatesPage::RowState::updated);
     CHECK (next.getRows()[2].app.installed == "1.36.2");
     CHECK (pr7s::bundleVersion (k) == "1.36.2");
+    CHECK (knownVersion (k) == "1.36.2");
+    CHECK (! next.getRows()[2].note.containsIgnoreCase ("rescan"));
     CHECK (! next.reportFinished());   // (said once)
 
     // A download that didn't finish: the row says so and nothing changes.
