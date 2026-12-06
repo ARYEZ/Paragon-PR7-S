@@ -1,4 +1,6 @@
 #include "PluginHost.h"
+
+#include <set>
 #include "SessionLog.h"
 #include "KeepLoaded.h"
 
@@ -265,13 +267,41 @@ namespace pr7s
         }
     }
 
+    std::size_t PluginHost::foldersInputKey() const
+    {
+        std::size_t h = 1469598103934665603ull;
+        const auto mix = [&h] (const juce::String& text)
+        {
+            h ^= std::hash<std::string>() (text.toStdString());
+            h *= 1099511628211ull;
+        };
+        juce::VST3PluginFormat vst3;
+        if (settings != nullptr)
+            mix (settings->getValue ("lastPluginScanPath_" + vst3.getName()));
+        for (const auto& type : known.getTypes())
+            mix (type.fileOrIdentifier);
+        return h;
+    }
+
     juce::StringArray PluginHost::pluginFolders() const
     {
+        // (0.324.0) Kept while the scan folders and the scanned files stay the same; repeats dropped by name
+        // before any folder is asked whether it's there (it stat-ed every scanned plug-in's folder).
+        const auto key = foldersInputKey();
+        if (foldersMade && key == foldersKey)
+            return foldersKept;
         juce::StringArray folders;
-        const auto add = [&folders] (const juce::String& path)
+        std::set<juce::String> seen;
+        const auto add = [&] (const juce::String& raw)
         {
-            if (path.trim().isNotEmpty() && juce::File::isAbsolutePath (path.trim()) && juce::File (path.trim()).isDirectory())
-                folders.addIfNotAlreadyThere (juce::File (path.trim()).getFullPathName(), true);
+            const auto path = raw.trim();
+            if (path.isEmpty() || ! juce::File::isAbsolutePath (path))
+                return;
+            const auto full = juce::File (path).getFullPathName();
+            if (! seen.insert (full.toLowerCase()).second)
+                return;
+            if (juce::File (full).isDirectory())
+                folders.add (full);
         };
         juce::VST3PluginFormat vst3;
         const auto defaults = vst3.getDefaultLocationsToSearch();
@@ -283,6 +313,9 @@ namespace pr7s
         for (const auto& type : known.getTypes())
             if (juce::File::isAbsolutePath (type.fileOrIdentifier))
                 add (juce::File (type.fileOrIdentifier).getParentDirectory().getFullPathName());
+        foldersKept = folders;
+        foldersKey = key;
+        foldersMade = true;
         return folders;
     }
 
@@ -301,10 +334,9 @@ namespace pr7s
             auto bestScore = 0;
             const auto consider = [&] (const juce::PluginDescription& found)
             {
-                if (! isThere (found.fileOrIdentifier))
-                    return;
+                // (0.324.0) The likeness first: a file is asked whether it's there only when it would win.
                 const auto score = likeness (d, found);
-                if (score > bestScore)
+                if (score > bestScore && isThere (found.fileOrIdentifier))
                 {
                     bestScore = score;
                     best = found;
@@ -317,25 +349,52 @@ namespace pr7s
             if (bestScore < 2)
             {
                 const auto fileName = juce::File (missing).getFileName();
-                for (const auto& folder : pluginFolders())
+                // (0.324.0) Every listed folder walked once into a name index (not into bundles, not a folder
+                // inside another listed one); each missing name is then a look-up. It walked every folder
+                // again for each missing plug-in, bundles' insides too.
+                const auto folders = pluginFolders();
+                if (! indexMade || indexKey != foldersKey)
                 {
-                    for (const auto& entry : juce::RangedDirectoryIterator (juce::File (folder), true, fileName,
-                                                                           juce::File::findFilesAndDirectories))
+                    filesByName.clear();
+                    ++folderWalks;
+                    std::vector<juce::File> roots;
+                    for (const auto& folder : folders)
+                        roots.emplace_back (folder);
+                    std::sort (roots.begin(), roots.end(), [] (const juce::File& a, const juce::File& b)
+                               { return a.getFullPathName().length() < b.getFullPathName().length(); });
+                    std::vector<juce::File> walked;
+                    const std::function<void (const juce::File&, int)> walk = [&] (const juce::File& dir, int depth)
                     {
-                        const auto file = entry.getFile();
-                        if (file.getFullPathName().containsIgnoreCase (".vst3" + juce::File::getSeparatorString()))
-                            continue;   // (inside a bundle)
+                        for (const auto& child : dir.findChildFiles (juce::File::findFilesAndDirectories, false))
+                        {
+                            filesByName[child.getFileName().toLowerCase()].add (child.getFullPathName());
+                            if (child.isDirectory() && ! child.getFileName().endsWithIgnoreCase (".vst3") && depth < 12)
+                                walk (child, depth + 1);
+                        }
+                    };
+                    for (const auto& root : roots)
+                    {
+                        if (std::any_of (walked.begin(), walked.end(), [&root] (const juce::File& w) { return root == w || root.isAChildOf (w); }))
+                            continue;
+                        walked.push_back (root);
+                        walk (root, 0);
+                    }
+                    indexKey = foldersKey;
+                    indexMade = true;
+                }
+                if (const auto at = filesByName.find (fileName.toLowerCase()); at != filesByName.end())
+                    for (const auto& path : at->second)
+                    {
                         for (auto* format : formats.getFormats())
                         {
                             juce::OwnedArray<juce::PluginDescription> found;
-                            format->findAllTypesForFile (found, file.getFullPathName());
+                            format->findAllTypesForFile (found, path);
                             for (auto* type : found)
                                 consider (*type);
                         }
+                        if (bestScore >= 2)
+                            break;
                     }
-                    if (bestScore >= 2)
-                        break;
-                }
             }
             kept = moved.emplace (key, best).first;
             if (best)

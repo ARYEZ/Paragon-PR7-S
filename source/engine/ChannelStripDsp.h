@@ -37,6 +37,12 @@ namespace pr7s
         juce::AudioBuffer<float> view (float* const* channels, int numChannels, int numSamples) noexcept;
 
         int maxBlockSize = 0;
+        // (0.324.0) The gate and compressor both off and done fading (their 20 ms, with room): the side chain's
+        // copy and filters aren't run (the two return at once while off and still). Back on: the filters start clean.
+        int dynamicsOffFor = 0, dynamicsFadeSamples = 2048;
+    public:
+        bool isSideChainResting() const noexcept { return dynamicsOffFor >= dynamicsFadeSamples; }   // (tests)
+    private:
         pr7c::Gate gate;
         pr7c::Compressor compressor;
         pr7c::CutFilters scFilter;

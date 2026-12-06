@@ -491,6 +491,7 @@ namespace pr7s
             std::array<int, Project::maxSends> delaySend {};
             juce::AudioBuffer<float> postHistory, preHistory, delayed;
             int historyPos = 0;
+            bool needsHistory = false, needsPreHistory = false;   // (0.324.0: held back after the fader / before it)
             bool playedThisBlock = false;
             float blockPeak = 0.0f;
         };

@@ -32,7 +32,10 @@ public:
     ~UpdatesPage() override;
 
     // The rows made again from the studio and the plug-ins found (answers kept by place).
-    void refreshApps();
+    // `withPlugins` false: the studio's row alone (the Hub's start: the plug-in folders are looked through only when
+    // the page is shown or a check runs, 0.324.0).
+    void refreshApps (bool withPlugins = true);
+    bool hasListedPlugins() const noexcept { return pluginsListed; }
     // Asks GitHub for every row's releases. Quiet: nothing shown but the answers (the Hub lights its key).
     void checkNow (bool quiet = false);
     void showAnswers (const std::vector<paragon::updates::Answer>&);   // (in row order; the check's answer; tests inject)
@@ -80,6 +83,7 @@ public:
 
     void paint (juce::Graphics&) override;
     void resized() override;
+    void visibilityChanged() override;
 
 private:
     class RowView;
@@ -93,7 +97,7 @@ private:
     juce::TextButton checkKey { "CHECK NOW" }, updateAllKey { "UPDATE ALL" }, restartKey { "RESTART TO FINISH" };
     juce::String status, notesTitle;
     int selected = 0;
-    bool checked = false, quietCheck = false;
+    bool checked = false, quietCheck = false, pluginsListed = false;
     std::optional<juce::StringArray> foldersForTests;
     juce::Rectangle<int> titleArea, notesTitleArea, footArea, statusArea;
 

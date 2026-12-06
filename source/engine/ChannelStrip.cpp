@@ -117,6 +117,8 @@ namespace pr7s
     void StripProcessor::prepare (double sampleRate, int maxBlock)
     {
         maxBlockSize = juce::jmax (1, maxBlock);
+        dynamicsFadeSamples = (int) std::ceil (sampleRate * 0.03) + 1;
+        dynamicsOffFor = 0;
         sidechain.setSize (2, maxBlockSize);
         gate.prepare (sampleRate, maxBlockSize);
         compressor.prepare (sampleRate, maxBlockSize);
@@ -143,6 +145,7 @@ namespace pr7s
         stereoTools.reset();
         listenDelay.reset();
         listen.setCurrentAndTargetValue (0.0f);
+        dynamicsOffFor = 0;
     }
 
     juce::AudioBuffer<float> StripProcessor::view (float* const* channels, int numChannels, int numSamples) noexcept
@@ -173,6 +176,21 @@ namespace pr7s
             return;
         auto audio = view (channels, numChannels, numSamples);
         updateSides (s);
+        if (! s.gate.on && ! s.comp.on)
+        {
+            if (isSideChainResting())
+                return;
+            dynamicsOffFor += numSamples;
+        }
+        else
+        {
+            if (isSideChainResting())
+            {
+                scFilter.reset();
+                scEdge.reset();
+            }
+            dynamicsOffFor = 0;
+        }
         // What the gate and compressor listen to (PR7-C's processModules): the sound here, through the SC
         // FILTER, and EDGE.
         for (int c = 0; c < 2; ++c)

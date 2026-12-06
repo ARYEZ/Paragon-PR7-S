@@ -436,6 +436,7 @@ namespace pr7s
                 track.latencyIn = track.latencyPre = track.latencyOut = track.ownLatency = 0;
                 track.delayOut = 0;
                 track.delaySend.fill (0);
+                track.needsHistory = track.needsPreHistory = false;
             }
             anyDelay = false;
             totalLatency = 0;
@@ -487,6 +488,18 @@ namespace pr7s
                 track.delaySend[(size_t) s] = fx == nullptr ? 0 : juce::jlimit (0, mostDelay, fx->arrival - (send.preFader ? track.latencyPre : track.latencyOut));
                 any = any || track.delaySend[(size_t) s] > 0;
             }
+            // (0.324.0) Only a track held back on some path keeps its sound (it was every track once any was late).
+            // A track starting to need it begins from silence, not from what was written before it stopped.
+            auto needsPost = track.delayOut > 0, needsPre = false;
+            for (int s = 0; s < Project::maxSends; ++s)
+                if (track.delaySend[(size_t) s] > 0)
+                    (track.sends[(size_t) s].preFader ? needsPre : needsPost) = true;
+            if (needsPost && ! track.needsHistory)
+                track.postHistory.clear();
+            if (needsPre && ! track.needsPreHistory)
+                track.preHistory.clear();
+            track.needsHistory = needsPost;
+            track.needsPreHistory = needsPre;
         }
         anyDelay = any;
         totalLatency = masterArrival + (on ? slotsLatency (masterInserts, 0, Project::maxInserts)
@@ -1868,11 +1881,13 @@ namespace pr7s
             return;
         const auto numSamples = block.numSamples;
         // (0.247.0) Delay compensation: its sound kept, then read back as late as each path needs.
-        const auto keep = anyDelay && track->postHistory.getNumSamples() >= mostDelay + numSamples;
+        const auto keep = anyDelay && (track->needsHistory || track->needsPreHistory)
+                          && track->postHistory.getNumSamples() >= mostDelay + numSamples;
         if (keep)
         {
-            writeHistory (track->postHistory, track->historyPos, track->buffer, numSamples);
-            if (std::any_of (track->sends.begin(), track->sends.end(), [] (const auto& send) { return send.preFader && send.target != 0; }))
+            if (track->needsHistory)
+                writeHistory (track->postHistory, track->historyPos, track->buffer, numSamples);
+            if (track->needsPreHistory)
                 writeHistory (track->preHistory, track->historyPos, track->preFaderCopy, numSamples);
         }
         runSends (*track, true, numSamples, block.blockBeat, track->preFaderCopy, keep);   // the sends before the fader

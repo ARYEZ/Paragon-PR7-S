@@ -92,5 +92,18 @@ namespace pr7s
         std::optional<juce::PluginDescription> findBackline (const char* file, bool instrument = true) const;
         std::map<juce::String, std::optional<juce::PluginDescription>> moved;   // (missing path, kind, ID, name -> what was found)
         int relocations = 0;
+        // (0.324.0) The folder list kept by what it's made from (the scan folders' text and the scanned files'
+        // paths, hashed: no file asked); and the folders' files by name (lower case), made once for that list:
+        // a walk that doesn't go into .vst3 bundles or into a folder inside another listed one.
+        mutable std::size_t foldersKey = 0;
+        mutable juce::StringArray foldersKept;
+        mutable bool foldersMade = false;
+        mutable std::size_t indexKey = 0;
+        mutable bool indexMade = false;
+        mutable std::map<juce::String, juce::StringArray> filesByName;
+        mutable int folderWalks = 0;
+        std::size_t foldersInputKey() const;
+    public:
+        int getFolderWalks() const noexcept { return folderWalks; }   // (tests)
     };
 }

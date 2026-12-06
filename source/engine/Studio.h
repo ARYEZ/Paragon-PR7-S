@@ -165,6 +165,7 @@ namespace pr7s
         bool usesVoiceEngine() const { return getVoiceEngine() && isVoiceEngineDownloaded(); }
         void noteVoiceEngineDownloaded() { forgetHeardCopies(); changed (false); }   // (ORACLE's download: heard again)
         int getVoiceRegionsSung() const noexcept { return voiceRegionsSung; }   // (for the tests: regions the network sang)
+        int getVariRenders() const noexcept { return variRenders; }   // (0.324.0, tests: whole renders of pitch edits)
         // (0.248.0) The CHANNEL STRIP (PR7-C's modules) of a channel or the master (0); none for a folder.
         const ChannelStrip* getChannelStrip (int busId) const;
         void setChannelStrip (int busId, const ChannelStrip&, bool undoable = true);
@@ -2054,6 +2055,17 @@ namespace pr7s
         juce::File blueprintFolder;   // (tests; else defaultBlueprintFolder())
         juce::File stripPresetFolder; // (tests; else defaultStripPresetFolder())
         std::vector<ChordEvent> sectionChords (const SectionPlace&) const;
+        // (0.324.0) With the chord track's lengths worked out once for every block.
+        static std::vector<ChordEvent> sectionChordsIn (const std::vector<ChordEvent>& lengths, const SectionPlace&);
+        // (0.324.0) What the chord snapshots were taken from: the same chords and blocks in the same places, nothing to look at.
+        struct ChordsLook { ChordTrack track; int beatsPerBar = 4; std::vector<std::tuple<int, int, double, double>> blocks; bool operator== (const ChordsLook&) const = default; };
+        ChordsLook chordsLooked;
+        bool chordsLookMade = false;
+        int chordPasses = 0;   // (tests: rewrite / note passes that compared every block)
+        ChordsLook chordsLookNow() const;
+    public:
+        int getChordPasses() const noexcept { return chordPasses; }
+    private:
         // (0.262.0) What writeSongSection does to the drums lane's library groove.
         struct GroovePick { int kick = 0, snare = 0; bool roll = false; juce::uint32 seed = 1; };
         bool writeSongSection (int index, ComposerState, const GroovePick&, std::vector<std::pair<int, LineIdea>>& written);
@@ -2232,10 +2244,14 @@ namespace pr7s
         bool voiceEngineHere = false;   // (0.316.0)
         std::map<std::size_t, std::shared_ptr<const juce::AudioBuffer<float>>> voiceRegionCache;   // (0.316.0) by what was sung
         int voiceRegionsSung = 0;
+        int variRenders = 0;   // (0.324.0) whole renders of a take's pitch edits (tests)
         void forgetHeardCopies();
         std::map<juce::String, std::pair<std::shared_ptr<const PitchAnalysis>, std::shared_ptr<const std::vector<NoiseKind>>>> noiseCache;   // (0.315.0)
         std::map<juce::String, std::pair<float, float>> pitchRanges;   // (0.278.0) by file; none: 60-1100 Hz
-        struct HeardSound { juce::String signature; std::shared_ptr<const AudioData> source, heard; };
+        // (0.324.0) `rendered` is the pitch-edited sound before the breath / "s" levels, kept with `pitchPart`
+        // (the signature without them): a level slider's step multiplies it again, no new render.
+        struct HeardSound { juce::String signature; std::shared_ptr<const AudioData> source, heard;
+                            juce::String pitchPart; std::shared_ptr<const juce::AudioBuffer<float>> rendered; };
         std::map<juce::String, HeardSound> heardCache;
         std::map<juce::String, juce::String> warpedVariSignatures;
         std::pair<Track*, int> findPartById (int partId);

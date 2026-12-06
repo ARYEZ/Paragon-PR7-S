@@ -175,6 +175,55 @@ TEST_CASE ("0.315.0: ORACLE's BREATHS and \"S\" SOUNDS levels: heard, the notes 
     file.deleteFile();
 }
 
+TEST_CASE ("0.324.0: a breath level's drag multiplies the kept pitch-edited sound, no new render", "[breaths][speed324]")
+{
+    auto make = [] (Studio& studio)
+    {
+        writeWav (studio.getAudioFolder().getChildFile ("take.wav"), take());
+        const auto track = studio.addAudioTrack (false);
+        Part clip;
+        clip.length = 4.0;
+        clip.audioFile = "take.wav";
+        studio.addPart (track, clip);
+        REQUIRE (studio.editVariAudio ("take.wav"));
+        studio.editVariSegments ("take.wav", { 0 }, [] (VariSegment& s) { s.shift = 1.0f; });
+    };
+    Studio studio (false);
+    make (studio);
+    REQUIRE (studio.getHeardAudio ("take.wav") != nullptr);
+    const auto renders = studio.getVariRenders();
+    CHECK (renders >= 1);
+
+    // A drag: many steps, none undoable; the pitch edit isn't rendered again.
+    for (int step = 0; step <= 12; ++step)
+    {
+        studio.setVariNoiseLevels ("take.wav", -5.0f * (float) step, -1.0f * (float) step, false);
+        REQUIRE (studio.getHeardAudio ("take.wav") != nullptr);
+    }
+    studio.setVariNoiseLevels ("take.wav", -60.0f, -12.0f, true);
+    const auto heard = studio.getHeardAudio ("take.wav");
+    CHECK (studio.getVariRenders() == renders);
+
+    // The same as a studio rendering it once with those levels.
+    Studio fresh (false);
+    make (fresh);
+    fresh.setVariNoiseLevels ("take.wav", -60.0f, -12.0f, true);
+    const auto expected = fresh.getHeardAudio ("take.wav");
+    REQUIRE (heard != nullptr);
+    REQUIRE (expected != nullptr);
+    REQUIRE (heard->sound.getNumSamples() == expected->sound.getNumSamples());
+    bool same = true;
+    for (int c = 0; c < heard->sound.getNumChannels(); ++c)
+        for (int i = 0; i < heard->sound.getNumSamples(); ++i)
+            same = same && heard->sound.getSample (c, i) == expected->sound.getSample (c, i);
+    CHECK (same);
+
+    // A pitch edit does render again.
+    studio.editVariSegments ("take.wav", { 0 }, [] (VariSegment& s) { s.shift = 2.0f; });
+    REQUIRE (studio.getHeardAudio ("take.wav") != nullptr);
+    CHECK (studio.getVariRenders() == renders + 1);
+}
+
 TEST_CASE ("Snapshot: ORACLE with breaths and \"s\" sounds shaded", "[.][snapshot-breaths]")
 {
     const auto path = juce::SystemStats::getEnvironmentVariable ("PARAGON_SNAPSHOT", "breaths.png");

@@ -184,7 +184,13 @@ UpdatesPage::UpdatesPage (pr7s::Studio& s) : studio (s)
     checkKey.onClick = [this] { checkNow (false); };
     updateAllKey.onClick = [this] { updateAll(); };
     restartKey.onClick = [this] { if (onRestart) onRestart(); };
-    refreshApps();
+    refreshApps (false);
+}
+
+void UpdatesPage::visibilityChanged()
+{
+    if (isVisible() && ! pluginsListed)
+        refreshApps();
 }
 
 UpdatesPage::~UpdatesPage()
@@ -237,8 +243,9 @@ int UpdatesPage::findRow (const juce::String& name) const
     return -1;
 }
 
-void UpdatesPage::refreshApps()
+void UpdatesPage::refreshApps (bool withPlugins)
 {
+    pluginsListed = pluginsListed || withPlugins;
     std::vector<Row> made;
     Row studioRow;
     studioRow.app.isStudio = true;
@@ -254,7 +261,9 @@ void UpdatesPage::refreshApps()
     auto types = host.getKnownPlugins().getTypes();
     types.addArray (host.getFoundBackline());
     juce::StringArray folders;
-    if (foldersForTests.has_value())
+    if (! withPlugins)
+        types.clear();
+    else if (foldersForTests.has_value())
         folders = *foldersForTests;
     else
     {

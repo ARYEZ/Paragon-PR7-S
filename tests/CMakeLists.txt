@@ -109,6 +109,7 @@ add_executable(ParagonPR7STests
     Speed0307Tests.cpp
     Speed0308Tests.cpp
     Speed0309Tests.cpp
+    Speed0324Tests.cpp
     PluginMoveTests.cpp
     RiffFinderTests.cpp
     SongKeyTests.cpp

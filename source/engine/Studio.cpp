@@ -9424,6 +9424,7 @@ namespace pr7s
         engine.update (project);
         linkSnapshots.clear();   // (0.91.0)
         chordSnapshots.clear();   // (0.92.0)
+        chordsLookMade = false;
         clearHistory();
         recordUndoState();
         modified = false;
@@ -15286,6 +15287,19 @@ namespace pr7s
         if (const auto found = heardCache.find (file); found != heardCache.end()
             && found->second.signature == signature && found->second.source == data)
             return found->second.heard;
+        // (0.324.0) The signature without its "N:breath:sibilant" part: the same means the same pitch-edited sound.
+        auto pitchPart = signature;
+        if (const auto at = signature.indexOf ("N:"); at >= 0)
+            pitchPart = signature.substring (0, at) + (signature.endsWithChar ('V') ? "V" : "");
+        std::shared_ptr<const juce::AudioBuffer<float>> kept;
+        if (const auto found = heardCache.find (file); found != heardCache.end() && found->second.source == data
+            && found->second.pitchPart == pitchPart)
+        {
+            if (found->second.rendered != nullptr)
+                kept = found->second.rendered;
+            else if (found->second.signature == pitchPart && found->second.heard != nullptr)   // (no levels: the heard sound is it)
+                kept = std::shared_ptr<const juce::AudioBuffer<float>> (found->second.heard, &found->second.heard->sound);
+        }
         auto heard = std::make_shared<AudioData>();
         heard->sampleRate = data->sampleRate;
         const auto& vari = project.variAudio[file];
@@ -15330,7 +15344,16 @@ namespace pr7s
                 return true;
             };
         }
-        heard->sound = renderVariAudio (data->sound, data->sampleRate, *analysis, vari.segments, voice);
+        if (kept != nullptr)
+            heard->sound.makeCopyOf (*kept);
+        else
+        {
+            heard->sound = renderVariAudio (data->sound, data->sampleRate, *analysis, vari.segments, voice);
+            ++variRenders;
+        }
+        auto rendered = kept;
+        if (vari.changesNoises() && rendered == nullptr)
+            rendered = std::make_shared<const juce::AudioBuffer<float>> (heard->sound);
         if (vari.changesNoises())   // (0.315.0) the breaths' and "s" sounds' levels, over what ORACLE made
             if (const auto kinds = getNoiseKinds (file))
             {
@@ -15341,7 +15364,7 @@ namespace pr7s
             }
         heard->stereo = data->stereo;
         heard->makePeaks();
-        heardCache[file] = { signature, data, heard };
+        heardCache[file] = { signature, data, heard, pitchPart, rendered };
         return heard;
     }
 
@@ -17430,14 +17453,29 @@ namespace pr7s
     // Blocks whose chords change (0.92.0)
     std::vector<ChordEvent> Studio::sectionChords (const SectionPlace& place) const
     {
+        return sectionChordsIn (withLengths (project.chordTrack, project.beatsPerBar()), place);
+    }
+
+    std::vector<ChordEvent> Studio::sectionChordsIn (const std::vector<ChordEvent>& lengths, const SectionPlace& place)
+    {
         std::vector<ChordEvent> out;
-        for (const auto& e : withLengths (project.chordTrack, project.beatsPerBar()))
+        for (const auto& e : lengths)
         {
             const auto from = juce::jmax (e.beat, place.start), to = juce::jmin (e.beat + e.length, place.end);
             if (to - from >= shortestChord)
                 out.push_back ({ from - place.start, e.chord, to - from });
         }
         return out;
+    }
+
+    Studio::ChordsLook Studio::chordsLookNow() const
+    {
+        ChordsLook look { project.chordTrack, project.beatsPerBar(), {} };
+        const auto places = getSongSectionPlaces();
+        const auto& blocks = project.songSections.blocks;
+        for (size_t i = 0; i < blocks.size() && i < places.size(); ++i)
+            look.blocks.emplace_back (blocks[i].id, blocks[i].bars, places[i].start, places[i].end);
+        return look;
     }
 
     juce::int64 Studio::trackMark (const SectionPlace& place, int trackId) const
@@ -17498,14 +17536,19 @@ namespace pr7s
     {
         if (chordsReset || project.songSections.arrangeOnly)   // (0.320.0: ARRANGE ONLY: chords never rewrite music)
             return;
+        // (0.324.0) The same chords over the same blocks as when the snapshots were taken: nothing changed.
+        if (chordsLookMade && chordsLooked == chordsLookNow())
+            return;
+        ++chordPasses;
         const auto places = getSongSectionPlaces();
+        const auto lengths = withLengths (project.chordTrack, project.beatsPerBar());
         const auto& blocks = project.songSections.blocks;
         for (int i = 0; i < (int) blocks.size(); ++i)
         {
             const auto seen = chordSnapshots.find (blocks[(size_t) i].id);
             if (seen == chordSnapshots.end() || seen->second.first != blocks[(size_t) i].bars)
                 continue;   // (a new block, or its length changed: not a chord change)
-            auto now = sectionChords (places[(size_t) i]);
+            auto now = sectionChordsIn (lengths, places[(size_t) i]);
             if (! (now == seen->second.second))
                 rewriteSection (i, seen->second.second, now);
         }
@@ -17514,12 +17557,19 @@ namespace pr7s
     void Studio::noteSectionChords()
     {
         chordsReset = false;
+        auto look = chordsLookNow();
+        if (chordsLookMade && look == chordsLooked)
+            return;   // (0.324.0: the snapshots already say this)
+        ++chordPasses;
         std::map<int, std::pair<int, std::vector<ChordEvent>>> seen;
         const auto places = getSongSectionPlaces();
+        const auto lengths = withLengths (project.chordTrack, project.beatsPerBar());
         const auto& blocks = project.songSections.blocks;
         for (int i = 0; i < (int) blocks.size(); ++i)
-            seen[blocks[(size_t) i].id] = { blocks[(size_t) i].bars, sectionChords (places[(size_t) i]) };
+            seen[blocks[(size_t) i].id] = { blocks[(size_t) i].bars, sectionChordsIn (lengths, places[(size_t) i]) };
         chordSnapshots = std::move (seen);
+        chordsLooked = std::move (look);
+        chordsLookMade = true;
     }
 
     void Studio::rewriteSection (int index, const std::vector<ChordEvent>& before, const std::vector<ChordEvent>& after)

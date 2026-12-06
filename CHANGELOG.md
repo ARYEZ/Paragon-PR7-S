@@ -2,6 +2,19 @@
 
 Each version's notes appear on its GitHub Release page.
 
+## 0.324.0
+
+A speed pass: three reviewers read the engine, the message thread and the screen, and each finding was checked before anything changed. Nothing here changes how anything sounds or looks.
+
+- **ORACLE's BREATHS and "S" SOUNDS sliders don't redo the pitch edits.** Each step of the drag used to run the whole pitch-shift again. Now the pitch-edited sound is kept, and a slider step only scales it. A pitch edit still renders again, once.
+- **The sections' chords are looked at only when something changed.** After every edit, the studio compared every block's chords with what it saw last, to rewrite music whose chords changed. Now it skips that when neither the chord track nor the blocks have moved. When it does look, it works out the chords' lengths once for all blocks, not once per block.
+- **Delay compensation copies only the tracks it holds back.** Once any plug-in was late, every track's sound went into the delay history each block. Now only a track that waits on some path does. A track that starts to need it starts from silence.
+- **The Channel Strip's side chain rests while the gate and compressor are off.** With only SAT, COLOUR or WIDTH on, the strip still copied and filtered the sound for a detector nobody was listening to. It now stops 30 ms after both are off and starts clean when one comes back.
+- **Finding a moved plug-in walks the plug-in folders once,** not once per missing plug-in, and the folder list is kept until the scan settings change.
+- **The UPDATES page lists the plug-ins only when you open it** (or a check runs), so the Hub doesn't look through the plug-in folders on every start.
+
+The compressor's and gate's own maths (a log and an exponential every sample) is PR7-C's code; a note went to PR7-C's chat to make that faster there, and the studio will copy the change back.
+
 ## 0.323.1
 
 The UPDATES page talks only about the studio.
