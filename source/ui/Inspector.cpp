@@ -22,6 +22,7 @@ namespace
     constexpr const char* defaultFolded = "routing,chords,sends,fader,quick";   // (0.78.2)
     constexpr const char* sectionTitles[] = { "", "ROUTING", "CHORDS", "INSERTS", "CHANNEL STRIP", "EQUALIZERS", "BOOSTER", "SENDS", "FADER", "QUICK CONTROLS" };
     constexpr int headerHeight = 22, rowHeight = 22, gap = 4, slotHeight = 17, slotGap = 2, faderHeight = 300, margin = 6;
+    constexpr int insertHeight = rowHeight + 2;   // (0.322.0: as tall as the instrument key, so an insert's name is as big)
     const juce::Colour panelColour { 0xff0d0a0e }, slotColour { 0xff0b090c }, postFaderColour { 0xff1c1108 };
 }
 
@@ -501,7 +502,7 @@ Inspector::Inspector (pr7s::Studio& studioToUse) : studio (studioToUse)
     insertsView.setViewedComponent (&insertsHolder, false);
     insertsView.setScrollBarsShown (true, false);
     insertsView.setScrollBarThickness (7);
-    insertsView.setSingleStepSizes (slotHeight + slotGap, slotHeight + slotGap);
+    insertsView.setSingleStepSizes (insertHeight + slotGap, insertHeight + slotGap);
     content.addAndMakeVisible (insertsView);
     noSends.setText ("NO SENDS (AN FX CHANNEL)", juce::dontSendNotification);
     noSends.setFont (font (10.0f));
@@ -1163,8 +1164,8 @@ void Inspector::layout()
                 break;
             case Section::inserts:
             {
-                // All 16 in a holder; five in view, the rest scrolled to.
-                const auto step = slotHeight + slotGap;
+                // All 16 in a holder; four in view, the rest scrolled to.
+                const auto step = insertHeight + slotGap;
                 const auto viewHeight = insertsInView * step;
                 place (insertsView, juce::Rectangle<int> (margin, y, w - 2 * margin, viewHeight));
                 const auto holderWidth = insertsView.getWidth() - insertsView.getScrollBarThickness() - 2;
@@ -1173,7 +1174,7 @@ void Inspector::layout()
                 {
                     if (s == preFader)
                         insertLineY = s == 0 ? 0 : top - slotGap / 2 - 1;
-                    slots[(size_t) s].setBounds (0, top + (s == 0 && preFader == 0 ? 2 : 0), holderWidth, slotHeight);
+                    slots[(size_t) s].setBounds (0, top + (s == 0 && preFader == 0 ? 2 : 0), holderWidth, insertHeight);
                     top += step;
                 }
                 insertsHolder.setSize (holderWidth, top);

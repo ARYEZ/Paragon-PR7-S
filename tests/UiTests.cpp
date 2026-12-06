@@ -2331,8 +2331,9 @@ TEST_CASE ("The Inspector: five insert slots in view (the rest scroll), its widt
     auto& inserts = inspector.getInsertsView();
     CHECK (inserts.isVisible());
     const auto slot = inspector.getInsertSlot (0).getHeight();
-    CHECK (inserts.getHeight() < 6 * slot + 12);
-    CHECK (inserts.getHeight() >= 5 * slot);
+    CHECK (inserts.getHeight() < 5 * slot + 12);   // (0.322.0: four in view, as tall as the instrument key)
+    CHECK (inserts.getHeight() >= 4 * slot);
+    CHECK (slot == inspector.getInstrumentKey().getHeight());
     CHECK (inspector.getInsertSlot (15).getBottom() > inserts.getHeight());   // the 16th: scrolled to
     CHECK (inserts.canScrollVertically());
 

@@ -2,6 +2,10 @@
 
 Each version's notes appear on its GitHub Release page.
 
+## 0.322.0
+
+**The Inspector's insert names are the same size as the instrument's name.** The insert slots are now as tall as the instrument key, so their text matches it. Four inserts show at once; scroll the list to see the other twelve.
+
 ## 0.321.0
 
 **A section moved onto music no section covers now replaces that music instead of playing on top of it.**

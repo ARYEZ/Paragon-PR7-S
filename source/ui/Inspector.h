@@ -89,8 +89,9 @@ public:
     void chooseFollowMode (pr7s::FollowMode);   // the menu's choice: the dialog first if the track has never followed
     std::function<void()> onDrumMapSetup;   // MainView: the Drum Map Setup window
     juce::TextButton& getInsertSlot (int slot) { return slots[(size_t) slot]; }
+    juce::TextButton& getInstrumentKey() noexcept { return instrument; }
     juce::Viewport& getInsertsView() noexcept { return insertsView; }
-    static constexpr int insertsInView = 5;
+    static constexpr int insertsInView = 4;   // (0.322.0, the owner: slots as tall as the instrument key, so their text is the same size; the rest scroll)
     juce::TextButton& getKey (const juce::String& name);   // "M", "S", "R", "W", "REC", "MON", "RENDER", "PRESET", "LANES"
     ValueSlider& getVolume() noexcept { return volume; }
     ValueSlider& getPan() noexcept { return pan; }
