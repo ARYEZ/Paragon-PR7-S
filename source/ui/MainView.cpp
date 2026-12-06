@@ -3056,7 +3056,13 @@ void MainView::openHub()
         const auto centre = top != nullptr && top->isShowing() ? top->getScreenBounds().getCentre()
                                                                : Windows::allScreensArea().getCentre();
         if (const auto* display = juce::Desktop::getInstance().getDisplays().getDisplayForPoint (centre))
+        {
             window->setCentrePosition (display->userArea.getCentre());
+            // (0.325.0, the owner) It opens maximised on that screen. Its restore size stays the old centred one.
+            // Not in the tests (no JUCEApplication): their windows keep sizes they can click in.
+            if (juce::JUCEApplicationBase::getInstance() != nullptr)
+                window->setFullScreen (true);
+        }
     }
     auto& hub = window->getHub();
     hub.setKeyCommands (&keyMap);   // (HUMANIZE's key, 0.20.1)

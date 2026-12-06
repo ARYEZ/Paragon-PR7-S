@@ -2,6 +2,10 @@
 
 Each version's notes appear on its GitHub Release page.
 
+## 0.325.0
+
+- **The Hub opens maximised** on the screen the studio is on (the middle one of your three), not as a small window in the middle. Its title bar now has minimise and maximise keys too, so you can still make it smaller; un-maximised it goes back to the old centred size.
+
 ## 0.324.0
 
 A speed pass: three reviewers read the engine, the message thread and the screen, and each finding was checked before anything changed. Nothing here changes how anything sounds or looks.

@@ -1211,7 +1211,7 @@ void Hub::showJustInstalled()
 
 //==============================================================================
 HubWindow::HubWindow (pr7s::Studio& studio)
-    : DocumentWindow ("Paragon PR7-S Hub", onyx, DocumentWindow::closeButton)
+    : DocumentWindow ("Paragon PR7-S Hub", onyx, DocumentWindow::allButtons)   // (0.325.0: maximise and minimise too)
 {
     setUsingNativeTitleBar (true);
     hub = new Hub (studio);
