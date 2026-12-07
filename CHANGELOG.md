@@ -2,6 +2,12 @@
 
 Each version's notes appear on its GitHub Release page.
 
+## 0.327.0
+
+- **ARCHITECT works with an empty chord track, from your riff alone.** A SECTIONS block with no chords on the chord track but a riff of its own (+ MY RIFF) is built over the chords read from that riff, in the riff's key when the song has none set. This now holds everywhere a block is built: BUILD in ARCHITECT (with + CHORD TRACK off nothing is written onto the chord track), ROLL MUSIC in the block editor, changing a built block's TYPE, and a blueprint's BUILD THE MUSIC. Before, everything but ARCHITECT's own page quietly did nothing without chords on the chord track.
+- ARCHITECT aimed at such a block switches CHORDS FROM to MY RIFF by itself.
+- A block with neither chords nor a riff: ROLL MUSIC says so instead of doing nothing.
+
 ## 0.326.0
 
 - **A studio update no longer puts PR7-K, PR7-D and PR7-G back beside the studio** when it finds them somewhere else (your G:\Paragon Studio\Plugins). UPDATE NOW used to copy the whole zip into the studio's folder, Backline included, so the copies you deleted came back and the UPDATES page listed each one twice. Now each part of the zip is copied on its own, and a Backline plug-in found outside the studio's folder is left out (the UPDATES page updates that copy where it is). The session log names what was left out. A fresh unzip still has all three.

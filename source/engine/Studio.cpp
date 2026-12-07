@@ -17456,6 +17456,51 @@ namespace pr7s
         return sectionChordsIn (withLengths (project.chordTrack, project.beatsPerBar()), place);
     }
 
+    std::vector<ChordEvent> Studio::blockChords (int index, const SectionPlace& place, bool* fromRiff) const
+    {
+        if (fromRiff != nullptr)
+            *fromRiff = false;
+        auto chords = sectionChords (place);
+        if (! chords.empty())
+            return chords;
+        const auto riff = getSongSectionRiff (index);
+        if (! riff.has_value() || riff->notes.empty())
+            return chords;
+        const auto bpb = juce::jmax (0.25, project.signatures().barLengthAt (place.start));
+        const auto key = blockRiffKey (index);
+        const auto total = place.end - place.start;
+        for (const auto& span : riffSpans (riffChords (*riff, key, bpb), key, 0.0, total, juce::jmax (bpb, riff->bars * bpb)))
+            if (span.end > span.start + 1.0e-6)
+            {
+                ChordEvent e;
+                e.beat = span.start;
+                e.chord = span.chord;
+                e.length = span.end - span.start;
+                chords.push_back (e);
+            }
+        if (fromRiff != nullptr)
+            *fromRiff = ! chords.empty();
+        return chords;
+    }
+
+    Key Studio::blockRiffKey (int index) const
+    {
+        const auto& sections = project.songSections;
+        const auto ownKey = ! sections.oneKey && juce::isPositiveAndBelow (index, (int) sections.blocks.size())
+                            && juce::isPositiveAndBelow (sections.blocks[(size_t) index].key, (int) Key::all().size());
+        if (ownKey || juce::isPositiveAndBelow (sections.songKey, (int) Key::all().size()) || ! project.chordTrack.events.empty())
+            return getSongSectionKey (index);
+        if (const auto riff = getSongSectionRiff (index); riff.has_value() && ! riff->notes.empty())
+            return guessKey (riff->notes);
+        return getSongSectionKey (index);
+    }
+
+    bool Studio::canBuildSongSection (int index) const
+    {
+        const auto place = getSongSectionPlace (index);
+        return place.has_value() && ! blockChords (index, *place).empty();
+    }
+
     std::vector<ChordEvent> Studio::sectionChordsIn (const std::vector<ChordEvent>& lengths, const SectionPlace& place)
     {
         std::vector<ChordEvent> out;
@@ -17632,8 +17677,10 @@ namespace pr7s
             return rebuilt;
         {
             std::vector<ChordSpan> spans;
+            const auto riffChordsOnly = sectionChords (place).empty();   // (0.327.0: the block's riff's chords: its key)
             for (const auto& c : after)
-                spans.push_back ({ place.start + c.beat, place.start + c.beat + c.length, c.chord, chordTrackKeyAt (place.start + c.beat) });
+                spans.push_back ({ place.start + c.beat, place.start + c.beat + c.length, c.chord,
+                                   riffChordsOnly ? blockRiffKey (index) : chordTrackKeyAt (place.start + c.beat) });
             auto state = ComposerState::fromString (block.recipe);
             state.bars = block.bars;
             state.transition = block.transition;   // (0.104.0: the block's own, whenever it was chosen)
@@ -17756,7 +17803,7 @@ namespace pr7s
             {
                 for (const auto& [layer, track] : newLanes)   // (as written: rebuildSectionLanes writes them)
                     block.lanes.push_back ({ layer, track, trackMark (*place, track) });
-                rebuildSectionLanes (index, sectionChords (*place));
+                rebuildSectionLanes (index, blockChords (index, *place));
             }
         }
         changed();
@@ -17807,7 +17854,7 @@ namespace pr7s
             }
         if (project.songSections.blocks[(size_t) index].recipe.isNotEmpty())
             if (const auto place = getSongSectionPlace (index))
-                rebuildSectionLanes (index, sectionChords (*place));
+                rebuildSectionLanes (index, blockChords (index, *place));
         changed();
         return true;
     }
@@ -18362,15 +18409,19 @@ namespace pr7s
         const auto place = getSongSectionPlace (index);
         if (! place.has_value())
             return false;
-        const auto chords = sectionChords (*place);
+        bool chordsFromRiff = false;
+        const auto chords = blockChords (index, *place, &chordsFromRiff);
         if (chords.empty())
             return false;
         std::vector<ChordSpan> spans;
         for (const auto& c : chords)
-            spans.push_back ({ place->start + c.beat, place->start + c.beat + c.length, c.chord, chordTrackKeyAt (place->start + c.beat) });
+            spans.push_back ({ place->start + c.beat, place->start + c.beat + c.length, c.chord,
+                               chordsFromRiff ? blockRiffKey (index) : chordTrackKeyAt (place->start + c.beat) });
         state.bars = blocks[(size_t) index].bars;
         state.transition = blocks[(size_t) index].transition;
         state.fromChordTrack = true;
+        if (chordsFromRiff)
+            state.key = blockRiffKey (index);
         auto context = getComposerContext (place->start);
         if (const auto riff = getSongSectionRiff (index); riff.has_value() && isSongSectionRiffPlayed (index))
             context.myRiff = tileRiff (*riff, spans.back().end - spans.front().start, context.beatsPerBar);

@@ -607,6 +607,12 @@ namespace pr7s
         bool setSongSectionRiff (const std::vector<int>& indices, int riffId);   // several blocks, one undo step
         std::optional<ComposerRiff> getSongSectionRiff (int index) const;   // (parsed; none: none)
         bool isSongSectionRiffPlayed (int index) const;
+        // (0.327.0) Whether a block can be built: chords on the chord track inside it, or a riff of its own.
+        bool canBuildSongSection (int index) const;
+        // (0.327.0, the owner: ARCHITECT with an empty chord track, from MY RIFF alone) A block's chords for building:
+        // the chord track's inside it, else (none there) its own riff's (riffChords, in the block's key, repeated
+        // over it); nothing written onto the chord track. `fromRiff` says which.
+        std::vector<ChordEvent> blockChords (int index, const SectionPlace&, bool* fromRiff = nullptr) const;
         // The chords for the section after `from`, as long as `spans`: the chord track's there when it
         // has a chord starting in that stretch; else `spans` again from `from`, written onto the
         // chord track (one undo step) so the song keeps its chords.
@@ -2055,6 +2061,9 @@ namespace pr7s
         juce::File blueprintFolder;   // (tests; else defaultBlueprintFolder())
         juce::File stripPresetFolder; // (tests; else defaultStripPresetFolder())
         std::vector<ChordEvent> sectionChords (const SectionPlace&) const;
+        // The key a block's riff chords are read in: the block's or the song's when one is set, else the riff's own
+        // (guessKey: with an empty chord track the song has no key of its own).
+        Key blockRiffKey (int index) const;
         // (0.324.0) With the chord track's lengths worked out once for every block.
         static std::vector<ChordEvent> sectionChordsIn (const std::vector<ChordEvent>& lengths, const SectionPlace&);
         // (0.324.0) What the chord snapshots were taken from: the same chords and blocks in the same places, nothing to look at.

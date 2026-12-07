@@ -456,6 +456,11 @@ bool SectionEditor::rollMusic (juce::uint32 seed)
 {
     const auto done = studio.rollSongSection (getIndex(), seed);
     refresh();
+    // (0.327.0) Nothing to build over: say so, not a click that does nothing.
+    if (! done && isShowing() && ! studio.canBuildSongSection (getIndex()))
+        juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::InfoIcon, "No chords and no riff",
+            "This section has no chords on the chord track and no riff of its own. Add chords here (+ CHORD), or give it "
+            "a riff in ARCHITECT (+ MY RIFF): its chords are then read from the riff.");
     return done;
 }
 

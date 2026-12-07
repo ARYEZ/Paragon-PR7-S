@@ -1537,6 +1537,14 @@ void ComposerPage::followBlockChords()
         return;
     }
     auto now = studio.getSectionChords (index);
+    // (0.327.0, the owner: "the chord track is empty") A block with nothing on the chord track but a riff in hand:
+    // its chords come from the riff (nothing written onto the chord track while + CHORD TRACK is off).
+    if (now.empty() && state.fromChordTrack && studio.getComposerRiff().has_value())
+    {
+        state.fromChordTrack = false;
+        fromRiff = true;
+        chordOverrides.clear();
+    }
     if (targetBlock == seenChordsBlock && now == seenBlockChords)
         return;
     seenChordsBlock = targetBlock;

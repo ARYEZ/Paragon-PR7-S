@@ -3,6 +3,7 @@
 #include "engine/Studio.h"
 #include "engine/Composer.h"
 #include "engine/RiffPaste.h"
+#include "engine/SectionTypes.h"
 #include "ui/ComposerPage.h"
 #include "ui/Finish.h"
 
@@ -295,4 +296,60 @@ TEST_CASE ("0.226.0: a riff where the chord track is empty gives its own chords,
     CHECK (page.isFromRiff());
     CHECK_FALSE (page.getState().fromChordTrack);
     CHECK (page.riffClashText().isEmpty());
+}
+
+TEST_CASE ("0.327.0: ARCHITECT with an empty chord track works from the block's riff", "[composer][riff][blockriff][emptychords]")
+{
+    Finish::set (Finish::Type::pearlWhite, false);
+    Studio studio (false);
+    studio.appendSongSection ("Verse", 4);
+    studio.appendSongSection ("Chorus", 4);
+    ComposerPage page (studio);
+    page.setSize (1700, 940);
+    page.setRandomSeed (3);
+    page.targetSection (studio.getSongSections().blocks[0].id);
+    REQUIRE (page.pasteRiff (riffOn (40, "Verse riff", DrumSection::verse), (int) L::guitar));
+    CHECK (page.isFromRiff());
+    page.setToChordTrack (false);
+    page.buildSection();
+    const auto& chordTrack = studio.getProject().chordTrack;
+    CHECK (chordTrack.events.empty());   // (nothing written onto it)
+    REQUIRE (studio.isSongSectionBuilt (0));
+
+    const auto notesIn = [&studio] (int index)
+    {
+        const auto place = studio.getSongSectionPlace (index);
+        int n = 0;
+        for (const auto& t : studio.getProject().tracks)
+            for (const auto& p : t.parts)
+                for (const auto& note : p.notes)
+                    if (p.start + note.start >= place->start - 1.0e-6 && p.start + note.start < place->end - 1.0e-6)
+                        ++n;
+        return n;
+    };
+    const auto before = notesIn (0);
+    CHECK (before > 0);
+
+    // ROLL MUSIC and a type change build over the riff's chords; the chord track stays empty.
+    CHECK (studio.canBuildSongSection (0));
+    CHECK (studio.rollSongSection (0, 11));
+    CHECK (notesIn (0) > 0);
+    CHECK (studio.getProject().chordTrack.events.empty());
+    const auto types = sectionTypesFor ("Verse");
+    REQUIRE (types.size() >= 2);
+    CHECK (studio.setSongSectionType (0, types[1].name));
+    CHECK (notesIn (0) > 0);
+    CHECK (studio.getProject().chordTrack.events.empty());
+
+    // The chords read from the riff: its root (E, 40) under every one, in the riff's key.
+    const auto place = studio.getSongSectionPlace (0);
+    bool fromRiff = false;
+    const auto chords = studio.blockChords (0, *place, &fromRiff);
+    CHECK (fromRiff);
+    REQUIRE (! chords.empty());
+    CHECK (chords.front().chord.root == 4);
+
+    // A block with neither chords nor a riff: nothing to build over, said so.
+    CHECK_FALSE (studio.canBuildSongSection (1));
+    CHECK_FALSE (studio.rollSongSection (1, 5));
 }
