@@ -3,6 +3,7 @@
 #include "engine/Warp.h"
 #include "ui/ParagonLookAndFeel.h"
 #include "engine/Updates.h"
+#include "ui/ChordUi.h"
 
 namespace
 {
@@ -260,6 +261,55 @@ VariAudioEditor::VariAudioEditor (pr7s::Studio& s, int part) : studio (s), partI
         slider->onDragEnd = [this] { draggingNoise = false; setNoiseLevels (true); };
         panel.addAndMakeVisible (*slider);
     }
+    // (0.328.0) AUTO KEY: a key, ON, and the four controls; the whole recording, heard as they're dragged.
+    autoKeyOnKey = &makeKey ("AUTO KEY", [this] { setAutoKeyOn (! (studio.getVariAudio (file()) != nullptr && studio.getVariAudio (file())->autoKey.on)); },
+                             "The whole take pulled onto the key's notes as it plays (Auto-Tune's automatic way): no segment to move by hand. "
+                             "Your own segment edits come first; it tunes what they leave");
+    autoKeyBox.setTooltip ("The key the take is tuned to: the song's key where the clip plays (it follows the chord track and the SECTIONS row's keys), "
+                           "every semitone (CHROMATIC), or a key of your own");
+    autoKeyBox.onChange = [this] { setAutoKey (true); };
+    panel.addAndMakeVisible (autoKeyBox);
+    const auto setUpAuto = [this] (juce::Slider& slider, double low, double high, double step, double start,
+                                   std::function<juce::String (double)> text, const juce::String& tip)
+    {
+        slider.setSliderStyle (juce::Slider::LinearBar);
+        slider.setRange (low, high, step);
+        slider.setValue (start, juce::dontSendNotification);
+        slider.setDoubleClickReturnValue (true, start);
+        slider.textFromValueFunction = std::move (text);
+        slider.setColour (juce::Slider::trackColourId, ParagonColours::accent.withAlpha (0.6f));
+        slider.setColour (juce::Slider::textBoxTextColourId, ParagonColours::text);
+        slider.setColour (juce::Slider::backgroundColourId, juce::Colour (0xff151217));
+        slider.updateText();
+        slider.setTooltip (tip);
+        slider.onDragStart = [this] { draggingAutoKey = true; };
+        slider.onValueChange = [this] { setAutoKey (! draggingAutoKey); };
+        slider.onDragEnd = [this] { draggingAutoKey = false; setAutoKey (true); };
+        panel.addAndMakeVisible (slider);
+    };
+    setUpAuto (retuneSpeed, 0.0, 400.0, 1.0, 20.0, [] (double v) { return v <= 0.0 ? juce::String ("0 ms (HARD)") : juce::String ((int) v) + " ms"; },
+               "How fast a note is pulled onto the key's note: 0 at once (the hard, robotic sound, its vibrato flattened); "
+               "10-50 a modern pop vocal; 100 and slower only the note's centre, its vibrato and scoops left");
+    setUpAuto (humanize, 0.0, 100.0, 1.0, 0.0, [] (double v) { return juce::String ((int) v) + " %"; },
+               "Held notes pulled more slowly than quick ones, so a long note keeps a little of its natural drift");
+    setUpAuto (flexTune, 0.0, 100.0, 1.0, 0.0, [] (double v) { return v <= 0.0 ? juce::String ("OFF") : juce::String ((int) v) + " %"; },
+               "Notes sung well away from the key's note left more alone (a bend, a blue note kept); "
+               "notes already near it still corrected. OFF: every note corrected");
+    setUpAuto (naturalVibrato, -24.0, 12.0, 0.5, 0.0,
+               [] (double v) { return v <= -24.0 ? juce::String ("OFF") : (v > 0.0 ? "+" : "") + juce::String (v, 1) + " dB"; },
+               "The singer's own vibrato turned down (OFF: flattened) or up, after the correction");
+    retuneLabel.setText ("RETUNE SPEED", juce::dontSendNotification);
+    humanizeLabel.setText ("HUMANIZE", juce::dontSendNotification);
+    flexLabel.setText ("FLEX-TUNE", juce::dontSendNotification);
+    vibratoLabel.setText ("NATURAL VIBRATO", juce::dontSendNotification);
+    for (auto* label : { &retuneLabel, &humanizeLabel, &flexLabel, &vibratoLabel })
+    {
+        label->setFont (ParagonLookAndFeel::textFont (14.0f));
+        label->setColour (juce::Label::textColourId, ParagonColours::textDim);
+        label->setInterceptsMouseClicks (false, false);
+        panel.addAndMakeVisible (*label);
+    }
+
     breathLevel.setTooltip ("The breaths between phrases (found in the recording): turned down, off at the bottom, or up. Shaded pearl in the display");
     sibilantLevel.setTooltip ("The \"s\", \"sh\", \"t\" and other consonant hiss next to the singing: turned down to tame harsh ones, or up. Shaded pink in the display");
     breathLabel.setText ("BREATHS", juce::dontSendNotification);
@@ -549,6 +599,36 @@ void VariAudioEditor::startVoiceDownload()
 {
     voiceDownload = std::make_unique<VoiceDownload> (*this);
     refresh();
+}
+
+void VariAudioEditor::setAutoKeyOn (bool on)
+{
+    if (file().isEmpty())
+        return;
+    if (on && studio.getVariAudio (file()) == nullptr && ! analyse())
+        return;
+    const auto* vari = studio.getVariAudio (file());
+    if (vari == nullptr)
+        return;
+    auto k = vari->autoKey;
+    k.on = on;
+    studio.setVariAutoKey (file(), k, true);
+    refresh();
+}
+
+void VariAudioEditor::setAutoKey (bool undoable)
+{
+    const auto* vari = studio.getVariAudio (file());
+    if (vari == nullptr)
+        return;
+    auto k = vari->autoKey;
+    const auto id = autoKeyBox.getSelectedId();
+    k.key = id == 1 ? pr7s::Project::VariAudio::AutoKey::autoKeySong : id == 2 ? pr7s::Project::VariAudio::AutoKey::autoKeyChromatic : juce::jmax (0, id - 10);
+    k.retuneMs = (float) retuneSpeed.getValue();
+    k.humanize = (float) humanize.getValue();
+    k.flexTune = (float) flexTune.getValue();
+    k.vibratoDb = (float) naturalVibrato.getValue();
+    studio.setVariAutoKey (file(), k, undoable);
 }
 
 void VariAudioEditor::setNoiseLevels (bool undoable)
@@ -996,6 +1076,35 @@ void VariAudioEditor::refresh()
         volume.setValue (first != nullptr ? first->volumeDb : 0.0, juce::dontSendNotification);
     }
     formant.setEnabled (any);
+    {
+        // (0.328.0) AUTO KEY's key box: the song's key named, then chromatic, then every key.
+        const auto on = vari != nullptr && vari->autoKey.on;
+        autoKeyOnKey->setButtonText (on ? "AUTO KEY: ON" : "AUTO KEY: OFF");
+        autoKeyOnKey->setToggleState (on, juce::dontSendNotification);
+        autoKeyOnKey->setEnabled (p != nullptr);
+        const auto songKey = vari != nullptr ? studio.autoKeyOf (file()) : std::optional<pr7s::Key> {};
+        auto songName = juce::String ("SONG KEY");
+        if (vari != nullptr && vari->autoKey.key == pr7s::Project::VariAudio::AutoKey::autoKeySong && songKey)
+            songName << " (" << ChordUi::spokenKey (*songKey).toUpperCase() << ")";
+        autoKeyBox.clear (juce::dontSendNotification);
+        autoKeyBox.addItem (songName, 1);
+        autoKeyBox.addItem ("CHROMATIC (EVERY SEMITONE)", 2);
+        autoKeyBox.addSeparator();
+        for (size_t i = 0; i < pr7s::Key::all().size(); ++i)
+            autoKeyBox.addItem (ChordUi::spokenKey (pr7s::Key::all()[i]).toUpperCase(), (int) i + 10);
+        const auto key = vari != nullptr ? vari->autoKey.key : pr7s::Project::VariAudio::AutoKey::autoKeySong;
+        autoKeyBox.setSelectedId (key == pr7s::Project::VariAudio::AutoKey::autoKeySong ? 1 : key == pr7s::Project::VariAudio::AutoKey::autoKeyChromatic ? 2 : key + 10,
+                                  juce::dontSendNotification);
+        for (auto* c : std::initializer_list<juce::Component*> { &autoKeyBox, &retuneSpeed, &humanize, &flexTune, &naturalVibrato })
+            c->setEnabled (on);
+        if (! draggingAutoKey && vari != nullptr)
+        {
+            retuneSpeed.setValue (vari->autoKey.retuneMs, juce::dontSendNotification);
+            humanize.setValue (vari->autoKey.humanize, juce::dontSendNotification);
+            flexTune.setValue (vari->autoKey.flexTune, juce::dontSendNotification);
+            naturalVibrato.setValue (vari->autoKey.vibratoDb, juce::dontSendNotification);
+        }
+    }
     breathLevel.setEnabled (vari != nullptr);
     sibilantLevel.setEnabled (vari != nullptr);
     if (! draggingNoise)
@@ -1059,6 +1168,15 @@ void VariAudioEditor::layoutPanel()
     bypassKey->setBounds (line.removeFromLeft (line.getWidth() / 2).reduced (1));
     resetKey->setBounds (line.reduced (1));
     functionsKey->setBounds (row (28).reduced (1));
+    heading ("AUTO KEY");
+    autoKeyOnKey->setBounds (row (30).reduced (1));
+    autoKeyBox.setBounds (row (26).reduced (1));
+    for (auto [label, slider] : { std::pair { &retuneLabel, &retuneSpeed }, std::pair { &humanizeLabel, &humanize },
+                                  std::pair { &flexLabel, &flexTune }, std::pair { &vibratoLabel, &naturalVibrato } })
+    {
+        label->setBounds (row (16));
+        slider->setBounds (row (24));
+    }
     heading ("FIND PITCH WITH");
     line = row (28);
     aiPitchKey->setBounds (line.removeFromLeft (line.getWidth() * 3 / 5).reduced (1));
@@ -1307,6 +1425,8 @@ void VariAudioEditor::paintDisplay (juce::Graphics& g, juce::Rectangle<int> area
             }
     }
     g.setFont (ParagonLookAndFeel::textFont (13.0f));
+    // (0.328.0) AUTO KEY's change, drawn into each curve (the line heard).
+    const auto automatic = file().isNotEmpty() ? studio.getAutoKeyCurve (file()) : nullptr;
     for (int i = 0; i < (int) segs.size(); ++i)
     {
         const auto r = getSegmentBounds (i);
@@ -1329,14 +1449,15 @@ void VariAudioEditor::paintDisplay (juce::Graphics& g, juce::Rectangle<int> area
             {
                 const auto x = xForSeconds (t);
                 const auto heard = analysis->pitchAt (t);
-                const auto y = yForPitch (pr7s::editedPitchAt (s, *analysis, t));
+                const auto y = yForPitch (pr7s::editedPitchAt (s, *analysis, t)
+                                          + (automatic != nullptr ? pr7s::autoKeyAt (*automatic, analysis->hopSeconds, t) : 0.0f));
                 const auto y0 = yForPitch (heard > 0.0f && std::abs (heard - s.pitch) <= 3.0f ? heard : s.pitch);
                 if (! started)
                     now.startNewSubPath (x, y), was.startNewSubPath (x, y0), started = true;
                 else
                     now.lineTo (x, y), was.lineTo (x, y0);
             }
-            if (s.isEdited())
+            if (s.isEdited() || automatic != nullptr)
             {
                 g.setColour (pearl.withAlpha (0.25f));
                 g.strokePath (was, juce::PathStrokeType (1.0f));

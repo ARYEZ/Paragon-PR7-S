@@ -225,6 +225,7 @@ namespace pr7s
             warpRenderer.forgetFile (file);
         }
         pitchCache.clear();
+        autoKeyCache.clear();   // (0.328.0)
         variSignatures.clear();
         SessionLog::note (on ? "ORACLE: pitch found by SwiftF0 with YIN" : "ORACLE: pitch found by YIN alone");
         changed();
@@ -15232,20 +15233,28 @@ namespace pr7s
         const auto found = project.variAudio.find (file);
         if (found == project.variAudio.end() || found->second.bypass || ! found->second.isEdited())
             return {};
+        // (0.328.0) AUTO KEY's part isn't kept with the rest: the song's key it follows can change without the recording's
+        // edits changing. It goes before "N:" (the pitch-edited sound is everything before it).
+        const auto tail = [&]
+        {
+            juce::String more;
+            more << autoKeyText (file);
+            if (found->second.changesNoises())   // (0.315.0)
+                more << "N:" << found->second.breathDb << ":" << found->second.sibilantDb;
+            if (usesVoiceEngine())   // (0.316.0)
+                more << "V";
+            return more;
+        };
         if (const auto known = variSignatures.find (file); known != variSignatures.end() && known->second.first == found->second)
-            return known->second.second;
+            return known->second.second + tail();
         juce::String text;
         for (const auto& seg : found->second.segments)
             if (seg.isEdited())
                 text << seg.start << ":" << seg.end << ":" << seg.shift << ":" << seg.straighten << ":" << seg.volumeDb << ":"
                      << seg.tiltStart << ":" << seg.tiltEnd << ":" << seg.anchor << ":" << seg.straightenFrom << ":" << seg.straightenTo
                      << ":" << seg.formant << "|";
-        if (found->second.changesNoises())   // (0.315.0)
-            text << "N:" << found->second.breathDb << ":" << found->second.sibilantDb;
-        if (usesVoiceEngine())   // (0.316.0)
-            text << "V";
         variSignatures.insert_or_assign (file, std::pair { found->second, text });
-        return text;
+        return text + tail();
     }
 
     std::shared_ptr<const PitchAnalysis> Studio::getPitchAnalysis (const juce::String& file)
@@ -15348,7 +15357,8 @@ namespace pr7s
             heard->sound.makeCopyOf (*kept);
         else
         {
-            heard->sound = renderVariAudio (data->sound, data->sampleRate, *analysis, vari.segments, voice);
+            const auto automatic = getAutoKeyCurve (file);   // (0.328.0)
+            heard->sound = renderVariAudio (data->sound, data->sampleRate, *analysis, vari.segments, voice, automatic.get());
             ++variRenders;
         }
         auto rendered = kept;
@@ -15397,6 +15407,89 @@ namespace pr7s
         found->second.breathDb = breathDb;
         found->second.sibilantDb = sibilantDb;
         changed (undoable);
+    }
+
+    //==========================================================================
+    void Studio::setVariAutoKey (const juce::String& file, const Project::VariAudio::AutoKey& wanted, bool undoable)
+    {
+        const auto found = project.variAudio.find (file);
+        if (found == project.variAudio.end())
+            return;
+        auto k = wanted;
+        k.key = juce::jlimit (-2, (int) Key::all().size() - 1, k.key);
+        k.retuneMs = juce::jlimit (0.0f, 400.0f, k.retuneMs);
+        k.humanize = juce::jlimit (0.0f, 100.0f, k.humanize);
+        k.flexTune = juce::jlimit (0.0f, 100.0f, k.flexTune);
+        k.vibratoDb = juce::jlimit (-24.0f, 12.0f, k.vibratoDb);
+        if (found->second.autoKey == k && ! undoable)
+            return;
+        found->second.autoKey = k;
+        changed (undoable);
+    }
+
+    std::optional<Key> Studio::autoKeyOf (const juce::String& file) const
+    {
+        const auto found = project.variAudio.find (file);
+        if (found == project.variAudio.end())
+            return std::nullopt;
+        const auto key = found->second.autoKey.key;
+        if (key == Project::VariAudio::AutoKey::autoKeyChromatic)
+            return std::nullopt;
+        if (key >= 0 && key < (int) Key::all().size())
+            return Key::all()[(size_t) key];
+        // The song's key where the recording's first clip (in time) plays.
+        auto start = 0.0;
+        auto any = false;
+        for (const auto& track : project.tracks)
+            for (const auto& part : std::as_const (track.parts))
+                if (part.audioFile == file && (! any || part.start < start))
+                    start = part.start, any = true;
+        return chordTrackKeyAt (start);
+    }
+
+    juce::String Studio::autoKeyText (const juce::String& file) const
+    {
+        const auto found = project.variAudio.find (file);
+        if (found == project.variAudio.end() || ! found->second.autoKey.on)
+            return {};
+        const auto& k = found->second.autoKey;
+        const auto key = autoKeyOf (file);
+        juce::String text ("A:");
+        text << (key ? key->name() : juce::String ("chromatic")) << ":" << k.retuneMs << ":" << k.humanize << ":" << k.flexTune << ":" << k.vibratoDb << "|";
+        return text;
+    }
+
+    std::shared_ptr<const std::vector<float>> Studio::getAutoKeyCurve (const juce::String& file)
+    {
+        const auto made = autoKeyText (file);
+        if (made.isEmpty())
+            return nullptr;
+        const auto analysis = getPitchAnalysis (file);
+        const auto found = project.variAudio.find (file);
+        if (analysis == nullptr || found == project.variAudio.end())
+            return nullptr;
+        // (what it's made from: the settings and key, and the segments' edits)
+        auto from = made;
+        if (const auto known = variSignatures.find (file); known != variSignatures.end() && known->second.first == found->second)
+            from << known->second.second;
+        else
+            from << variSignature (file);
+        if (const auto kept = autoKeyCache.find (file); kept != autoKeyCache.end() && kept->second.analysis == analysis && kept->second.made == from)
+            return kept->second.curve;
+        AutoKeySettings settings;
+        const auto& k = found->second.autoKey;
+        if (const auto key = autoKeyOf (file))
+            settings.scale = key->scale();
+        else
+            for (int pc = 0; pc < 12; ++pc)
+                settings.scale.push_back (pc);
+        settings.retuneMs = k.retuneMs;
+        settings.humanize = k.humanize;
+        settings.flexTune = k.flexTune;
+        settings.vibratoDb = k.vibratoDb;
+        auto curve = std::make_shared<const std::vector<float>> (autoKeyCurve (*analysis, found->second.segments, settings));
+        autoKeyCache[file] = { analysis, from, curve };
+        return curve;
     }
 
     const Project::VariAudio* Studio::getVariAudio (const juce::String& file) const
@@ -15869,6 +15962,7 @@ namespace pr7s
         audioCache.erase (name);
         hitpointCache.erase (name);
         pitchCache.erase (name);
+        autoKeyCache.erase (name);   // (0.328.0)
         noiseCache.erase (name);   // (0.315.0)
         heardCache.erase (name);
         warpedVariSignatures.erase (name);
@@ -15883,6 +15977,7 @@ namespace pr7s
         audioCache.clear();
         hitpointCache.clear();
         pitchCache.clear();
+        autoKeyCache.clear();   // (0.328.0)
         noiseCache.clear();   // (0.315.0)
         heardCache.clear();
         variSignatures.clear();
@@ -19529,6 +19624,7 @@ namespace pr7s
             return;
         pitchRanges[file] = wanted;
         pitchCache.erase (file);
+        autoKeyCache.erase (file);   // (0.328.0)
     }
 
     int Studio::audioToMidi (int partId, NoteRange range, juce::String& error)

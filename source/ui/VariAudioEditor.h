@@ -231,6 +231,23 @@ private:
     juce::Label breathLabel, sibilantLabel;
     bool draggingNoise = false;
     void setNoiseLevels (bool undoable);
+    // (0.328.0) AUTO KEY: the whole take pulled onto a key's notes (Auto-Tune's automatic way).
+    juce::TextButton* autoKeyOnKey = nullptr;
+    juce::ComboBox autoKeyBox;
+    juce::Slider retuneSpeed, humanize, flexTune, naturalVibrato;
+    juce::Label retuneLabel, humanizeLabel, flexLabel, vibratoLabel;
+    bool draggingAutoKey = false;
+    void setAutoKey (bool undoable);
+public:
+    // (0.328.0) Tests: AUTO KEY on or off (finding the notes first when they're not), its key box and sliders.
+    void setAutoKeyOn (bool on);
+    juce::TextButton& getAutoKeyOnKey() { return *autoKeyOnKey; }
+    juce::ComboBox& getAutoKeyBox() { return autoKeyBox; }
+    juce::Slider& getRetuneSpeed() { return retuneSpeed; }
+    juce::Slider& getHumanize() { return humanize; }
+    juce::Slider& getFlexTune() { return flexTune; }
+    juce::Slider& getNaturalVibrato() { return naturalVibrato; }
+private:
     juce::TextButton* functionsKey = nullptr, *defaultControlsKey = nullptr, *allControlsKey = nullptr,
                     * midiInputKey = nullptr, *stepKey = nullptr;
     juce::ComboBox referenceBox, coloursBox;

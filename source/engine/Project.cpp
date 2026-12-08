@@ -1,6 +1,7 @@
 #include "Project.h"
 
 #include <unordered_map>
+#include "Chords.h"
 #include "Controllers.h"
 #include "Sizing.h"
 
@@ -1037,6 +1038,16 @@ namespace pr7s
                 e->setAttribute ("bypass", true);
             if (std::abs (vari.breathDb) > 1.0e-3f) e->setAttribute ("breath", (double) vari.breathDb);      // (0.315.0)
             if (std::abs (vari.sibilantDb) > 1.0e-3f) e->setAttribute ("sibilant", (double) vari.sibilantDb);
+            if (vari.autoKey != Project::VariAudio::AutoKey {})   // (0.328.0)
+            {
+                auto* a = e->createNewChildElement ("AutoKey");
+                a->setAttribute ("on", vari.autoKey.on);
+                a->setAttribute ("key", vari.autoKey.key);
+                a->setAttribute ("retune", (double) vari.autoKey.retuneMs);
+                a->setAttribute ("humanize", (double) vari.autoKey.humanize);
+                a->setAttribute ("flex", (double) vari.autoKey.flexTune);
+                a->setAttribute ("vibrato", (double) vari.autoKey.vibratoDb);
+            }
             for (const auto& seg : vari.segments)
             {
                 auto* s = e->createNewChildElement ("Segment");
@@ -1420,6 +1431,16 @@ namespace pr7s
             vari.bypass = e->getBoolAttribute ("bypass");
             vari.breathDb = (float) juce::jlimit (-60.0, 12.0, e->getDoubleAttribute ("breath"));
             vari.sibilantDb = (float) juce::jlimit (-60.0, 12.0, e->getDoubleAttribute ("sibilant"));
+            if (const auto* a = e->getChildByName ("AutoKey"))   // (0.328.0)
+            {
+                auto& k = vari.autoKey;
+                k.on = a->getBoolAttribute ("on");
+                k.key = juce::jlimit (-2, (int) Key::all().size() - 1, a->getIntAttribute ("key", -1));
+                k.retuneMs = (float) juce::jlimit (0.0, 400.0, a->getDoubleAttribute ("retune", 20.0));
+                k.humanize = (float) juce::jlimit (0.0, 100.0, a->getDoubleAttribute ("humanize"));
+                k.flexTune = (float) juce::jlimit (0.0, 100.0, a->getDoubleAttribute ("flex"));
+                k.vibratoDb = (float) juce::jlimit (-24.0, 12.0, a->getDoubleAttribute ("vibrato"));
+            }
             for (const auto* s : e->getChildWithTagNameIterator ("Segment"))
             {
                 VariSegment seg;

@@ -2,6 +2,19 @@
 
 Each version's notes appear on its GitHub Release page.
 
+## 0.328.0
+
+- **AUTO KEY in ORACLE: set a key and the whole vocal fits into it**, the way Auto-Tune Pro's automatic mode works, instead of moving notes one by one. Turn on AUTO KEY at the top of ORACLE's panel (it finds the notes first if they haven't been found). Every note is pulled onto the nearest note of the key while it plays. Nothing is moved by hand, and the take itself is never changed.
+  - **KEY:** SONG KEY (the song's key where the clip plays; it follows the chord track and the SECTIONS row's keys, so a key change re-tunes the take), CHROMATIC (the nearest semitone), or any of the 30 keys.
+  - **RETUNE SPEED** (0-400 ms): how fast a note is pulled onto its note. 0 snaps at once and flattens the vibrato, which gives the hard, robotic sound. 10-50 ms suits a modern pop vocal. 100 ms and slower only pulls the note's centre and leaves its vibrato and scoops.
+  - **HUMANIZE:** long held notes are pulled more slowly than quick ones, so they keep a little natural drift.
+  - **FLEX-TUNE:** a note sung well away from the key's note is left more alone (a deliberate bend or blue note stays). Notes already near their target are still corrected. OFF corrects every note.
+  - **NATURAL VIBRATO:** the singer's own vibrato turned down (OFF flattens it) or up.
+  - Your own segment edits still work and come first: AUTO KEY tunes what they leave. To fix a note sung on the wrong scale note, move that segment near the right one and AUTO KEY lands it.
+  - The display draws the corrected line, with the sung line faint under it. Every change is one undo step and is saved with the song. BYPASS and RESET work as before.
+  - The rules are our own, made to behave like Auto-Tune's controls. A note changes at once on a jump of more than a semitone, and only after 20 ms of being nearer another note on a smaller move, so a vibrato doesn't flicker between two notes.
+  - It works on the recording, not live while you sing. You hear it as soon as it's turned on, through the same pitch shifter (or the AI voice engine) as ORACLE's other edits.
+
 ## 0.327.0
 
 - **ARCHITECT works with an empty chord track, from your riff alone.** A SECTIONS block with no chords on the chord track but a riff of its own (+ MY RIFF) is built over the chords read from that riff, in the riff's key when the song has none set. This now holds everywhere a block is built: BUILD in ARCHITECT (with + CHORD TRACK off nothing is written onto the chord track), ROLL MUSIC in the block editor, changing a built block's TYPE, and a blueprint's BUILD THE MUSIC. Before, everything but ARCHITECT's own page quietly did nothing without chords on the chord track.

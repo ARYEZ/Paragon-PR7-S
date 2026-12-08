@@ -683,7 +683,21 @@ namespace pr7s
             // (0.315.0) The breaths' and the "s" sounds' levels (dB; -60 or less: silent), found by BreathFinder.h.
             float breathDb = 0.0f, sibilantDb = 0.0f;
             bool changesNoises() const noexcept { return std::abs (breathDb) > 1.0e-3f || std::abs (sibilantDb) > 1.0e-3f; }
-            bool isEdited() const noexcept { return changesNoises() || std::any_of (segments.begin(), segments.end(), [] (const VariSegment& s) { return s.isEdited(); }); }
+            // (0.328.0) AUTO KEY: the whole recording pulled onto a key's notes as it plays (Auto-Tune's way, our rules:
+            // VariAudio.h's autoKeyCurve), after the segments' own edits.
+            struct AutoKey
+            {
+                bool on = false;
+                int key = autoKeySong;          // an index into Key::all(), or one of these two
+                static constexpr int autoKeySong = -1, autoKeyChromatic = -2;   // the song's key where the clip plays; every semitone
+                float retuneMs = 20.0f;         // 0-400: how fast a note is pulled onto its target (0: at once, the hard robot sound)
+                float humanize = 0.0f;          // 0-100 %: held notes pulled more slowly (their drift heard)
+                float flexTune = 0.0f;          // 0-100 %: notes sung far from the key's note left more alone (0: every note corrected)
+                float vibratoDb = 0.0f;         // -24 (off: flattened) to +12: the singer's own vibrato turned down or up
+                bool operator== (const AutoKey&) const = default;
+            };
+            AutoKey autoKey;
+            bool isEdited() const noexcept { return autoKey.on || changesNoises() || std::any_of (segments.begin(), segments.end(), [] (const VariSegment& s) { return s.isEdited(); }); }
             bool operator== (const VariAudio&) const = default;
         };
         std::map<juce::String, VariAudio> variAudio;   // by recording (file name)

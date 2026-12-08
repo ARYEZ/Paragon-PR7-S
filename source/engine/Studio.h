@@ -1017,6 +1017,12 @@ namespace pr7s
         // not undoable, its release one step).
         std::shared_ptr<const std::vector<NoiseKind>> getNoiseKinds (const juce::String& file);
         void setVariNoiseLevels (const juce::String& file, float breathDb, float sibilantDb, bool undoable = true);
+        // (0.328.0) AUTO KEY (VariAudio.h's autoKeyCurve): its settings for a recording (a drag's steps not undoable, the
+        // release one step); the key it works in (the song's where the recording's first clip plays, chromatic: none);
+        // the change it makes, kept until anything it's made from changes.
+        void setVariAutoKey (const juce::String& file, const Project::VariAudio::AutoKey&, bool undoable = true);
+        std::optional<Key> autoKeyOf (const juce::String& file) const;
+        std::shared_ptr<const std::vector<float>> getAutoKeyCurve (const juce::String& file);
         void setVariSegments (const juce::String& file, std::vector<VariSegment>);
         void editVariSegments (const juce::String& file, const std::vector<int>& indices, const std::function<void (VariSegment&)>&);
         void setVariAudioBypass (const juce::String& file, bool);              // (not an undo step)
@@ -2256,6 +2262,9 @@ namespace pr7s
         int variRenders = 0;   // (0.324.0) whole renders of a take's pitch edits (tests)
         void forgetHeardCopies();
         std::map<juce::String, std::pair<std::shared_ptr<const PitchAnalysis>, std::shared_ptr<const std::vector<NoiseKind>>>> noiseCache;   // (0.315.0)
+        struct AutoKeyKept { std::shared_ptr<const PitchAnalysis> analysis; juce::String made; std::shared_ptr<const std::vector<float>> curve; };
+        std::map<juce::String, AutoKeyKept> autoKeyCache;   // (0.328.0)
+        juce::String autoKeyText (const juce::String& file) const;   // what the curve is made from, as text ("" off)
         std::map<juce::String, std::pair<float, float>> pitchRanges;   // (0.278.0) by file; none: 60-1100 Hz
         // (0.324.0) `rendered` is the pitch-edited sound before the breath / "s" levels, kept with `pitchPart`
         // (the signature without them): a level slider's step multiplies it again, no new render.

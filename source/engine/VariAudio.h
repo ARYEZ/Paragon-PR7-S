@@ -78,8 +78,31 @@ namespace pr7s
     // engine keeps the singer's formants as they are).
     using RegionVoice = std::function<bool (const juce::AudioBuffer<float>& input, double sampleRate,
                                             const std::function<float (double seconds)>& targetHz, juce::AudioBuffer<float>& out)>;
+    // (0.328.0) `autoKey`, when given (autoKeyCurve's), is added to every pitched moment: the regions then cover every
+    // stretch it moves.
     juce::AudioBuffer<float> renderVariAudio (const juce::AudioBuffer<float>& recording, double sampleRate,
-                                              const PitchAnalysis&, const std::vector<VariSegment>&, const RegionVoice& voice = {});
+                                              const PitchAnalysis&, const std::vector<VariSegment>&, const RegionVoice& voice = {},
+                                              const std::vector<float>* autoKey = nullptr);
+
+    //==========================================================================
+    // AUTO KEY (0.328.0): Auto-Tune's automatic mode, our own rules. The pitch as the segments' edits leave it is
+    // followed frame by frame (5 ms); its smoothed line (a vibrato's cycle averaged out) chooses the key's nearest note,
+    // kept until the singer is clearly nearer another (no flicker between two); the way to that note is followed by a
+    // one-pole glide `retuneMs` long (0: at once, the vibrato flattened with it: the hard sound; 400: the vibrato and
+    // the scoops left, only the note's centre pulled). HUMANIZE slows the glide on notes held over 0.15 s (their slow
+    // drift heard); FLEX-TUNE leaves a note alone the further it's sung from the key's note (a bent or blue note kept);
+    // NATURAL VIBRATO turns the singer's own wobble round the smoothed line down (-24: flattened) or up, as if sung so
+    // (a fast retune flattens it all the same; a slow one keeps it at its new size). Our choices: a note changes at once
+    // on a jump of over a semitone, after 20 ms nearer another note on a smaller move; FLEX-TUNE's zone 0.6 to 0.2 semitone.
+    struct AutoKeySettings
+    {
+        std::vector<int> scale;     // the target notes' pitch classes (all twelve: chromatic)
+        float retuneMs = 20.0f, humanize = 0.0f, flexTune = 0.0f, vibratoDb = 0.0f;
+    };
+    // The change (semitones) to add at each analysis frame (0 where nothing's pitched).
+    std::vector<float> autoKeyCurve (const PitchAnalysis&, const std::vector<VariSegment>&, const AutoKeySettings&);
+    // A frame's change read between frames.
+    float autoKeyAt (const std::vector<float>&, double hopSeconds, double seconds);
 
     //==========================================================================
     // VariAudio, part two (0.35.0).

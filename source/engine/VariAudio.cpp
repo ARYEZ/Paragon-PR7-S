@@ -615,7 +615,7 @@ namespace pr7s
     //==========================================================================
     juce::AudioBuffer<float> renderVariAudio (const juce::AudioBuffer<float>& recording, double sampleRate,
                                               const PitchAnalysis& analysis, const std::vector<VariSegment>& segments,
-                                              const RegionVoice& voice)
+                                              const RegionVoice& voice, const std::vector<float>* autoKey)
     {
         juce::AudioBuffer<float> out (recording);
         const auto length = recording.getNumSamples();
@@ -636,6 +636,33 @@ namespace pr7s
                 else
                     regions.push_back ({ a, b });
             }
+        // (0.328.0) AUTO KEY: every stretch it moves (frames in runs), joined into the regions in time order.
+        if (autoKey != nullptr && ! autoKey->empty())
+        {
+            std::vector<std::pair<int, int>> moved;
+            const auto hop = analysis.hopSeconds;
+            for (size_t i = 0; i < autoKey->size();)
+            {
+                if (std::abs ((*autoKey)[i]) <= 1.0e-4f)
+                {
+                    ++i;
+                    continue;
+                }
+                auto j = i;
+                while (j < autoKey->size() && std::abs ((*autoKey)[j]) > 1.0e-4f)
+                    ++j;
+                moved.push_back ({ toSample ((double) i * hop - margin), toSample ((double) j * hop + margin) });
+                i = j;
+            }
+            moved.insert (moved.end(), regions.begin(), regions.end());
+            std::sort (moved.begin(), moved.end());
+            regions.clear();
+            for (const auto& r : moved)
+                if (! regions.empty() && r.first <= regions.back().second)
+                    regions.back().second = juce::jmax (regions.back().second, r.second);
+                else
+                    regions.push_back (r);
+        }
         // (0.190.0) The segment a moment is in, found by halving (asked every 128 samples: walking every
         // segment each time was most of a long edited take's render). The first segment holding it, as the
         // walk found: with the starts in order, the first whose end (or any earlier one's) passes the moment.
@@ -662,9 +689,10 @@ namespace pr7s
         };
         const auto changeAt = [&] (double seconds)
         {
+            const auto automatic = autoKey != nullptr ? autoKeyAt (*autoKey, analysis.hopSeconds, seconds) : 0.0f;
             if (const auto* s = segmentAt (seconds))
-                return pitchChangeAt (*s, analysis, seconds);
-            return 0.0f;
+                return pitchChangeAt (*s, analysis, seconds) + automatic;
+            return automatic;
         };
         // (0.35.0) Formants: each segment's shift, easing in and out over 10 ms at its edges.
         const auto anyFormant = std::any_of (segments.begin(), segments.end(), [] (const VariSegment& s) { return std::abs (s.formant) > 1.0e-3f; });
@@ -739,6 +767,155 @@ namespace pr7s
                 for (int c = 0; c < channels; ++c)
                     out.setSample (c, k, out.getSample (c, k) * g);
             }
+        }
+        return out;
+    }
+
+    //==========================================================================
+    float autoKeyAt (const std::vector<float>& curve, double hopSeconds, double seconds)
+    {
+        if (curve.empty() || hopSeconds <= 0.0 || seconds < 0.0)
+            return 0.0f;
+        const auto at = seconds / hopSeconds;
+        const auto i = (size_t) at;
+        if (i + 1 >= curve.size())
+            return i < curve.size() ? curve[i] : 0.0f;
+        const auto along = (float) (at - (double) i);
+        return curve[i] + (curve[i + 1] - curve[i]) * along;
+    }
+
+    std::vector<float> autoKeyCurve (const PitchAnalysis& analysis, const std::vector<VariSegment>& segments, const AutoKeySettings& settings)
+    {
+        const auto& frames = analysis.frames;
+        const auto count = frames.size();
+        std::vector<float> out (count, 0.0f);
+        const auto hop = analysis.hopSeconds;
+        if (count == 0 || hop <= 0.0)
+            return out;
+        std::array<bool, 12> inScale {};
+        for (const auto pc : settings.scale)
+            inScale[(size_t) ((pc % 12 + 12) % 12)] = true;
+        if (std::none_of (inScale.begin(), inScale.end(), [] (bool b) { return b; }))
+            inScale.fill (true);
+
+        // The pitch as the segments' own edits leave it (0: not pitched). Segments in time order: walked alongside.
+        std::vector<float> pitch (count, 0.0f);
+        size_t next = 0;
+        for (size_t i = 0; i < count; ++i)
+        {
+            if (! frames[i].isVoiced())
+                continue;
+            const auto t = (double) i * hop;
+            while (next < segments.size() && segments[next].end <= t)
+                ++next;
+            const VariSegment* seg = nullptr;
+            for (auto k = next; k < segments.size() && segments[k].start <= t; ++k)
+                if (t < segments[k].end) { seg = &segments[k]; break; }
+            pitch[i] = frames[i].midi + (seg != nullptr ? pitchChangeAt (*seg, analysis, t) : 0.0f);
+        }
+
+        const auto nearestNote = [&inScale] (float p)
+        {
+            auto best = std::round (p);
+            auto bestDistance = 1.0e9f;
+            for (auto n = std::floor (p) - 3.0f; n <= std::ceil (p) + 3.0f; n += 1.0f)
+                if (inScale[(size_t) (((int) n % 12 + 12) % 12)] && std::abs (n - p) < bestDistance)
+                    bestDistance = std::abs (n - p), best = n;
+            return best;
+        };
+        const auto smoothOver = [] (const float* p, size_t n, int half, std::vector<float>& into)
+        {
+            // A moving average inside [p, p + n): the window cut at the stretch's ends.
+            std::vector<double> sums (n + 1, 0.0);
+            for (size_t k = 0; k < n; ++k)
+                sums[k + 1] = sums[k] + p[k];
+            into.resize (n);
+            for (size_t k = 0; k < n; ++k)
+            {
+                const auto a = (size_t) juce::jmax (0, (int) k - half), b = juce::jmin (n, k + (size_t) half + 1);
+                into[k] = (float) ((sums[b] - sums[a]) / (double) (b - a));
+            }
+        };
+        const auto shortHalf = juce::jmax (1, (int) std::lround (0.015 / hop));   // (30 ms: picks the note, follows a jump)
+        const auto longHalf = juce::jmax (1, (int) std::lround (0.075 / hop));    // (150 ms: a vibrato's cycle averaged out)
+        const auto settle = juce::jmax (1, (int) std::lround (0.02 / hop));       // (a small move must last 20 ms to change the note)
+        const auto vibratoGain = settings.vibratoDb <= -24.0f ? 0.0f : juce::Decibels::decibelsToGain (settings.vibratoDb);
+        const auto flex = juce::jlimit (0.0f, 1.0f, settings.flexTune / 100.0f);
+        const auto humanize = juce::jlimit (0.0f, 1.0f, settings.humanize / 100.0f);
+        const auto tau = juce::jmax (0.0, (double) settings.retuneMs) / 3000.0;   // (seconds: ~95 % of the way after retuneMs)
+
+        for (size_t i = 0; i < count;)
+        {
+            if (pitch[i] <= 0.0f)
+            {
+                ++i;
+                continue;
+            }
+            auto end = i;
+            while (end < count && pitch[end] > 0.0f)
+                ++end;
+            const auto n = end - i;
+            const auto* p = pitch.data() + i;
+            std::vector<float> near;
+            smoothOver (p, n, shortHalf, near);
+            // The target note per frame: the nearest of the key's; a jump of over a semitone from it changes it at once,
+            // a smaller move (a vibrato's swing) only once another note has been clearly nearer for 20 ms.
+            std::vector<float> target (n);
+            auto current = nearestNote (near[0]);
+            auto nearer = 0;
+            for (size_t k = 0; k < n; ++k)
+            {
+                const auto candidate = nearestNote (near[k]);
+                if (candidate != current && std::abs (p[k] - current) > 1.0f)
+                    current = nearestNote (p[k]), nearer = 0;
+                else if (candidate != current && std::abs (near[k] - candidate) + 0.2f < std::abs (near[k] - current))
+                {
+                    if (++nearer >= settle)
+                        current = candidate, nearer = 0;
+                }
+                else
+                    nearer = 0;
+                target[k] = current;
+            }
+            auto change = 0.0f;
+            for (size_t from = 0; from < n;)
+            {
+                auto to = from;
+                while (to < n && target[to] == target[from])
+                    ++to;
+                std::vector<float> centre;
+                smoothOver (p + from, to - from, longHalf, centre);
+                for (auto k = from; k < to; ++k)
+                {
+                    const auto note = target[k];
+                    // FLEX-TUNE: corrected fully near the note, less and less further off.
+                    auto weight = 1.0f;
+                    if (flex > 0.0f)
+                    {
+                        const auto zone = 0.6f - 0.4f * flex;   // (semitones: 0.6 at a touch of flex, 0.2 at all of it)
+                        weight = juce::jlimit (0.0f, 1.0f, (zone - std::abs (centre[k - from] - note)) / (zone * 0.5f));
+                    }
+                    // NATURAL VIBRATO first: the wobble round the note's own smoothed line scaled, as if sung so (a fast
+                    // retune then flattens it all the same; a slow one keeps it at its new size).
+                    auto wobble = 0.0f;
+                    if (std::abs (vibratoGain - 1.0f) > 1.0e-4f)
+                        wobble = (vibratoGain - 1.0f) * juce::jlimit (-1.0f, 1.0f, p[k] - centre[k - from]);
+                    const auto wanted = (note - (p[k] + wobble)) * weight;
+                    const auto held = (double) (k - from) * hop;
+                    const auto sustain = (float) juce::jlimit (0.0, 1.0, (held - 0.15) / 0.25);
+                    const auto glide = tau * (1.0 + 4.0 * humanize * sustain);
+                    if (k == 0 || glide <= 0.0)
+                        change = wanted;   // (a phrase's first note lands on its note)
+                    else
+                        change += (wanted - change) * (float) (1.0 - std::exp (-hop / glide));
+                    auto total = change + wobble;
+                    if (std::abs (total) < 2.0e-4f)
+                        total = 2.0e-4f;   // (still inside a corrected stretch: the regions stay whole)
+                    out[i + k] = total;
+                }
+                from = to;
+            }
+            i = end;
         }
         return out;
     }
