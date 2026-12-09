@@ -40,5 +40,11 @@ namespace pr7s
     ConvertedNotes convertNotes (const std::vector<Note>& notes, const std::vector<int>& which,
                                  double partStart, double value, NoteConvert mode);
 
-    const char* noteConvertName (NoteConvert);   // "CHOP INTO", "SET LENGTHS TO", "SNAP STARTS AND LENGTHS TO"
+    const char* noteConvertName (NoteConvert);
+
+    // (0.329.0, the owner asked: a musician's MIDI played at 200 BPM into a song at 100) The chosen notes
+    // (empty: all) played `factor` times as long: each start moved from the earliest chosen note's start by
+    // `factor` times its distance, each length times `factor` (0.5 = double speed, 2 = half speed). Pitches and
+    // velocities untouched; the notes keep their places in the list.
+    ConvertedNotes speedNotes (const std::vector<Note>& notes, const std::vector<int>& which, double factor);   // "CHOP INTO", "SET LENGTHS TO", "SNAP STARTS AND LENGTHS TO"
 }

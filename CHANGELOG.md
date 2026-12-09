@@ -2,6 +2,15 @@
 
 Each version's notes appear on its GitHub Release page.
 
+## 0.329.0
+
+- **Double Speed and Half Speed for MIDI.** If a musician recorded his MIDI with his song set to 200 BPM and yours is at 100, his parts land in your song at half speed. Right-click one of his parts (or several selected ones) and choose **Speed > Double Speed From Bar 1 (Recorded at Twice the Tempo)**. Each part plays in half as many beats, so at your 100 BPM it sounds the way he played it. Its start moves too, so a part that began at bar 9 of his song now begins at bar 5 of yours, lined up with the rest. Pitches, velocities and pitch bends don't change. One undo step.
+  - **Speed > Double Speed (Half as Long)** and **Half Speed (Twice as Long)** do the same but keep the first selected part where it starts (the others keep their distance from it, scaled).
+  - **Half Speed From Bar 1 (Recorded at Half the Tempo)** is the other way round: for MIDI recorded at 50 BPM into a song at 100.
+  - In the MIDI editor, **CONVERT > Speed** does it to the selected notes, counted from the first of them; the part grows to the next bar line if they run past its end. With no notes selected it does the whole part.
+  - In KEYS (MIDI category): **Double Speed (Half as Long)** and **Half Speed (Twice as Long)**, with no keys given, for the Stream Deck. They work on the MIDI editor's selected notes, else the parts selected in the arrangement, else the whole part open in the MIDI editor.
+  - Audio clips and frozen tracks are left alone (time-stretch audio with the SELECT tool's Time Stretch sizing).
+
 ## 0.328.0
 
 - **AUTO KEY in ORACLE: set a key and the whole vocal fits into it**, the way Auto-Tune Pro's automatic mode works, instead of moving notes one by one. Turn on AUTO KEY at the top of ORACLE's panel (it finds the notes first if they haven't been found). Every note is pulled onto the nearest note of the key while it plays. Nothing is moved by hand, and the take itself is never changed.

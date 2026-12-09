@@ -133,6 +133,9 @@ void MainView::registerCommands()
     add ("MIDI.VelocityMid", "MIDI", "Random Velocities: Mid", { key ('N', alt) });
     add ("MIDI.VelocityHigh", "MIDI", "Random Velocities: High", { key ('M', alt) });
     add ("MIDI.Humanize", "MIDI", "Humanize", { key ('H', alt) });   // (0.20.1: the editor's selected notes, else the selected parts)
+    // (0.329.0) Double / Half Speed: the MIDI editor's selected notes, else the parts selected in the arrangement.
+    add ("MIDI.DoubleSpeed", "MIDI", "Double Speed (Half as Long)", {}, [this] { changeSpeed (0.5); });
+    add ("MIDI.HalfSpeed", "MIDI", "Half Speed (Twice as Long)", {}, [this] { changeSpeed (2.0); });
     add ("MIDI.SoloEditor", "MIDI", "Solo Editor", {}, [this] { keyEditor.setSoloEditor (! keyEditor.isSoloEditorOn()); });   // (0.78.0)
     // (0.275.0, the owner asked) CONVERT's every choice, for the Stream Deck: the MIDI editor's selected notes
     // (none selected: the whole part), only while the editor is open. Ids "MIDI.Convert.Chop.1_8_Dotted".

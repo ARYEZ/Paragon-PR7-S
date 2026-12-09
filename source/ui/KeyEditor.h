@@ -113,6 +113,10 @@ public:
     // notes selected after. False when there's no part, no note, or nothing changed.
     bool convertSelected (pr7s::NoteConvert mode, double beats);
     void showConvertMenu();
+    // (0.329.0) Double / Half Speed: the selected notes (none: the whole part) twice as fast (0.5) or half as
+    // fast (2): Studio::changeNoteSpeed. One undo step; false if nothing changed.
+    bool changeSpeed (double factor);
+    static constexpr int speedItems = 100;   // menu ids: speedItems (double), speedItems + 1 (half)
     juce::TextButton& getConvertKey() noexcept { return convertKey; }
     static constexpr int convertItems = 1000;   // menu ids: convertItems x (mode + 1) + value index
 

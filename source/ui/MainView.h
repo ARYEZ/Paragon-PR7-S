@@ -325,6 +325,8 @@ public:
     // keys: Home is the owner's Go to Start; set them in KEYS.)
     void selectTopTrack();
     void selectBottomTrack();
+    // (0.329.0) Double / Half Speed: the MIDI editor's selected notes, else the arrangement's selected parts.
+    bool changeSpeed (double factor);
     juce::TextButton& getSnapButton() noexcept { return snapButton; }
     juce::TextButton& getQuantizeButton() noexcept { return quantizeButton; }
 

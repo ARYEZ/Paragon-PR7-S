@@ -611,6 +611,15 @@ void MainView::selectTopTrack()
         studio.selectTrack (shown.front());
 }
 
+bool MainView::changeSpeed (double factor)
+{
+    if (isKeyEditorOpen() && ! keyEditor.getSelectedNotes().empty())
+        return keyEditor.changeSpeed (factor);
+    if (const auto parts = arrange.getSelectedParts(); ! parts.empty())
+        return studio.changePartSpeed (parts, factor, false);
+    return isKeyEditorOpen() && keyEditor.changeSpeed (factor);
+}
+
 void MainView::selectBottomTrack()
 {
     const auto shown = studio.getShownTracks();

@@ -137,4 +137,29 @@ namespace pr7s
                 out.selected.push_back ((int) i);
         return out;
     }
+
+    ConvertedNotes speedNotes (const std::vector<Note>& notes, const std::vector<int>& which, double factor)
+    {
+        ConvertedNotes out { notes, {} };
+        for (const auto i : which)
+            if (juce::isPositiveAndBelow (i, (int) notes.size()))
+                out.selected.push_back (i);
+        if (which.empty())
+            for (int i = 0; i < (int) notes.size(); ++i)
+                out.selected.push_back (i);
+        std::sort (out.selected.begin(), out.selected.end());
+        out.selected.erase (std::unique (out.selected.begin(), out.selected.end()), out.selected.end());
+        if (out.selected.empty() || factor <= 0.0)
+            return out;
+        auto anchor = notes[(size_t) out.selected.front()].start;
+        for (const auto i : out.selected)
+            anchor = juce::jmin (anchor, notes[(size_t) i].start);
+        for (const auto i : out.selected)
+        {
+            auto& n = out.notes[(size_t) i];
+            n.start = anchor + (n.start - anchor) * factor;
+            n.length *= factor;
+        }
+        return out;
+    }
 }

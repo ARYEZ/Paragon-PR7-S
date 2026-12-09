@@ -1206,6 +1206,21 @@ bool KeyEditor::convertSelected (pr7s::NoteConvert mode, double beats)
     return true;
 }
 
+bool KeyEditor::changeSpeed (double factor)
+{
+    if (getPart() == nullptr)
+        return false;
+    std::vector<int> nowSelected;
+    if (! studio.changeNoteSpeed (partId, selected, factor, nowSelected))
+        return false;
+    if (const auto* part = getPart())
+        knownNotes = part->notes;
+    selectNotes (selected.empty() ? std::vector<int> {} : nowSelected);
+    refreshPanel();
+    repaint();
+    return true;
+}
+
 void KeyEditor::showConvertMenu()
 {
     const auto& values = pr7s::noteValues();
@@ -1229,9 +1244,20 @@ void KeyEditor::showConvertMenu()
         const juce::String names[] = { "Chop Into Repeated Notes", "Set Every Length To", "Snap Starts and Lengths To" };
         menu.addSubMenu (names[(int) mode], sub, getPart() != nullptr);
     }
+    {
+        juce::PopupMenu speed;
+        speed.addItem (speedItems, "Double Speed (Half as Long)");
+        speed.addItem (speedItems + 1, "Half Speed (Twice as Long)");
+        menu.addSubMenu ("Speed", speed, getPart() != nullptr && ! getPart()->notes.empty());
+    }
     menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (convertKey),
                         [safe = juce::Component::SafePointer<KeyEditor> (this)] (int chosen)
                         {
+                            if (safe != nullptr && (chosen == speedItems || chosen == speedItems + 1))
+                            {
+                                safe->changeSpeed (chosen == speedItems ? 0.5 : 2.0);
+                                return;
+                            }
                             if (safe == nullptr || chosen < convertItems)
                                 return;
                             const auto mode = chosen / convertItems - 1, v = chosen % convertItems;

@@ -10,6 +10,7 @@
 #include "Controllers.h"
 #include "Stretch.h"
 #include "Warp.h"
+#include "NoteValues.h"
 
 #include <map>
 #include <set>
@@ -3637,6 +3638,79 @@ namespace pr7s
     }
 
     //==========================================================================
+    bool Studio::changePartSpeed (const std::vector<int>& partIds, double factor, bool fromSongStart)
+    {
+        if (factor <= 0.0 || partIds.empty())
+            return false;
+        auto chosen = [&] (const Track& track, const Part& part)
+        {
+            return ! track.frozen && ! track.isChannel() && ! part.isAudio()
+                   && std::find (partIds.begin(), partIds.end(), part.id) != partIds.end();
+        };
+        auto anchor = -1.0;
+        for (const auto& track : project.tracks)
+            for (const auto& part : std::as_const (track).parts)
+                if (chosen (track, part))
+                    anchor = anchor < 0.0 ? part.start : juce::jmin (anchor, part.start);
+        if (anchor < 0.0)
+            return false;
+        if (fromSongStart)
+            anchor = 0.0;
+        const auto tempo = project.tempoMap();
+        auto any = false;
+        for (auto& track : project.tracks)
+        {
+            if (std::none_of (std::as_const (track).parts.begin(), std::as_const (track).parts.end(),
+                              [&] (const Part& p) { return chosen (track, p); }))
+                continue;
+            for (auto& part : track.parts)
+            {
+                if (! chosen (track, part))
+                    continue;
+                const auto old = part;
+                stretchPartTo (part, anchor + (part.start - anchor) * factor, part.length * factor, tempo);
+                any = any || ! (part == old);
+            }
+        }
+        if (! any)
+            return false;
+        partsOnlyAsked = true;
+        changed();
+        return true;
+    }
+
+    bool Studio::changeNoteSpeed (int partId, const std::vector<int>& noteIndices, double factor, std::vector<int>& selection)
+    {
+        const auto [track, index] = findPartById (partId);
+        if (track == nullptr || track->frozen || factor <= 0.0)
+            return false;
+        const auto& old = std::as_const (*track).parts[(size_t) index];
+        if (old.isAudio() || old.notes.empty())
+            return false;
+        if (noteIndices.empty())
+        {
+            selection.clear();
+            for (int i = 0; i < (int) old.notes.size(); ++i)
+                selection.push_back (i);
+            return changePartSpeed ({ partId }, factor, false);
+        }
+        auto result = speedNotes (old.notes, noteIndices, factor);
+        selection = result.selected;
+        if (result.notes == old.notes)
+            return false;
+        auto part = old;
+        part.notes = std::move (result.notes);
+        auto lastEnd = 0.0;
+        for (const auto& n : part.notes)
+            lastEnd = juce::jmax (lastEnd, n.start + n.length);
+        if (lastEnd > part.length + 1.0e-9)
+            part.length = juce::jmax (part.length, project.nextBarAfter (part.start + lastEnd - 0.001) - part.start);
+        track->parts[(size_t) index] = std::move (part);
+        partsOnlyAsked = true;
+        changed();
+        return true;
+    }
+
     bool Studio::sizeParts (const std::vector<int>& partIds, int leadId, double newStart, double newLength, Sizing sizing)
     {
         if (sizing == Sizing::normal)

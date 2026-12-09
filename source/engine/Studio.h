@@ -865,6 +865,17 @@ namespace pr7s
         // edge that stays; an audio clip not warped before is given `getDefaultStretchMode()`. One undo step;
         // false if nothing changed (or `normal`: the arrangement trims as it always did).
         bool sizeParts (const std::vector<int>& partIds, int leadId, double newStart, double newLength, Sizing);
+        // (0.329.0, the owner asked) Half Speed / Double Speed: the MIDI parts with these ids (audio and frozen
+        // tracks left alone) played `factor` times as long (0.5 = double speed, 2 = half speed): each part's
+        // notes, controllers and length scaled (as Sizing Applies Time Stretch), and its start moved by
+        // `factor` times its distance from the earliest chosen part's start, or from the song's start when
+        // `fromSongStart` (a file played at 200 BPM into a song at 100: Double Speed from bar 1 puts every part
+        // where it belongs). One undo step; false if nothing changed.
+        bool changePartSpeed (const std::vector<int>& partIds, double factor, bool fromSongStart);
+        // The same for some notes of one part (empty: all its notes, then the part itself as above): the notes
+        // from the earliest chosen one's start. The part grows to the bar line after the last note when a
+        // note would end past it. One undo step; `selection` gets the chosen notes' indices afterwards.
+        bool changeNoteSpeed (int partId, const std::vector<int>& noteIndices, double factor, std::vector<int>& selection);
         // How the selected clips' audio is stretched (StretchModes); one undo step (none for clips already so).
         bool setStretchMode (const std::vector<int>& partIds, int mode);
         int getDefaultStretchMode() const;   // for clips stretched from now on (settings "stretchModeDefault")

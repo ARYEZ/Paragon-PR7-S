@@ -3464,6 +3464,17 @@ void ArrangeView::showPartMenu (int trackId, int index)
     menu.addItem (4, part.muted ? "Unmute" : "Mute");
     menu.addItem (5, "Split at the playhead (Alt+X)", at > part.start && at < part.end());
     menu.addItem (6, "Glue to the next part");
+    {
+        // (0.329.0, the owner asked) Half / Double Speed: MIDI parts played twice as fast or half as fast.
+        juce::PopupMenu speed;
+        speed.addSectionHeader (several ? "THE MIDI PARTS SELECTED" : "THIS PART");
+        speed.addItem (170, "Double Speed (Half as Long)");
+        speed.addItem (171, "Half Speed (Twice as Long)");
+        speed.addSectionHeader ("POSITIONS COUNTED FROM BAR 1");
+        speed.addItem (172, "Double Speed From Bar 1 (Recorded at Twice the Tempo)");
+        speed.addItem (173, "Half Speed From Bar 1 (Recorded at Half the Tempo)");
+        menu.addSubMenu ("Speed", speed, ! isAudioTrack (trackId));
+    }
     menu.addSeparator();
     menu.addItem (7, "Render in Place...");
     menu.addItem (8, "Render in Place (as last time)");
@@ -3664,6 +3675,11 @@ void ArrangeView::showPartMenu (int trackId, int index)
         {
             if (onTempoDetection)
                 onTempoDetection (partId);
+            return;
+        }
+        if (chosen >= 170 && chosen <= 173)
+        {
+            studio.changePartSpeed (ids.empty() ? std::vector<int> { partId } : ids, chosen % 2 == 0 ? 0.5 : 2.0, chosen >= 172);
             return;
         }
         if (chosen == 126)
