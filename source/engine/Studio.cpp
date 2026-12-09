@@ -239,7 +239,18 @@ namespace pr7s
         return settings != nullptr ? settings->getBoolValue ("oracleVoiceEngine", true) : voiceEngineHere;
     }
 
-    bool Studio::isVoiceEngineDownloaded() const { return isVoiceEngineAvailable (getStemModelFolder()); }
+    bool Studio::isVoiceEngineDownloaded() const
+    {
+        // (0.330.0) Looked at on the disk at most once a second: ORACLE's signature asks for it per recording on
+        // every edit. A download or a change of folder looks again at once.
+        const auto now = juce::Time::getMillisecondCounter();
+        if (voiceModelLookedAt.load() == 0 || now - voiceModelLookedAt.load() > 1000u)
+        {
+            voiceModelThere = isVoiceEngineAvailable (getStemModelFolder());
+            voiceModelLookedAt = juce::jmax (1u, now);
+        }
+        return voiceModelThere.load();
+    }
 
     void Studio::forgetHeardCopies()
     {
@@ -647,14 +658,32 @@ namespace pr7s
 
     // The lanes and their points as they were; which are shown, and the R and
     // W, stay as they are now (how the screen is, not the song).
-    void Studio::restoreLanes (LaneList& lanes, const std::vector<AutomationLane>& then)
+    void Studio::restoreLanes (LaneList& lanes, const LaneList& then)
     {
-        auto restored = then;
-        for (auto& lane : restored)
-            for (const auto& now : lanes)
-                if (now.sameControl (lane))
-                    lane.shown = now.shown;
-        lanes = std::move (restored);
+        // (0.330.0) The step's lanes shared, not copied (it copied them all, and walking the lanes non-const
+        // copied them again): only a lane whose shown differs is written, which copies the list once.
+        if (lanes.sharesWith (then))
+            return;
+        const auto& now = std::as_const (lanes).get();
+        std::vector<bool> shown;
+        shown.reserve (then.size());
+        auto differs = false;
+        for (const auto& lane : then)
+        {
+            auto s = lane.shown;
+            for (const auto& n : now)
+                if (n.sameControl (lane))
+                    s = n.shown;
+            differs = differs || s != lane.shown;
+            shown.push_back (s);
+        }
+        lanes = then;
+        if (differs)
+        {
+            auto& edited = lanes.edit();
+            for (size_t i = 0; i < edited.size(); ++i)
+                edited[i].shown = shown[i];
+        }
     }
 
     void Studio::restore (const Project& state)

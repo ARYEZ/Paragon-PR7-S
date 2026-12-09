@@ -1023,10 +1023,11 @@ namespace pr7s
             {
                 auto* f = e->createNewChildElement ("File");
                 f->setAttribute ("name", file);
+                Children kids { *f };   // (0.330.0: in order, without walking the list for every child)
                 for (const auto a : edits.added)
-                    f->createNewChildElement ("Added")->setAttribute ("seconds", a);
+                    kids.createNewChildElement ("Added")->setAttribute ("seconds", a);
                 for (const auto r : edits.removed)
-                    f->createNewChildElement ("Removed")->setAttribute ("seconds", r);
+                    kids.createNewChildElement ("Removed")->setAttribute ("seconds", r);
             }
         }
         for (const auto& [file, vari] : variAudio)
@@ -1038,9 +1039,10 @@ namespace pr7s
                 e->setAttribute ("bypass", true);
             if (std::abs (vari.breathDb) > 1.0e-3f) e->setAttribute ("breath", (double) vari.breathDb);      // (0.315.0)
             if (std::abs (vari.sibilantDb) > 1.0e-3f) e->setAttribute ("sibilant", (double) vari.sibilantDb);
+            Children kids { *e };   // (0.330.0: thousands of segments written in order without walking the list each time)
             if (vari.autoKey != Project::VariAudio::AutoKey {})   // (0.328.0)
             {
-                auto* a = e->createNewChildElement ("AutoKey");
+                auto* a = kids.createNewChildElement ("AutoKey");
                 a->setAttribute ("on", vari.autoKey.on);
                 a->setAttribute ("key", vari.autoKey.key);
                 a->setAttribute ("retune", (double) vari.autoKey.retuneMs);
@@ -1050,7 +1052,7 @@ namespace pr7s
             }
             for (const auto& seg : vari.segments)
             {
-                auto* s = e->createNewChildElement ("Segment");
+                auto* s = kids.createNewChildElement ("Segment");
                 // (0.35.0) Every digit: the times come back exactly as they were.
                 s->setAttribute ("start", juce::String (seg.start, 17));
                 s->setAttribute ("end", juce::String (seg.end, 17));

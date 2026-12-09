@@ -2088,7 +2088,16 @@ void KeyEditor::mouseDrag (const juce::MouseEvent& event)
             const auto end = free ? beatForX (point.x) : std::ceil (beatForX (point.x) / grid - 1.0e-9) * grid;
             n.length = juce::jmax (free ? finest : grid, end - start);
             refreshPanel();
-            repaint();
+            {
+                // (0.330.0) Only the stretch the drawn note covers (now and the step before) and the info line:
+                // it redrew the whole editor on every mouse move.
+                const auto margin = 24.0f + glowReach;
+                const auto left = (int) std::floor (xForBeat (start) - margin), right = (int) std::ceil (xForBeat (start + n.length) + margin);
+                const juce::Rectangle<int> band (left, 0, juce::jmax (1, right - left), getHeight());
+                repaint (notesBand.isEmpty() ? band : band.getUnion (notesBand));
+                notesBand = band;
+                repaint (0, 0, getWidth(), infoHeight);
+            }
             return;
         }
 

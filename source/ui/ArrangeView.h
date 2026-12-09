@@ -562,6 +562,12 @@ public:
     void repaint (juce::Rectangle<int>);
     void repaintDragBand();          // (0.307.0) a part drag's step: only the stretch it covers
     juce::Rectangle<int> dragBand;
+    // (0.330.0) An automation drag's step: the lane and the band / line preview, old and new.
+    void repaintAutomationDrag (juce::Rectangle<float> lane);
+    juce::Rectangle<int> automationDragArea;
+    int automationRepaints = 0;   // (tests)
+    int getAutomationRepaints() const noexcept { return automationRepaints; }
+    juce::Rectangle<int> getAutomationDragArea() const noexcept { return automationDragArea; }
     bool isScrollCacheActive() const;
     void setScrollCacheForTests (std::optional<bool> on) { scrollCacheForced = on; }
     int getScrollCacheColumnsDrawn() const noexcept { return cacheColumnsDrawn; }   // (tests) screen columns drawn last paint

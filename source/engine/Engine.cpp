@@ -904,6 +904,9 @@ namespace pr7s
             fastest = juce::jmax (fastest, e.bpm);
         const auto blockBeats = juce::jmax (1.0e-3, (double) maxBlockSize / juce::jmax (1.0, sampleRate) * juce::jmax (fastest, project.bpm) / 60.0);
         const auto midiRoomFor = [blockBeats] (const std::vector<Event>& events) { return midiRoomOf (events, blockBeats); };
+        // (0.330.0) Each warped recording's stamp asked for once per update (it was asked per clip: every ask
+        // reads the recording's ORACLE signature, which can check the disk and walk the song).
+        std::map<juce::String, juce::uint64> stampsByFile;
         for (const auto& track : project.tracks)
         {
             Prepared p { track.id, {}, {}, sideGains (track, ! track.mute && ! track.disabled && ! soloedOut (track)), {}, {}, {}, false, false, false, {}, {}, {} };
@@ -960,7 +963,12 @@ namespace pr7s
                 };
                 const auto warpedStamp = [&] (const Part& part) -> juce::uint64
                 {
-                    return part.isWarped() && warpSource && soundStamp ? soundStamp (part.audioFile) : 0;
+                    if (! (part.isWarped() && warpSource && soundStamp))
+                        return 0;
+                    auto found = stampsByFile.find (part.audioFile);
+                    if (found == stampsByFile.end())
+                        found = stampsByFile.emplace (part.audioFile, soundStamp (part.audioFile)).first;
+                    return found->second;
                 };
                 // (0.57.2) Built from the same parts, solo lane, auto fades, tempo and rate, the same parts
                 // are heard; if they still play the very same sounds, the same clips would come out: kept
@@ -1196,7 +1204,9 @@ namespace pr7s
         const auto masterLevel = levelOf (project.masterVolumeDb);
         std::vector<LaneState> masterLanes;
         bool masterLanesMix = false;
-        readLanes (project.masterAutomation, project.masterRead, masterLanes, masterLanesMix, masterBus, held, project.automationSettings);
+        bool masterLanesKept = false;   // (0.330.0) the master's lanes as the tracks': not copied when unchanged
+        readLanes (project.masterAutomation, project.masterRead, masterLanes, masterLanesMix, masterBus, held, project.automationSettings,
+                   &masterAutomation, &masterLanesKept);
 
         // (0.190.0) What's worked out from the song made before the lock (the audio thread waits for it):
         // the bars, and the EQ designs that changed (the message thread alone writes the settings read here).
@@ -1215,12 +1225,17 @@ namespace pr7s
                 if (const auto* t = found[i].second; t != nullptr && ! (track->eqSettings == t->eq))
                     designs[i] = designEq (t->eq, sampleRate);
 
+        // (0.330.0) The new settings made outside the lock and swapped in: the old maps freed after it.
+        Settings newSettings { std::move (tempo), tempoVersion, std::move (signatures), project.loopOn,
+                               project.loopStart, juce::jmax (project.loopStart + 0.0625, project.loopEnd), project.click, masterLevel,
+                               project.masterVolumeDb, project.automationSettings.virginTerritory };
         const juce::ScopedLock sl (lock);
-        settings = { std::move (tempo), tempoVersion, std::move (signatures), project.loopOn,
-                     project.loopStart, juce::jmax (project.loopStart + 0.0625, project.loopEnd), project.click, masterLevel,
-                     project.masterVolumeDb, project.automationSettings.virginTerritory };
-        keepApplied (masterLanes, masterAutomation);
-        std::swap (masterAutomation, masterLanes);
+        std::swap (settings, newSettings);
+        if (! masterLanesKept)
+        {
+            keepApplied (masterLanes, masterAutomation);
+            std::swap (masterAutomation, masterLanes);
+        }
         std::swap (liveChords, chordBits);   // (the old list goes out with `chordBits`)
         liveFollowMode = liveMode;
         liveFollowTrack = liveModeTrack;

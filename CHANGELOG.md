@@ -2,6 +2,18 @@
 
 Each version's notes appear on its GitHub Release page.
 
+## 0.330.0
+
+A speed pass over the whole studio (three reviews: the audio engine, the studio's own work between your clicks, and the screen). Nothing you hear or see changes; less work is done to get there.
+
+- **Edits on songs with ORACLE-edited vocals:** every edit checked each edited recording once per clip (a comped vocal of 200 clips: 200 disk checks and 200 walks through the song). Now once per recording, and the AI voice model's file is looked for on the disk at most once a second.
+- **Undo and redo:** they copied all of the song's automation twice on every step. The step's automation is now shared, copied only when a lane's shown state differs.
+- **The master's automation** is no longer copied on every edit when it hasn't changed (the tracks' already weren't), and the old tempo and bar maps are freed after the audio engine is let go, not while it waits.
+- **Dragging** on the tempo row, with DRAW / MUTE / ZOOM boxes, on automation lanes and drawing a note in the MIDI editor: only the strip being changed is drawn again (each mouse move redrew the whole arrangement or editor).
+- **ORACLE:** moving the mouse over the segments redraws only the segment strips (it redrew the whole editor), its drawing does only the part asked for, and its tempo is no longer worked out again for every segment drawn.
+- **The MediaBay** redraws its header only when its words change while scanning (it was 20 times a second).
+- **Saving** a song with ORACLE edits writes its segments in one pass (thousands of segments took a walk through the list for each one).
+
 ## 0.329.0
 
 - **Double Speed and Half Speed for MIDI.** If a musician recorded his MIDI with his song set to 200 BPM and yours is at 100, his parts land in your song at half speed. Right-click one of his parts (or several selected ones) and choose **Speed > Double Speed From Bar 1 (Recorded at Twice the Tempo)**. Each part plays in half as many beats, so at your 100 BPM it sounds the way he played it. Its start moves too, so a part that began at bar 9 of his song now begins at bar 5 of yours, lined up with the rest. Pitches, velocities and pitch bends don't change. One undo step.

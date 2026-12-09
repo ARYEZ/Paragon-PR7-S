@@ -2332,6 +2332,7 @@ void ArrangeView::mouseDrag (const juce::MouseEvent& event)
         if (event.getDistanceFromDragStart() > 3)
             dragMoved = true;
         const auto from = event.mouseDownPosition;
+        const auto bandBefore = toolBand;   // (0.330.0: only the old and new band redrawn)
         if (drag == Drag::muteBand)
             toolBand = juce::Rectangle<float> (from, event.position);
         else
@@ -2352,7 +2353,11 @@ void ArrangeView::mouseDrag (const juce::MouseEvent& event)
             toolBand = drag == Drag::newPart ? juce::Rectangle<float> (x1, trackTop (newPartTrack) + 3.0f, x2 - x1, (float) timeline.trackRowHeight() - 6.0f)
                                              : juce::Rectangle<float> (x1, (float) Timeline::rulerHeight, x2 - x1, (float) getHeight());
         }
-        repaint();
+        if (toolBand != bandBefore)
+        {
+            const auto both = (bandBefore.isEmpty() ? toolBand : bandBefore.getUnion (toolBand)).expanded (4.0f);
+            repaint (both.getSmallestIntegerContainer().getIntersection (getLocalBounds()));
+        }
         return;
     }
     const auto& project = studio.getProject();
@@ -4324,13 +4329,30 @@ void ArrangeView::automationDrag (const juce::MouseEvent& event)
             if (juce::isPositiveAndBelow (i, (int) workingPoints.size()))
                 workingPoints[(size_t) i].value = juce::jlimit (0.0f, 1.0f, originalPoints[(size_t) i].value * factor);
     }
-    repaint();
+    repaintAutomationDrag (area);
+}
+
+void ArrangeView::repaintAutomationDrag (juce::Rectangle<float> lane)
+{
+    // Everything an automation drag draws stays in its lane (points are clamped to it; the glow, the
+    // handle box and the bend handle reach a few pixels past), except the select box and LINE's preview,
+    // which follow the mouse. The old area and the new one, so what the last step drew goes too.
+    auto now = lane.expanded (0.0f, 14.0f);
+    if (drag == Drag::band && ! pointBand.isEmpty())
+        now = now.getUnion (pointBand.expanded (4.0f));
+    if (drag == Drag::linePoints)
+        now = now.getUnion (juce::Rectangle<float> (pointDownAt, lineEnd).expanded (14.0f));
+    const auto area = now.getSmallestIntegerContainer().getIntersection (getLocalBounds());
+    ++automationRepaints;
+    repaint (automationDragArea.isEmpty() ? area : area.getUnion (automationDragArea));
+    automationDragArea = area;
 }
 
 void ArrangeView::automationUp()
 {
     const auto finished = drag;
     drag = Drag::none;
+    automationDragArea = {};
     const auto* lane = laneFor (pointSelection.busId, pointSelection.laneIndex);
     if (lane == nullptr)
         return;
@@ -5330,7 +5352,8 @@ void ArrangeView::tempoDrag (const juce::MouseEvent& event)
         std::stable_sort (kept.begin(), kept.end(), [] (const auto& a, const auto& b) { return a.beat < b.beat; });
         tempoWorking = std::move (kept);
     }
-    repaint();
+    // (0.330.0) Only the tempo row is redrawn while dragging on it (it was the whole view each move).
+    repaint (area.expanded (0.0f, 6.0f).getSmallestIntegerContainer().getIntersection (getLocalBounds()));
 }
 
 void ArrangeView::tempoUp()

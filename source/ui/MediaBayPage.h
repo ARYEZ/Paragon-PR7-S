@@ -153,6 +153,8 @@ private:
     mutable juce::String countsKey;
     mutable std::vector<std::vector<std::pair<juce::String, int>>> countsKept;
     juce::StringArray localFavorites;   // (without a settings file: the tests)
+    bool wasScanning = false;     // (0.330.0) the header followed only when these change
+    juce::String shownStatus;
     int scanFrames = 0;
     int scansSeen = 0;   // (0.174.0)
     bool autoPlay = true, cycle = false;

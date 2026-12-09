@@ -150,6 +150,7 @@ public:
     juce::Rectangle<float> getStraightenHandle (int index) const;
     juce::Rectangle<float> getCorrectHandle (int index) const;
     juce::Rectangle<int> getDisplayArea() const;
+    void repaintHover (int index);
     juce::Rectangle<int> getKeyboardArea() const;
     float yForPitch (float pitch) const;
     float pitchForY (float y) const;

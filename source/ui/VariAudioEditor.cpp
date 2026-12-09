@@ -106,6 +106,7 @@ struct VariAudioEditor::VoiceDownload final : private juce::Timer
 VariAudioEditor::VariAudioEditor (pr7s::Studio& s, int part) : studio (s), partId (part)
 {
     setWantsKeyboardFocus (true);
+    setOpaque (true);   // (0.330.0: paint fills it all; nothing behind it is drawn)
     editorScale = pr7s::Key::fromPitchClass (0, false);
     if (auto* settings = studio.getSettings())
     {
@@ -860,7 +861,7 @@ double VariAudioEditor::beatForSeconds (double seconds) const
     const auto* p = part();
     if (p == nullptr)
         return 0.0;
-    return p->start + pr7s::warpBeatAt (*p, seconds, studio.getProject().tempoMap());
+    return p->start + pr7s::warpBeatAt (*p, seconds, studio.getTempoMap());
 }
 
 float VariAudioEditor::xForSeconds (double seconds) const
@@ -962,7 +963,7 @@ double VariAudioEditor::secondsForX (float x) const
     if (p == nullptr)
         return 0.0;
     const auto beat = firstBeat + (x - getDisplayArea().getX()) / pixelsPerBeat - p->start;
-    return pr7s::warpSecondsAt (*p, beat, studio.getProject().tempoMap());
+    return pr7s::warpSecondsAt (*p, beat, studio.getTempoMap());
 }
 
 juce::Colour VariAudioEditor::colourOf (int index) const
@@ -1350,8 +1351,11 @@ void VariAudioEditor::paintDisplay (juce::Graphics& g, juce::Rectangle<int> area
     {
         g.setColour (pearl.withAlpha (0.05f));
         const auto mid = (float) area.getCentreY(), half = area.getHeight() * 0.4f;
-        const auto tempo = studio.getProject().tempoMap();
-        for (auto x = juce::jmax (area.getX(), (int) clipX0); x < juce::jmin (area.getRight(), (int) clipX1); ++x)
+        const auto& tempo = studio.getTempoMap();   // (0.330.0: kept, not made again per paint; only the columns asked for)
+        const auto clip = g.getClipBounds();
+        const auto xFrom = juce::jmax (area.getX(), juce::jmax ((int) clipX0, clip.getX() - 1));
+        const auto xTo = juce::jmin (area.getRight(), juce::jmin ((int) clipX1, clip.getRight() + 1));
+        for (auto x = xFrom; x < xTo; ++x)
         {
             const auto beatA = firstBeat + (x - area.getX()) / pixelsPerBeat - p->start;
             const auto a = pr7s::warpSecondsAt (*p, beatA, tempo), b = pr7s::warpSecondsAt (*p, beatA + 1.0 / pixelsPerBeat, tempo);
@@ -1427,10 +1431,12 @@ void VariAudioEditor::paintDisplay (juce::Graphics& g, juce::Rectangle<int> area
     g.setFont (ParagonLookAndFeel::textFont (13.0f));
     // (0.328.0) AUTO KEY's change, drawn into each curve (the line heard).
     const auto automatic = file().isNotEmpty() ? studio.getAutoKeyCurve (file()) : nullptr;
+    // (0.330.0) Only the segments the redraw reaches (with room for a hovered one's name and smart controls).
+    const auto reach = g.getClipBounds().expanded (200, 0).getIntersection (area).toFloat();
     for (int i = 0; i < (int) segs.size(); ++i)
     {
         const auto r = getSegmentBounds (i);
-        if (r.getRight() < (float) area.getX() || r.getX() > (float) area.getRight())
+        if (r.getRight() < reach.getX() || r.getX() > reach.getRight())
             continue;
         const auto& s = segs[(size_t) i];
         // (0.35.0) Its colour by the scheme chosen; selected: pink (Auto), else its own lit, edged in pearl.
@@ -1796,8 +1802,9 @@ void VariAudioEditor::mouseMove (const juce::MouseEvent& e)
         now = hover;   // (over its controls, some outside it: still that one)
     if (now != hover)
     {
+        repaintHover (hover);
         hover = now;
-        repaint();
+        repaintHover (hover);
     }
     switch (smartControlAt (hover, e.position))
     {
@@ -1815,12 +1822,30 @@ void VariAudioEditor::mouseMove (const juce::MouseEvent& e)
     }
 }
 
+// (0.330.0) A segment's hover look (its name, smart controls) redrawn as a strip down the display over it,
+// not the whole editor on every mouse move.
+void VariAudioEditor::repaintHover (int index)
+{
+    if (index < 0)
+        return;
+    const auto display = getDisplayArea();
+    const auto bounds = getSegmentBounds (index);
+    if (bounds.isEmpty())
+    {
+        repaint (display);
+        return;
+    }
+    const auto strip = juce::Rectangle<int> ((int) std::floor (bounds.getX()) - 80, display.getY(),
+                                             (int) std::ceil (juce::jmax (bounds.getWidth(), 140.0f)) + 160, display.getHeight());
+    repaint (strip.getIntersection (display));
+}
+
 void VariAudioEditor::mouseExit (const juce::MouseEvent&)
 {
     if (hover >= 0)
     {
+        repaintHover (hover);
         hover = -1;
-        repaint();
     }
 }
 

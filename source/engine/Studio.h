@@ -163,7 +163,7 @@ namespace pr7s
         void setVoiceEngine (bool);
         bool isVoiceEngineDownloaded() const;
         bool usesVoiceEngine() const { return getVoiceEngine() && isVoiceEngineDownloaded(); }
-        void noteVoiceEngineDownloaded() { forgetHeardCopies(); changed (false); }   // (ORACLE's download: heard again)
+        void noteVoiceEngineDownloaded() { voiceModelLookedAt = 0; forgetHeardCopies(); changed (false); }   // (ORACLE's download: heard again)
         int getVoiceRegionsSung() const noexcept { return voiceRegionsSung; }   // (for the tests: regions the network sang)
         int getVariRenders() const noexcept { return variRenders; }   // (0.324.0, tests: whole renders of pitch edits)
         // (0.248.0) The CHANNEL STRIP (PR7-C's modules) of a channel or the master (0); none for a folder.
@@ -1117,7 +1117,7 @@ namespace pr7s
         std::vector<int> stemsToMidi (int folderId, juce::String& error);
         // The pitch range ORACLE reads a recording over (before it first reads it; again: read again).
         void setPitchRange (const juce::String& file, float lowestHz, float highestHz);
-        void setStemModelFolderForTests (const juce::File& f) { stemModelFolderForTests = f; }
+        void setStemModelFolderForTests (const juce::File& f) { stemModelFolderForTests = f; voiceModelLookedAt = 0; }
         // A part as a file for another program (0.53.1, drag out): a MIDI part as "<track> - <part>.mid"
         // (DragOut.h's makePartMidiFile), an audio event as "<track> - <part> <tempo> BPM.wav": what it
         // plays (offset, length, warping, its volume and fades, the auto fades; not the track's fader or
@@ -2189,7 +2189,7 @@ namespace pr7s
         void restore (const Project&);
         void joinFolderGroup (Track&);    // (0.50.0)
         void leaveFolderGroup (Track&);
-        static void restoreLanes (LaneList& lanes, const std::vector<AutomationLane>& then);
+        static void restoreLanes (LaneList& lanes, const LaneList& then);
         void updateLiveTrack();
         void finishRecording();
         void finishAudioRecording();
@@ -2463,6 +2463,8 @@ namespace pr7s
         std::atomic<double> renderDone { 0.0 };   // written by the render's thread
         std::atomic<bool> renderCancelled { false };
         juce::File stemModelFolderForTests;
+        mutable std::atomic<juce::uint32> voiceModelLookedAt { 0 };   // (0.330.0) when the voice model was last looked for
+        mutable std::atomic<bool> voiceModelThere { false };
         juce::String progressWhat;
         std::optional<double> latencyOverride;
 

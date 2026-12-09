@@ -1702,8 +1702,15 @@ void MediaBayPage::timerCallback()
     const auto playing = studio.isMediaPreviewing();
     if (! isShowing())
         return;   // (0.191.0: hidden, the search and the scans followed, nothing drawn)
-    if ((playKey.getButtonText() == "STOP") != playing || database.isScanning())
+    // (0.330.0) While scanning: the header redrawn only when its words change (it was 20 times a second).
+    const auto scanning = database.isScanning();
+    if ((playKey.getButtonText() == "STOP") != playing || scanning != wasScanning
+        || (scanning && getStatusText() != shownStatus))
+    {
+        wasScanning = scanning;
+        shownStatus = getStatusText();
         refreshKeys();
+    }
     if (playing)
         repaint (waveArea.expanded (2));
 }
