@@ -1094,8 +1094,10 @@ namespace Windows
 
     void Instrument::timerCallback()
     {
-        // Above the studio while it's in front; an ordinary window when another program is.
-        const auto front = juce::Process::isForegroundProcess();
+        // Above the studio while it's in front; an ordinary window when another program is, or while a question
+        // or progress box is up (0.331.0: the box always shows over it, and a click there reaches the box).
+        const auto front = wantsOnTop (juce::Process::isForegroundProcess(),
+                                       juce::ModalComponentManager::getInstance()->getNumModalComponents() > 0);
         if (isAlwaysOnTop() != front)
             setAlwaysOnTop (front);
     }

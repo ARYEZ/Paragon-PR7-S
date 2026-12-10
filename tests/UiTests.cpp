@@ -3416,6 +3416,24 @@ TEST_CASE ("0.57.4: question boxes have see-through corners and no square shadow
     juce::LookAndFeel::setDefaultLookAndFeel (nullptr);
 }
 
+TEST_CASE ("0.331.0: question boxes sit over plug-in windows; plug-in windows step down while a box waits", "[ui]")
+{
+    ParagonLookAndFeel lookAndFeel;
+    juce::LookAndFeel::setDefaultLookAndFeel (&lookAndFeel);
+    {
+        FamilyAlertWindow box ("Save the song?", "This song has changes that aren't saved.");
+        CHECK (box.isAlwaysOnTop());
+        std::unique_ptr<juce::AlertWindow> own (lookAndFeel.createAlertWindow ("Save the song?", "Changes.", "Save", "Don't save", "Cancel",
+                                                                              juce::MessageBoxIconType::QuestionIcon, 3, nullptr));
+        REQUIRE (own != nullptr);
+        CHECK (own->isAlwaysOnTop());
+    }
+    juce::LookAndFeel::setDefaultLookAndFeel (nullptr);
+    CHECK (Windows::Instrument::wantsOnTop (true, false));
+    CHECK_FALSE (Windows::Instrument::wantsOnTop (true, true));
+    CHECK_FALSE (Windows::Instrument::wantsOnTop (false, false));
+}
+
 TEST_CASE ("0.70.0: a track chosen anywhere is shown in the track list and the mixer; Top / Bottom", "[ui][tracks]")
 {
     Finish::set (Finish::Type::pearlWhite, false);

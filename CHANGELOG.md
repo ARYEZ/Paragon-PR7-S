@@ -2,7 +2,14 @@
 
 Each version's notes appear on its GitHub Release page.
 
-## 0.330.0
+## 0.331.0
+
+**Closing no longer seems to freeze behind a plug-in window.** Your log showed the studio didn't hang while closing: it never started closing. The song had unsaved changes, so the X asked "Save the song?", but that question opened underneath the PR7-K window you had open. Plug-in windows are kept above the studio so they don't vanish behind it, and that put PR7-K over the question too. The studio was waiting for an answer you couldn't see, and every click went to the hidden question, so it looked frozen.
+
+- Question boxes (Save the song?, and every other question or message) now always open above every window, plug-in windows included.
+- While a question or progress box is waiting, plug-in windows stop staying on top, so a click anywhere brings the box forward.
+
+
 
 A speed pass over the whole studio (three reviews: the audio engine, the studio's own work between your clicks, and the screen). Nothing you hear or see changes; less work is done to get there.
 

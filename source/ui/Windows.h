@@ -31,6 +31,9 @@ namespace Windows
         void closeButtonPressed() override;
         void moved() override;
         static juce::String placeKey (const juce::String& pluginName) { return "pluginWindow." + pluginName; }
+        // (0.331.0, the owner's close that seemed to hang: the Save question sat under a plug-in window kept above
+        // the studio) Above the studio only while the studio is in front and no box is waiting for an answer.
+        static bool wantsOnTop (bool studioInFront, bool boxShown) { return studioInFront && ! boxShown; }
         bool keyPressed (const juce::KeyPress&) override;
         std::function<void()> onClose;
         std::function<bool (const juce::KeyPress&)> onKey;

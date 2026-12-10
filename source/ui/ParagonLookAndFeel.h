@@ -54,6 +54,9 @@ public:
         // (JUCE's own shadow is drawn round the window's square: off, as the progress box has none.)
         box.setDropShadowEnabled (false);
         box.setOpaque (false);
+        // (0.331.0) Over every window of the studio's, plug-in windows too: a question hidden under one made a close
+        // look frozen (the owner's log: the Save question waiting, nothing to click).
+        box.setAlwaysOnTop (true);
         box.addToDesktop();   // (again: a window's see-through is set as it goes on the desktop)
         useChosenDrawing (box);
     }
