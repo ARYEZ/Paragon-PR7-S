@@ -2,6 +2,14 @@
 
 Each version's notes appear on its GitHub Release page.
 
+## 0.333.0
+
+**LINK TEMPO now changes the loop you put in the song, not only what you hear in the MediaBay.** Until now LINK TEMPO stretched the preview only: a loop dragged into the song (or placed with USE IT or a double-click) played at its own tempo, so a 120 BPM loop in a 100 BPM song came out the same with LINK TEMPO on or off.
+
+With LINK TEMPO on, a loop placed from the MediaBay or the Media rack is now warped to the song: it fills as many beats as it holds (a two-bar loop at 120 fills two bars at 100), its two ends pinned by warp markers, stretched with the time-stretch algorithm chosen for new clips. Its tempo comes from where LINK TEMPO's preview takes it: the file's own tags, a "120bpm" or a fitting number in its name, else heard. Because it's warped, it follows the song if you change the tempo later, and RESET WARP in the part menu puts it back to its own speed.
+
+With LINK TEMPO off, or for a hit with no tempo found, the file is placed as it is, as before. Files dragged in from outside the studio are placed as they are.
+
 ## 0.332.0
 
 **The MediaBay keeps your search.** Clicking back to the studio and opening the MediaBay again (F5) used to bring it back empty: closing it threw the window away, search, filters and results with it. Now it's hidden and shown again as you left it, for the whole session.

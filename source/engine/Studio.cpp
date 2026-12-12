@@ -3857,7 +3857,8 @@ namespace pr7s
         return file.hasFileExtension ("wav;wave;aif;aiff;flac;ogg;mp3");
     }
 
-    int Studio::importAudio (const juce::Array<juce::File>& files, int trackId, double atBeat, juce::String& error, bool oneTrack)
+    int Studio::importAudio (const juce::Array<juce::File>& files, int trackId, double atBeat, juce::String& error, bool oneTrack,
+                             bool linkTempo)
     {
         SessionLog::note ("Importing " + juce::String (files.size()) + " audio file(s), the first " + files.getFirst().getFullPathName());
         auto folder = getAudioFolder();
@@ -3907,7 +3908,16 @@ namespace pr7s
             clip.name = file.getFileNameWithoutExtension();
             clip.audioFile = copy.getFileName();
             clip.start = at;
-            clip.length = project.tempoMap().beatAfter (at, (double) reader->lengthInSamples / reader->sampleRate) - at;
+            const auto seconds = (double) reader->lengthInSamples / reader->sampleRate;
+            clip.length = project.tempoMap().beatAfter (at, seconds) - at;
+            if (linkTempo)
+                if (const auto beats = importedLoopBeats (file, seconds); beats > 0.0)
+                {
+                    // Warped to the song: the loop's beats over its whole length, whatever the song's tempo.
+                    clip.length = beats;
+                    clip.warp = { { 0.0, 0.0 }, { beats, seconds } };
+                    clip.stretchMode = getDefaultStretchMode();
+                }
             if (oneTrack)
                 at += clip.length;   // (else they all start at atBeat, each on its own track)
             clips.push_back (clip);
@@ -4152,6 +4162,35 @@ namespace pr7s
         }
         loopTempos[file.getFullPathName()] = { date, found };
         return found;
+    }
+
+    double Studio::importedLoopBeats (const juce::File& file, double seconds)
+    {
+        if (seconds <= 0.0)
+            return 0.0;
+        double fileBpm = 0.0, fileBeats = 0.0;
+        auto known = false;
+        for (const auto& item : getMediaBay().getItems())
+            if (item.file == file)
+            {
+                fileBpm = item.tempo();
+                fileBeats = item.beats;
+                known = true;
+                break;
+            }
+        if (! known)
+            fileBpm = MediaDatabase::bpmFromName (file.getFileNameWithoutExtension());
+        if (fileBpm <= 0.0 && fileBeats <= 0.0)
+            if (auto sound = readAudio (file))
+                fileBpm = loopTempo (file, *sound);
+        if (fileBeats > 0.0)
+            return fileBeats;
+        if (fileBpm <= 0.0)
+            return 0.0;
+        auto beats = seconds * fileBpm / 60.0;
+        if (std::abs (beats - std::round (beats)) < 0.05 * beats)
+            beats = juce::jmax (1.0, std::round (beats));
+        return beats;
     }
 
     Studio::MediaPreviewPlan Studio::planMediaPreview (const juce::File& file, double seconds, const AudioData* sound)

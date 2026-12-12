@@ -1850,7 +1850,12 @@ namespace pr7s
         // `oneTrack` (the manual's Import Files on One Track): one after another on
         // the track; else each file on a track of its own, all at `atBeat` (the
         // first on `trackId` if that's an audio track). Returns the (first) track.
-        int importAudio (const juce::Array<juce::File>&, int trackId, double atBeat, juce::String& error, bool oneTrack = true);
+        int importAudio (const juce::Array<juce::File>&, int trackId, double atBeat, juce::String& error, bool oneTrack = true,
+                         bool linkTempo = false);
+        // (0.333.0, the owner: LINK TEMPO changed only the preview, the loop put in the song played at its own tempo)
+        // With linkTempo, a loop whose tempo is known (the MediaBay's, its name's, or heard: as LINK TEMPO's preview)
+        // is placed warped to the song: as many beats as it holds, its two ends pinned (warp markers).
+        double importedLoopBeats (const juce::File&, double seconds);   // 0: no tempo known (played as it is)
         int importMidi (const MidiImport&, bool newSong, double atBeat, bool matchTempo = false, int ontoTrackId = 0);
         bool canTakeMidi (int trackId) const;   // an instrument track, not frozen or disabled
         juce::File getFile() const noexcept { return file; }

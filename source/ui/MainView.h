@@ -226,7 +226,8 @@ public:
     // playhead on the selected audio track (else a new one); dropped on the
     // arrangement, on the audio track under them (else a new one) at the bar.
     void importAudioFiles (bool oneTrack);
-    void importAudio (const juce::Array<juce::File>&, int trackId, double atBeat, bool oneTrack);
+    void importAudio (const juce::Array<juce::File>&, int trackId, double atBeat, bool oneTrack, bool fromMediaBay = false);
+    bool droppingFromMediaBay = false;   // (0.333.0) filesDropped called by mediaDropped: LINK TEMPO applies
     // Into this song: if the (first) file's tempo isn't the song's, asks whether
     // the song takes the file's tempo (0.9.14), then importMidiFilesNow.
     void importMidiFiles (const juce::Array<juce::File>&, bool newSong, double atBeat, int ontoTrackId = 0);

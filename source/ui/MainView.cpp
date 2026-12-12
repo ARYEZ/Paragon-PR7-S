@@ -1870,10 +1870,11 @@ void MainView::importMidiFilesNow (const juce::Array<juce::File>& files, bool ne
                                                 problems.joinIntoString ("\n"));
 }
 
-void MainView::importAudio (const juce::Array<juce::File>& files, int trackId, double atBeat, bool oneTrack)
+void MainView::importAudio (const juce::Array<juce::File>& files, int trackId, double atBeat, bool oneTrack, bool fromMediaBay)
 {
     juce::String error;
-    studio.importAudio (files, trackId, atBeat, error, oneTrack);
+    // (0.333.0) From the MediaBay or the rack with LINK TEMPO on: loops placed in time with the song.
+    studio.importAudio (files, trackId, atBeat, error, oneTrack, fromMediaBay && studio.getMediaPreviewOptions().linkTempo);
     if (error.isNotEmpty())
         juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, "Couldn't import every file", error);
 }
@@ -1898,8 +1899,9 @@ void MainView::filesDropped (const juce::StringArray& files, int x, int y)
         const auto place = dropPlace (x, y);
         const auto trackId = place.first;
         const auto at = place.second;
+        const auto linked = droppingFromMediaBay;
         if (audio.size() == 1)
-            importAudio (audio, trackId, at, true);
+            importAudio (audio, trackId, at, true, linked);
         else
         {
             // Several: a track each, or one after another (a menu where they were dropped, not a question box).
@@ -1908,10 +1910,10 @@ void MainView::filesDropped (const juce::StringArray& files, int x, int y)
             menu.addItem (1, "A track each");
             menu.addItem (2, "One after another on one track");
             menu.showMenuAsync (juce::PopupMenu::Options().withTargetScreenArea (juce::Rectangle<int> (x, y, 1, 1) + getScreenPosition()),
-                                [safe = juce::Component::SafePointer<MainView> (this), audio, trackId, at] (int chosen)
+                                [safe = juce::Component::SafePointer<MainView> (this), audio, trackId, at, linked] (int chosen)
                                 {
                                     if (safe != nullptr && chosen != 0)
-                                        safe->importAudio (audio, trackId, at, chosen == 2);
+                                        safe->importAudio (audio, trackId, at, chosen == 2, linked);
                                 });
         }
     }
@@ -2429,7 +2431,7 @@ void MainView::useMedia (const juce::File& file)
     const auto at = studio.getEngine().getPosition();
     switch (*type)
     {
-        case pr7s::MediaType::audio: importAudio ({ file }, 0, at, true); break;
+        case pr7s::MediaType::audio: importAudio ({ file }, 0, at, true, true); break;
         case pr7s::MediaType::midi: importMidiFilesNow ({ file }, false, at, false, 0); break;
         case pr7s::MediaType::trackPreset:
         {
@@ -2481,7 +2483,10 @@ void MainView::mediaDropped (const juce::StringArray& files, int x, int y)
             useMedia (juce::File (path));
     }
     if (! soundAndMidi.isEmpty())
+    {
+        const juce::ScopedValueSetter<bool> fromMediaBay (droppingFromMediaBay, true);
         filesDropped (soundAndMidi, x, y);
+    }
 }
 
 bool MainView::isInterestedInDragSource (const SourceDetails& details)

@@ -90,3 +90,42 @@ TEST_CASE ("0.332.0: LINK TEMPO finds a loop's tempo from a number in its name, 
     CHECK (studio.planMediaPreview (namedFile, named.seconds(), &named).lengthFactor == 1.0);
     folder.deleteRecursively();
 }
+
+TEST_CASE ("0.333.0: a loop placed from the MediaBay with LINK TEMPO is warped to the song's tempo", "[mediabay][linktempo]")
+{
+    const auto folder = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("PR7S-linktempo-import");
+    folder.createDirectory();
+    Studio studio (false);
+    studio.setTempo (100.0);
+    const auto loop = loopAt (120.0, 8);   // two bars at 120: 4 seconds
+    const auto file = writeLoop (folder, "Rock Beat 120.wav", loop);
+
+    juce::String error;
+    const auto plain = studio.importAudio ({ file }, 0, 0.0, error, true, false);
+    const auto* plainTrack = studio.getProject().findTrack (plain);
+    REQUIRE (plainTrack != nullptr);
+    REQUIRE (plainTrack->parts.size() == 1);
+    CHECK (std::abs (plainTrack->parts[0].length - 4.0 * 100.0 / 60.0) < 1e-6);   // as it is: 6.67 beats at 100
+    CHECK_FALSE (plainTrack->parts[0].isWarped());
+
+    const auto linked = studio.importAudio ({ file }, 0, 0.0, error, true, true);
+    const auto* track = studio.getProject().findTrack (linked);
+    REQUIRE (track != nullptr);
+    REQUIRE (track->parts.size() == 1);
+    const auto& clip = track->parts[0];
+    CHECK (std::abs (clip.length - 8.0) < 1e-6);   // its eight beats, at the song's 100 (4.8 seconds)
+    REQUIRE (clip.isWarped());
+    CHECK (std::abs (clip.warp.back().seconds - 4.0) < 1e-3);
+    CHECK (std::abs (clip.warp.back().beat - 8.0) < 1e-6);
+    CHECK (std::abs (studio.importedLoopBeats (file, 4.0) - 8.0) < 1e-6);
+
+    // A one-shot (no tempo found) is placed as it is either way.
+    Studio::AudioData hit;
+    hit.sampleRate = loop.sampleRate;
+    hit.sound.makeCopyOf (loop.sound);
+    hit.sound.setSize (2, 8000, true);
+    const auto hitTrack = studio.importAudio ({ writeLoop (folder, "Snare 02.wav", hit) }, 0, 0.0, error, true, true);
+    REQUIRE (studio.getProject().findTrack (hitTrack) != nullptr);
+    CHECK_FALSE (studio.getProject().findTrack (hitTrack)->parts[0].isWarped());
+    folder.deleteRecursively();
+}
