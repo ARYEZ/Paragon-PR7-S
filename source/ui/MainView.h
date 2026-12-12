@@ -147,6 +147,7 @@ public:
     // opened (after the unsaved-changes question). Its drags land as files dragged from the system do.
     void toggleMediaBay();
     MediaBayWindow* getMediaBayWindow() noexcept { return mediaBayWindow.get(); }
+    bool isMediaBayShown() const noexcept;   // (0.332.0: the window is kept while hidden)
     void useMedia (const juce::File&);
     void mediaDropped (const juce::StringArray& files, int x, int y);
     // The right zone (0.22.0): the Media rack at the right, the whole height (Ctrl+Alt+R, the

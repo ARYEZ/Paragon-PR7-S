@@ -156,6 +156,7 @@ add_executable(ParagonPR7STests
     Speed0263Tests.cpp
     NoteConvertTests.cpp
     SpeedChangeTests.cpp
+    LinkTempoTests.cpp
     Speed0330Tests.cpp
     StemSeparationTests.cpp
     AiPitchTests.cpp

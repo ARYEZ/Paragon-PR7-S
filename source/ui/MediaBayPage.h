@@ -41,6 +41,7 @@ public:
 
     // What the controls do (the tests drive them).
     void setSearch (const juce::String&);
+    juce::String getSearchText() const { return search.getText(); }
     void setTypeShown (pr7s::MediaType, bool shown);
     void setMinimumRating (int stars);
     void setSubfolders (bool);

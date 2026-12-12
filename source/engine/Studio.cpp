@@ -11,6 +11,7 @@
 #include "Stretch.h"
 #include "Warp.h"
 #include "NoteValues.h"
+#include "TempoDetect.h"
 
 #include <map>
 #include <set>
@@ -4090,7 +4091,70 @@ namespace pr7s
         return (pc + 12) % 12;
     }
 
-    Studio::MediaPreviewPlan Studio::planMediaPreview (const juce::File& file, double seconds)
+    double Studio::loopTempo (const juce::File& file, const AudioData& sound)
+    {
+        const auto seconds = sound.seconds();
+        if (seconds < 0.5 || seconds > 60.0 || sound.sound.getNumSamples() == 0)
+            return 0.0;
+        const auto date = file.getLastModificationTime();
+        if (const auto kept = loopTempos.find (file.getFullPathName()); kept != loopTempos.end() && kept->second.first == date)
+            return kept->second.second;
+        const auto fits = [seconds] (double bpm)
+        {
+            const auto beats = seconds * bpm / 60.0;
+            return beats >= 0.9 && std::abs (beats - std::round (beats)) <= 0.03 * beats;
+        };
+        auto found = 0.0;
+        // A number of its own in the name ("Drums 120", "120_Rock_Beat") that the length fits.
+        juce::StringArray parts;
+        parts.addTokens (file.getFileNameWithoutExtension(), " _-.()[]", "");
+        for (const auto& part : parts)
+            if (part.length() >= 2 && part.length() <= 3 && part.containsOnly ("0123456789"))
+                if (const auto bpm = part.getDoubleValue(); bpm >= 60.0 && bpm <= 200.0 && fits (bpm))
+                {
+                    found = bpm;
+                    break;
+                }
+        if (found <= 0.0)
+        {
+            // Heard: the loop played round until 8 s or more, its onsets' tempo; then the whole beats
+            // its length holds nearest that (a multiple of four beats when two are as near).
+            const auto n = sound.sound.getNumSamples();
+            std::vector<float> mono ((size_t) n);
+            const auto channels = sound.sound.getNumChannels();
+            for (int i = 0; i < n; ++i)
+            {
+                auto sum = 0.0f;
+                for (int c = 0; c < channels; ++c)
+                    sum += sound.sound.getSample (c, i);
+                mono[(size_t) i] = sum / (float) juce::jmax (1, channels);
+            }
+            const auto rounds = juce::jmax (1, (int) std::ceil (8.0 / seconds));
+            std::vector<float> tiled;
+            tiled.reserve ((size_t) n * (size_t) rounds);
+            for (int r = 0; r < rounds; ++r)
+                tiled.insert (tiled.end(), mono.begin(), mono.end());
+            const auto heard = tempoOfEnvelope (onsetEnvelope (tiled.data(), (int) tiled.size(), sound.sampleRate));
+            const auto aim = heard > 0.0 ? heard : 120.0;
+            auto best = 1.0e9;
+            for (int beats = 1; beats <= 128; ++beats)
+            {
+                const auto bpm = beats * 60.0 / seconds;
+                if (bpm < 60.0 || bpm > 200.0)
+                    continue;
+                const auto distance = std::abs (std::log2 (bpm / aim)) - (beats % 4 == 0 ? 0.02 : 0.0);
+                if (distance < best)
+                {
+                    best = distance;
+                    found = bpm;
+                }
+            }
+        }
+        loopTempos[file.getFullPathName()] = { date, found };
+        return found;
+    }
+
+    Studio::MediaPreviewPlan Studio::planMediaPreview (const juce::File& file, double seconds, const AudioData* sound)
     {
         const auto& options = getMediaPreviewOptions();
         MediaPreviewPlan plan;
@@ -4113,6 +4177,14 @@ namespace pr7s
             fileBpm = MediaDatabase::bpmFromName (file.getFileNameWithoutExtension());
             fileKey = MediaDatabase::keyFromName (file.getFileNameWithoutExtension());
         }
+        auto guessed = false;
+        if (options.linkTempo && fileBpm <= 0.0 && fileBeats <= 0.0 && sound != nullptr)
+        {
+            fileBpm = loopTempo (file, *sound);
+            guessed = fileBpm > 0.0;
+        }
+        if (sound != nullptr)
+            mediaPreviewTempo = { fileBpm, plan.songBpm, options.linkTempo, guessed };
         // The pitch: to a root key (the short way) when the file's key is known, else semitones.
         plan.semitones = options.semitones;
         if (const auto from = keyPitchClass (fileKey); options.toKey >= 0 && from >= 0)
@@ -4145,7 +4217,7 @@ namespace pr7s
             if (sound == nullptr)
                 return false;
             const auto& options = getMediaPreviewOptions();
-            const auto plan = planMediaPreview (file, sound->seconds());
+            const auto plan = planMediaPreview (file, sound->seconds(), sound.get());
             const auto length = sound->sound.getNumSamples();
             // Stretched or moved: the whole sound, ahead (up to 90 seconds: longer files play as they are).
             const auto changes = std::abs (plan.lengthFactor - 1.0) > 0.0005 || plan.semitones != 0.0;

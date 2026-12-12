@@ -2374,6 +2374,9 @@ void MainView::reportMissing (const juce::String& problems)
 
 void MainView::toggleMediaBay()
 {
+    // (0.332.0, the owner: clicking back to the studio and opening the MediaBay again lost the search) The window is
+    // kept for the song's life and only hidden: its search, filters, results and selection stay. F5 hides it when
+    // it's the window in front, else brings it to the front.
     const auto keepPlace = [this]
     {
         if (auto* settings = studio.getSettings(); settings != nullptr && mediaBayWindow != nullptr)
@@ -2381,16 +2384,27 @@ void MainView::toggleMediaBay()
     };
     if (mediaBayWindow != nullptr)
     {
-        mediaBayWindow->getPage().stop();
-        keepPlace();
-        mediaBayWindow.reset();
+        if (mediaBayWindow->isVisible() && mediaBayWindow->isActiveWindow())
+        {
+            mediaBayWindow->getPage().stop();
+            keepPlace();
+            mediaBayWindow->setVisible (false);
+        }
+        else
+        {
+            mediaBayWindow->setVisible (true);
+            mediaBayWindow->toFront (true);
+        }
         return;
     }
     mediaBayWindow = std::make_unique<MediaBayWindow> (studio);
     mediaBayWindow->onClose = [this, keepPlace]
     {
+        if (mediaBayWindow == nullptr)
+            return;
+        mediaBayWindow->getPage().stop();
         keepPlace();
-        juce::MessageManager::callAsync ([safe = juce::Component::SafePointer<MainView> (this)] { if (safe != nullptr) safe->mediaBayWindow.reset(); });
+        mediaBayWindow->setVisible (false);
     };
     mediaBayWindow->getPage().onUse = [this] (const juce::File& file) { useMedia (file); };
     // Where it was last time, else centred on the studio.
@@ -2400,6 +2414,11 @@ void MainView::toggleMediaBay()
     else
         mediaBayWindow->centreAroundComponent (this, mediaBayWindow->getWidth(), mediaBayWindow->getHeight());
     mediaBayWindow->setVisible (true);
+}
+
+bool MainView::isMediaBayShown() const noexcept
+{
+    return mediaBayWindow != nullptr && mediaBayWindow->isVisible();
 }
 
 void MainView::useMedia (const juce::File& file)

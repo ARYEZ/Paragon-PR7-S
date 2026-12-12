@@ -405,9 +405,16 @@ TEST_CASE ("The MediaBay window: F5, filters, ratings, the previewer, double-cli
     CHECK (asked == 1);
     CHECK (studio.getProject().tracks.size() == tracksBefore + 2);   // (on that track: no new one)
 
-    // F5 closes it.
+    // (0.332.0) Its close button hides it, kept with its search; F5 brings the same window back.
+    page.setSearch ("groove");
+    auto* window = view.getMediaBayWindow();
+    window->closeButtonPressed();
+    CHECK_FALSE (view.isMediaBayShown());
+    CHECK (view.getMediaBayWindow() == window);
     CHECK (view.keyPressed (juce::KeyPress (juce::KeyPress::F5Key)));
-    CHECK (view.getMediaBayWindow() == nullptr);
+    CHECK (view.isMediaBayShown());
+    CHECK (view.getMediaBayWindow() == window);
+    CHECK (view.getMediaBayWindow()->getPage().getSearchText() == "groove");
 }
 
 TEST_CASE ("MediaBay tags: set on several files, linked subs, characters, tempo and key over the name's, kept by path (0.21.1)", "[mediabay]")

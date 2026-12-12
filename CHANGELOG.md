@@ -2,6 +2,17 @@
 
 Each version's notes appear on its GitHub Release page.
 
+## 0.332.0
+
+**The MediaBay keeps your search.** Clicking back to the studio and opening the MediaBay again (F5) used to bring it back empty: closing it threw the window away, search, filters and results with it. Now it's hidden and shown again as you left it, for the whole session.
+
+**LINK TEMPO works on loops the MediaBay had no tempo for.** LINK TEMPO stretches a loop to the song's tempo only when it knows the loop's tempo, and it knew it only from tags inside the file or a name with "bpm" in it ("Beat 120bpm"). A loop called "Rock Beat 120" or "Groove_A" had none, so it played as it was. Now, when LINK TEMPO is on and no tempo is known:
+
+- a number of its own in the name (60 to 200) is taken when the loop's length is a whole number of beats at it;
+- else the tempo is heard: the loop's hits are found and the beats counted, the same way TEMPO DETECTION works, and the nearest whole number of beats sets the tempo.
+
+A line over the waveform says what LINK TEMPO did ("LINK TEMPO: 120 BPM (FOUND BY EAR) TO THE SONG'S 100 BPM"), or that no tempo was found. Hits shorter than half a second and files over a minute are left as they are.
+
 ## 0.331.0
 
 **Closing no longer seems to freeze behind a plug-in window.** Your log showed the studio didn't hang while closing: it never started closing. The song had unsaved changes, so the X asked "Save the song?", but that question opened underneath the PR7-K window you had open. Plug-in windows are kept above the studio so they don't vanish behind it, and that put PR7-K over the question too. The studio was waiting for an answer you couldn't see, and every click went to the hidden question, so it looked frozen.

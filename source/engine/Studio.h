@@ -1998,7 +1998,14 @@ namespace pr7s
         // What a preview of this file does with the options: the length factor (output / input),
         // the semitones, and the beats it's locked to (0: not locked). (Worked out, not played: tests.)
         struct MediaPreviewPlan { double lengthFactor = 1.0, semitones = 0.0, lockBeats = 0.0, songBpm = 120.0; };
-        MediaPreviewPlan planMediaPreview (const juce::File&, double seconds);
+        MediaPreviewPlan planMediaPreview (const juce::File&, double seconds, const AudioData* sound = nullptr);
+        // (0.332.0, the owner: LINK TEMPO did nothing on a loop the MediaBay had no tempo for) A loop's tempo when
+        // neither its tags nor a "120bpm" in its name give one: a number in its name its length fits whole beats
+        // at, else heard (the onsets of the loop played round several times), as the whole beats its length holds.
+        // 0: none (a one-shot, or longer than a minute). Kept by file and date.
+        double loopTempo (const juce::File&, const AudioData&);
+        struct MediaPreviewTempo { double fileBpm = 0.0, songBpm = 0.0; bool linked = false, guessed = false; };
+        MediaPreviewTempo getMediaPreviewTempo() const noexcept { return mediaPreviewTempo; }   // (the last audio preview's)
         static int keyPitchClass (const juce::String& key);   // "F#m" -> 6; "" or unknown -> -1
         bool previewMedia (const juce::File&, bool loop);
 
@@ -2511,6 +2518,8 @@ namespace pr7s
         struct KeptPr7dGrooves { juce::Time date; int style = -1; int bpm = 0; int bar = 0; size_t count = 0; DrumNotes notes = DrumNotes::asWritten; GrooveList grooves; };
         mutable std::vector<KeptPr7dGrooves> keptPr7dGrooves;   // (0.190.0: the last few tempos)
         std::shared_ptr<const AudioData> mediaPreviewSound;
+        MediaPreviewTempo mediaPreviewTempo;
+        std::map<juce::String, std::pair<juce::Time, double>> loopTempos;   // (by path: the file's date, the tempo)
         double mediaPreviewBeats = 0.0;
         bool mediaPreviewMidi = false;
         float mediaPreviewLevel = 0.7f;

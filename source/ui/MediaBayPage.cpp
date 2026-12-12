@@ -1988,6 +1988,21 @@ void MediaBayPage::paintPreviewer (juce::Graphics& g, juce::Rectangle<int> area)
                         : "No preview for this type: USE IT or drag it onto the song";
         g.drawText (text, waveArea.reduced (10, 0), juce::Justification::centredLeft, true);
     }
+    if (heardIsAudio && studio.getMediaPreviewTempo().linked)
+    {
+        // (0.332.0) What LINK TEMPO did: the loop's tempo (heard when nothing said it), to the song's.
+        const auto tempo = studio.getMediaPreviewTempo();
+        const auto bpm = [] (double v) { return juce::String (v, std::abs (v - std::round (v)) < 0.05 ? 0 : 1); };
+        const juce::String text = tempo.fileBpm <= 0.0 ? "LINK TEMPO: NO TEMPO FOUND FOR THIS FILE (PLAYED AS IT IS)"
+                                : "LINK TEMPO: " + bpm (tempo.fileBpm) + " BPM" + (tempo.guessed ? " (FOUND BY EAR)" : "")
+                                      + " TO THE SONG'S " + bpm (tempo.songBpm) + " BPM";
+        g.setFont (interFont (12.0f));
+        const auto box = wave.toNearestInt().reduced (8, 4).removeFromTop (16);
+        g.setColour (juce::Colours::black.withAlpha (0.55f));
+        g.fillRect (box.withWidth (juce::jmin (box.getWidth(), juce::roundToInt (ParagonColours::measuredWidth (g.getCurrentFont(), text)) + 12)));
+        g.setColour (juce::Colour (0xfff4eeea));
+        g.drawText (text, box.reduced (6, 0), juce::Justification::centredLeft, true);
+    }
     if (item != nullptr && item->file == previewing && studio.isMediaPreviewing())
     {
         const auto x = wave.getX() + (float) studio.getMediaPreviewProgress() * wave.getWidth();
