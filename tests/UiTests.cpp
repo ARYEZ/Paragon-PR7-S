@@ -9,6 +9,7 @@
 #include "ui/MainView.h"
 #include "ui/TrackActions.h"
 #include "ui/Windows.h"
+#include "ui/ProgressBox.h"
 
 using namespace pr7s;
 using Catch::Matchers::WithinAbs;
@@ -3432,6 +3433,19 @@ TEST_CASE ("0.331.0: question boxes sit over plug-in windows; plug-in windows st
     CHECK (Windows::Instrument::wantsOnTop (true, false));
     CHECK_FALSE (Windows::Instrument::wantsOnTop (true, true));
     CHECK_FALSE (Windows::Instrument::wantsOnTop (false, false));
+}
+
+TEST_CASE ("0.334.0: the progress box keeps drawing with the processor", "[ui]")
+{
+    // On Windows the graphics card's drawing paints only on the next frame, which never comes while the studio is busy:
+    // the box is switched to the processor, and the DRAW WITHOUT THE GRAPHICS CARD switch leaves it so.
+    ProgressBox box;
+    box.set (0.25, "Closing the song: unloading Drums's plug-ins (1 of 34)", nullptr);
+    CHECK ((bool) box.getProperties()[FamilyAlertWindow::keepsSoftwareDrawingProperty]);
+    Windows::applyDrawing (false);
+    CHECK ((bool) box.getProperties()[FamilyAlertWindow::keepsSoftwareDrawingProperty]);
+    box.set (0.5, "Closing the song: unloading Bass's plug-ins (2 of 34)", nullptr);
+    CHECK (box.isOnDesktop());
 }
 
 TEST_CASE ("0.70.0: a track chosen anywhere is shown in the track list and the mixer; Top / Bottom", "[ui][tracks]")

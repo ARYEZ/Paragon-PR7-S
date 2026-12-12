@@ -103,6 +103,13 @@ void ProgressBox::set (double newProgress, const juce::String& newWhat, juce::Co
             centreWithSize (getWidth(), getHeight());
         setVisible (true);
     }
+    // (0.334.0, the owner: the bar never moved while a song closed or opened) The box is drawn while the studio's
+    // thread is busy (no messages, no frames), with performAnyPendingRepaintsNow. JUCE's graphics-card drawing on
+    // Windows does nothing there (it waits for the next frame, which never comes while the thread is busy), so the
+    // box showed its first state until the job ended. It always draws with the processor, which paints at once.
+    getProperties().set (FamilyAlertWindow::keepsSoftwareDrawingProperty, true);
+    if (auto* peer = getPeer())
+        FamilyAlertWindow::useDrawing (*peer, true);
     // Drawn now, at most 30 times a second.
     const auto now = juce::Time::getMillisecondCounter();
     if (now - lastDrawn < 33 && progress < 1.0)

@@ -2,6 +2,10 @@
 
 Each version's notes appear on its GitHub Release page.
 
+## 0.334.0
+
+- **The progress box moves while a song closes or opens.** The box showed its first step ("unloading Drums's plug-ins (1 of 34)", 0%) until the job was over. The studio draws the box while it's busy unloading or loading plug-ins, when nothing else can run. Windows drawn with the graphics card only paint when the next screen frame comes round, and no frame comes while the studio is busy, so the box never changed. The box now always draws with the processor, which paints straight away. DRAW WITHOUT THE GRAPHICS CARD still sets every other window as before.
+
 ## 0.333.0
 
 **LINK TEMPO now changes the loop you put in the song, not only what you hear in the MediaBay.** Until now LINK TEMPO stretched the preview only: a loop dragged into the song (or placed with USE IT or a double-click) played at its own tempo, so a 120 BPM loop in a 100 BPM song came out the same with LINK TEMPO on or off.

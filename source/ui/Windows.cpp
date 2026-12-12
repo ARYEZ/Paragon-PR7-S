@@ -1055,6 +1055,7 @@ namespace Windows
         auto switched = 0;
         for (int i = 0; i < juce::ComponentPeer::getNumPeers(); ++i)
             if (auto* peer = juce::ComponentPeer::getPeer (i))
+                if (! peer->getComponent().getProperties()[FamilyAlertWindow::keepsSoftwareDrawingProperty])
                 if (FamilyAlertWindow::useDrawing (*peer, software))
                     ++switched;
         return switched;

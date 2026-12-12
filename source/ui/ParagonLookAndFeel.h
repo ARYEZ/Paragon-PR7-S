@@ -65,6 +65,8 @@ public:
     // studio's timer switched windows over up to a second later, so a menu opened drawn one way and was drawn again the
     // other way (the owner's "mini glitches"). Menus and boxes are switched here as they're made, before they're seen.
     static inline bool softwareDrawing = false;
+    // (0.334.0) A window with this property is always drawn with the processor (the progress box: see ProgressBox::set).
+    static constexpr const char* keepsSoftwareDrawingProperty = "paragonKeepsSoftwareDrawing";
     static bool useDrawing (juce::ComponentPeer& peer, bool software)
     {
         const auto engines = peer.getAvailableRenderingEngines();
