@@ -124,7 +124,9 @@ StemsPage::StemsPage (pr7s::Studio& s, int part) : studio (s), partId (part)
     processor.setToggleState (! (wantsCard && hasCard), juce::dontSendNotification);
     card.setEnabled (hasCard);
     toMidi.setToggleState (settings == nullptr || settings->getBoolValue ("stemMidi", true), juce::dontSendNotification);
-    for (auto* box : { &best, &faster, &card, &processor, &toMidi })
+    sixStems.setToggleState (settings != nullptr && settings->getBoolValue ("stemSix", false), juce::dontSendNotification);
+    sixStems.onClick = [this] { refresh(); repaint(); };
+    for (auto* box : { &best, &faster, &card, &processor, &toMidi, &sixStems })
     {
         box->setColour (juce::ToggleButton::textColourId, ParagonColours::text);
         box->setColour (juce::ToggleButton::tickColourId, ParagonColours::accent);
@@ -148,6 +150,7 @@ StemsPage::StemsPage (pr7s::Studio& s, int part) : studio (s), partId (part)
             st->setValue ("stemBest", best.getToggleState());
             st->setValue ("stemGraphicsCard", card.getToggleState());
             st->setValue ("stemMidi", toMidi.getToggleState());
+            st->setValue ("stemSix", sixStems.getToggleState());
         }
         const auto options = getOptions();
         auto separate = onSeparate;
@@ -159,7 +162,7 @@ StemsPage::StemsPage (pr7s::Studio& s, int part) : studio (s), partId (part)
     };
     cancelKey.onClick = [this] { if (onClose) onClose(); };
     refresh();
-    setSize (560, 450);
+    setSize (560, 480);
 }
 
 StemsPage::~StemsPage()
@@ -174,17 +177,29 @@ pr7s::StemOptions StemsPage::getOptions() const
     o.best = best.getToggleState();
     o.graphicsCard = card.getToggleState();
     o.toMidi = toMidi.getToggleState();
+    o.sixStems = sixStems.getToggleState();
     return o;
 }
 
 bool StemsPage::modelsReady() const
+{
+    // (0.335.0) What this separation needs (the six-stem model only when SIX STEMS is ticked); the others
+    // (the note models) still offered by DOWNLOAD.
+    for (const auto& missing : pr7s::missingStemModels (studio.getStemModelFolder()))
+        if (missing.startsWith ("bs_roformer") || missing.startsWith ("htdemucs_ft") || missing.startsWith ("scnet")
+            || (missing == "htdemucs_6s.onnx" && sixStems.getToggleState()))
+            return false;
+    return true;
+}
+
+bool StemsPage::allModelsThere() const
 {
     return pr7s::missingStemModels (studio.getStemModelFolder()).empty();
 }
 
 void StemsPage::startDownload()
 {
-    if (downloader != nullptr || modelsReady())
+    if (downloader != nullptr || allModelsThere())
         return;
     downloader = std::make_unique<Download> (studio.getStemModelFolder());
     downloadProgress = 0.0;
@@ -218,7 +233,13 @@ void StemsPage::timerCallback()
 void StemsPage::refresh()
 {
     const auto ready = modelsReady();
-    downloadKey.setVisible (! ready);
+    juce::int64 missingBytes = 0;
+    for (const auto& m : pr7s::stemModelFiles())
+        if (! studio.getStemModelFolder().getChildFile (m.file).existsAsFile())
+            missingBytes += m.bytes;
+    downloadKey.setButtonText (ready ? "DOWNLOAD THE NEW MODELS (" + juce::String ((double) missingBytes / 1.0e6, 0) + " MB)"
+                                     : "DOWNLOAD THE MODELS (" + juce::String ((double) missingBytes / 1.0e9, 1) + " GB)");
+    downloadKey.setVisible (missingBytes > 0);
     downloadKey.setEnabled (downloader == nullptr);
     separateKey.setEnabled (ready && downloader == nullptr && pr7s::StemRuntime::isAvailable());
 }
@@ -234,7 +255,8 @@ void StemsPage::paint (juce::Graphics& g)
     g.drawText ("SEPARATE STEMS", area.withTrimmedTop (12).withHeight (24), juce::Justification::centredLeft, false);
     g.setFont (font (12.5f, juce::Font::plain));
     g.setColour (ParagonColours::textDim);
-    g.drawText (eventText.toUpperCase() + " INTO VOCALS, DRUMS, BASS AND OTHER, ON TRACKS OF THEIR OWN",
+    g.drawText (eventText.toUpperCase() + (sixStems.getToggleState() ? " INTO VOCALS, DRUMS, BASS, GUITAR, PIANO AND OTHER"
+                                                                     : " INTO VOCALS, DRUMS, BASS AND OTHER, ON TRACKS OF THEIR OWN"),
                 area.withTrimmedTop (38).withHeight (18), juce::Justification::centredLeft, true);
     g.setFont (font (12.0f));
     g.drawText ("QUALITY", area.withTrimmedTop (122).withHeight (16), juce::Justification::centredLeft, false);
@@ -273,6 +295,7 @@ void StemsPage::resized()
     card.setBounds (area.withTrimmedTop (224).withHeight (28));
     processor.setBounds (area.withTrimmedTop (252).withHeight (28));
     toMidi.setBounds (area.withTrimmedTop (350).withHeight (28));
+    sixStems.setBounds (area.withTrimmedTop (378).withHeight (28));
     auto keys = getLocalBounds().reduced (18, 0).removeFromBottom (54).withTrimmedBottom (14);
     cancelKey.setBounds (keys.removeFromRight (110));
     keys.removeFromRight (10);

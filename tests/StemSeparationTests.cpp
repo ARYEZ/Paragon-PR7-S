@@ -16,6 +16,7 @@
 
 #include <cmath>
 #include <random>
+#include <tuple>
 
 using Catch::Matchers::WithinAbs;
 using namespace pr7s;
@@ -502,6 +503,7 @@ TEST_CASE ("0.279.0: Notes to MIDI, several at once: the chords on a MIDI track 
 {
     useTestRuntime();
     Studio studio (false);
+    studio.setStemModelFolderForTests (juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("no stem models"));   // (Basic Pitch: no dettato.onnx)
     auto folder = studio.getAudioFolder();
     folder.createDirectory();
     juce::File (PR7S_TEST_DATA).getChildFile ("stems/basic_pitch_chords.wav").copyFileTo (folder.getChildFile ("chords.wav"));
@@ -692,4 +694,189 @@ TEST_CASE ("0.280.0: the real drum model on the test groove (PARAGON_STEM_MODELS
     }
     WARN ("" << matched << " of " << lines.size() << " of ADTOF-pytorch's hits found (" << hits.size() << " made)");
     CHECK (matched >= lines.size() * 95 / 100);
+}
+
+// ---- 0.335.0: dettato for several notes at once, six stems ---------------------------------------------------------
+
+namespace
+{
+    // tools/stem-models/make_dettato_stub.py's notes: "# best n" then n lines, "# faster n" then n lines.
+    std::vector<TranscribedNote> readDettatoNotes (const juce::String& section)
+    {
+        std::vector<TranscribedNote> notes;
+        juce::StringArray lines;
+        lines.addLines (juce::File (PR7S_TEST_DATA).getChildFile ("stems/dettato_test.txt").loadFileAsString());
+        auto in = false;
+        for (const auto& line : lines)
+        {
+            if (line.startsWith ("#"))
+            {
+                in = line.startsWith ("# " + section + " ");
+                continue;
+            }
+            const auto p = juce::StringArray::fromTokens (line, " ", "");
+            if (in && p.size() >= 4)
+                notes.push_back ({ p[0].getDoubleValue(), p[1].getDoubleValue(), p[2].getIntValue(), p[3].getFloatValue() });
+        }
+        return notes;
+    }
+}
+
+TEST_CASE ("0.335.0: dettato's windows, averaging and decode give its own code's notes (a stand-in model)", "[stems][dettato]")
+{
+    useTestRuntime();
+    REQUIRE (dettatoModelFile (stubModels()).existsAsFile());
+    double rate = 0.0;
+    const auto sound = readWav (juce::File (PR7S_TEST_DATA).getChildFile ("stems/dettato_test.wav"), rate);
+    REQUIRE (rate == 16000.0);
+    for (const auto faster : { false, true })
+    {
+        DettatoOptions o;
+        o.faster = faster;
+        o.graphicsCard = false;
+        std::vector<TranscribedNote> notes;
+        juce::String error;
+        double last = 0.0;
+        REQUIRE (dettatoNotes (sound, rate, stubModels(), o, [&] (double d) { last = d; return true; }, notes, error));
+        INFO (error);
+        CHECK (last == 1.0);
+        auto wanted = readDettatoNotes (faster ? "faster" : "best");
+        REQUIRE (wanted.size() > 100);
+        // (the stand-in starts every key's notes at the same moment, a hair apart: compared key by key)
+        const auto byKey = [] (const TranscribedNote& x, const TranscribedNote& y) { return std::tie (x.pitch, x.start, x.end) < std::tie (y.pitch, y.start, y.end); };
+        std::stable_sort (notes.begin(), notes.end(), byKey);
+        std::stable_sort (wanted.begin(), wanted.end(), byKey);
+        sameNotes (notes, wanted, 2e-5, 2e-4);
+    }
+    // Cancelled; no model: says where to get it.
+    std::vector<TranscribedNote> notes;
+    juce::String error;
+    CHECK_FALSE (dettatoNotes (sound, rate, stubModels(), {}, [] (double d) { return d < 0.3; }, notes, error));
+    CHECK (error == "Cancelled.");
+    CHECK_FALSE (dettatoNotes (sound, rate, juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("no stem models"), {}, {}, notes, error));
+    CHECK (error.contains ("dettato.onnx"));
+}
+
+TEST_CASE ("0.335.0: dettato's decode on its own: onsets, ends, the second voice's threshold", "[stems][dettato]")
+{
+    // One key (lane 39 = C4): an onset peak at frame 10 (0.9), the frame map high to frame 30, an offset peak at 25;
+    // a second onset at 50 with no offset and the frame high to the end: it ends at the sound's end.
+    constexpr int T = 80;
+    std::vector<float> on ((size_t) T * 88, 0.0f), fr ((size_t) T * 88, 0.0f), off ((size_t) T * 88, 0.0f);
+    const auto set = [] (std::vector<float>& m, int t, float v) { m[(size_t) t * 88 + 39] = v; };
+    set (on, 9, 0.5f); set (on, 10, 0.9f); set (on, 11, 0.5f);
+    for (int t = 10; t < 30; ++t) set (fr, t, 0.8f);
+    set (off, 24, 0.4f); set (off, 25, 0.7f); set (off, 26, 0.4f);
+    set (on, 50, 0.28f);
+    for (int t = 50; t < T; ++t) set (fr, t, 0.8f);
+    const auto notes = dettatoDecode (on, fr, off, T, 0.25f);
+    REQUIRE (notes.size() == 2);
+    CHECK (notes[0].pitch == 60);
+    CHECK_THAT (notes[0].start, WithinAbs (10 * 0.02, 1e-9));   // (its neighbours equal: no shift)
+    CHECK_THAT (notes[0].end, WithinAbs (25 * 0.02, 1e-9));
+    CHECK_THAT (notes[0].amplitude, WithinAbs (0.9, 1e-6));
+    CHECK_THAT (notes[1].start, WithinAbs (50 * 0.02, 1e-9));
+    CHECK_THAT (notes[1].end, WithinAbs ((T - 0.5) * 0.02, 1e-9));   // (decode.py: the frame map never fell, half a frame before the end)
+    // The second voice's threshold (0.3) leaves the weak one out.
+    CHECK (dettatoDecode (on, fr, off, T, 0.3f).size() == 1);
+}
+
+TEST_CASE ("0.335.0: six stems through stand-ins: the guitar and piano, the six adding up to the mix", "[stems][sixstems]")
+{
+    useTestRuntime();
+    const auto sound = testSound (44100 * 12 + 777, true);
+    StemOptions options;
+    options.best = false;
+    options.sixStems = true;
+    StemResult result;
+    REQUIRE (separateStems (sound, stubModels(), options, [] (double, const juce::String&) { return true; }, result));
+    REQUIRE (result.count == 6);
+    const auto n = sound.getNumSamples();
+    double mean = 0.0;
+    for (int i = 0; i < n; ++i)
+        mean += 0.25 * ((double) sound.getSample (0, i) + sound.getSample (1, i));
+    mean /= n;
+    for (int c = 0; c < 2; ++c)
+    {
+        std::vector<float> sixth ((size_t) n), sum ((size_t) n, 0.0f);
+        for (int i = 0; i < n; ++i)
+        {
+            // the six-source stand-in gives back a sixth of the rest (half the mix) round the mono rest's mean
+            sixth[(size_t) i] = (float) (0.5 * sound.getSample (c, i) / 6.0 + 5.0 / 6.0 * mean);
+            for (int s = 0; s < 6; ++s)
+                sum[(size_t) i] += result.stems[(size_t) s].getSample (c, i);
+        }
+        CHECK (rmsDifference (result.stems[(size_t) Stem::guitar].getReadPointer (c), sixth.data(), n) < 3.0e-4);
+        CHECK (rmsDifference (result.stems[(size_t) Stem::piano].getReadPointer (c), sixth.data(), n) < 3.0e-4);
+        CHECK (rmsDifference (sum.data(), sound.getReadPointer (c), n) < 1.0e-6);
+    }
+    CHECK (juce::String (stemName (Stem::guitar)) == "Guitar");
+    CHECK (juce::String (stemName (Stem::piano)) == "Piano");
+
+    // Without the six-stem model: four stems still, and six asked for says which file is missing.
+    const auto four = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("PR7S four stem models");
+    four.deleteRecursively();
+    four.createDirectory();
+    for (const auto* f : { "bs_roformer_vocals.onnx", "htdemucs_ft_drums.onnx", "htdemucs_ft_bass.onnx", "scnet_xl.onnx" })
+        stubModels().getChildFile (f).copyFileTo (four.getChildFile (f));
+    StemResult plain;
+    REQUIRE (separateStems (sound, four, {}, [] (double, const juce::String&) { return true; }, plain));
+    CHECK (plain.count == 4);
+    StemResult refused;
+    CHECK_FALSE (separateStems (sound, four, options, [] (double, const juce::String&) { return true; }, refused));
+    CHECK (refused.error.contains ("htdemucs_6s.onnx"));
+    four.deleteRecursively();
+}
+
+TEST_CASE ("0.335.0: Separate Stems with six stems: Guitar and Piano tracks too; dettato reads several notes", "[stems][sixstems]")
+{
+    useTestRuntime();
+    Studio studio (false);
+    studio.setStemModelFolderForTests (stubModels());
+    const auto trackId = studio.addAudioTrack (true);
+    studio.renameTrack (trackId, "Song");
+    auto folder = studio.getAudioFolder();
+    folder.createDirectory();
+    const auto file = folder.getChildFile ("song mix.wav");
+    {
+        const auto sound = testSound (44100 * 6);
+        std::unique_ptr<juce::OutputStream> stream (file.createOutputStream());
+        auto writer = juce::WavAudioFormat().createWriterFor (stream, juce::AudioFormatWriterOptions{}.withSampleRate (44100.0).withNumChannels (2)
+                                                                           .withBitsPerSample (32)
+                                                                           .withSampleFormat (juce::AudioFormatWriterOptions::SampleFormat::floatingPoint));
+        REQUIRE (writer != nullptr);
+        writer->writeFromAudioSampleBuffer (sound, 0, sound.getNumSamples());
+    }
+    Part clip;
+    clip.name = "Song mix";
+    clip.audioFile = file.getFileName();
+    clip.length = 12.0;
+    studio.addPart (trackId, clip);
+    StemOptions options;
+    options.best = false;
+    options.sixStems = true;
+    juce::String error;
+    const auto ids = studio.separateStems (studio.getProject().findTrack (trackId)->parts[0].id, options, error);
+    INFO (error);
+    REQUIRE (ids.size() == 7);
+    const char* names[] { "Vocals", "Drums", "Bass", "Other", "Guitar", "Piano" };
+    for (int s = 0; s < 6; ++s)
+        CHECK (studio.getProject().findTrack (ids[(size_t) s + 1])->name == names[s]);
+
+    // Several notes at once on the dettato test sound: dettato's notes (its model is in the folder), under the track.
+    juce::File (PR7S_TEST_DATA).getChildFile ("stems/dettato_test.wav").copyFileTo (folder.getChildFile ("bursts.wav"));
+    const auto keys = studio.addAudioTrack (true);
+    studio.renameTrack (keys, "Keys");
+    Part bursts;
+    bursts.audioFile = "bursts.wav";
+    bursts.length = 40.0;
+    studio.addPart (keys, bursts);
+    const auto made = studio.polyphonicToMidi (studio.getProject().findTrack (keys)->parts[0].id, false, error);
+    REQUIRE (made != 0);
+    const auto at = studio.findPart (made);
+    const auto& notes = studio.getProject().findTrack (at->first)->parts[(size_t) at->second].notes;
+    CHECK (notes.size() > 100);
+    // dettato's own first notes on this sound start at 1.07 s (dettato_test.txt): 2.14 beats at 120
+    CHECK (std::any_of (notes.begin(), notes.end(), [] (const Note& n) { return std::abs (n.start - 2.14) < 0.05; }));
+    folder.deleteRecursively();
 }

@@ -13,6 +13,7 @@
 #include <functional>
 #include <map>
 #include <memory>
+#include <numeric>
 #include <mutex>
 #include <queue>
 
@@ -26,6 +27,8 @@ namespace pr7s
             case Stem::drums:  return "Drums";
             case Stem::bass:   return "Bass";
             case Stem::other:  return "Other";
+            case Stem::guitar: return "Guitar";
+            case Stem::piano:  return "Piano";
         }
         return "";
     }
@@ -38,6 +41,8 @@ namespace pr7s
             { "htdemucs_ft_bass.onnx",   "bass (Demucs v4 fine-tuned)",    174263437 },
             { "scnet_xl.onnx",           "drums and bass (SCNet XL)",      221658331 },
             { "adtof_drums.onnx",        "drums to MIDI (ADTOF, non-commercial)", 1822310 },   // (0.280.0)
+            { "dettato.onnx",            "notes to MIDI (dettato)",         81905426 },        // (0.335.0)
+            { "htdemucs_6s.onnx",        "guitar and piano (Demucs v4, six stems)", 114559038 },   // (0.335.0)
         };
         return files;
     }
@@ -547,7 +552,9 @@ namespace pr7s
         // triangle; each piece's spectrogram (STFT 4096 / 1024 normalized, reflect-padded so frames line up
         // with the time branch, the top bin and two frames each side dropped) and the piece itself in; the
         // source's spectrogram back through the iSTFT plus the time branch's sound out.
-        bool demucsSource (Model& model, const Stereo& x, int source, double overlap, const Progress& progress, Stereo& result)
+        // (0.335.0) Several sources from one run (the six-stem model's guitar and piano).
+        bool demucsSources (Model& model, const Stereo& x, const std::vector<int>& sources, double overlap, const Progress& progress,
+                            std::vector<Stereo>& results)
         {
             constexpr int segment = 343980, nfft = 4096, hop = 1024;
             const auto length = (int) x[0].size();
@@ -560,9 +567,10 @@ namespace pr7s
             const auto top = *std::max_element (weight.begin(), weight.end());
             for (auto& v : weight)
                 v /= top;
-            Stereo sum;
-            for (auto& c : sum)
-                c.assign ((size_t) length, 0.0f);
+            std::vector<Stereo> sums (sources.size());
+            for (auto& sum : sums)
+                for (auto& c : sum)
+                    c.assign ((size_t) length, 0.0f);
             std::vector<float> sumWeight ((size_t) length, 0.0f);
             const auto le = (int) std::ceil ((double) segment / hop);
             const auto pad = hop / 2 * 3;
@@ -601,8 +609,11 @@ namespace pr7s
                 const auto* spec = outputs[0].GetTensorData<float>();   // [1, 4, 4, bins, le]
                 const auto* time = outputs[1].GetTensorData<float>();   // [1, 4, 2, segment]
                 const auto ispecLength = hop * le + 2 * pad;
+                for (size_t which = 0; which < sources.size(); ++which)
                 for (int c = 0; c < 2; ++c)
                 {
+                    const auto source = sources[which];
+                    auto& sum = sums[which];
                     Spectrogram z;
                     z.bins = bins + 1;
                     z.frames = le + 4;
@@ -626,19 +637,23 @@ namespace pr7s
                 if (! progress ((double) (k + 1) / pieces))
                     return false;
             }
-            for (int c = 0; c < 2; ++c)
-            {
-                result[(size_t) c].resize ((size_t) length);
-                for (int i = 0; i < length; ++i)
-                    result[(size_t) c][(size_t) i] = sum[(size_t) c][(size_t) i] / sumWeight[(size_t) i];
-            }
+            results.assign (sources.size(), {});
+            for (size_t which = 0; which < sources.size(); ++which)
+                for (int c = 0; c < 2; ++c)
+                {
+                    auto& result = results[which];
+                    result[(size_t) c].resize ((size_t) length);
+                    for (int i = 0; i < length; ++i)
+                        result[(size_t) c][(size_t) i] = sums[which][(size_t) c][(size_t) i] / sumWeight[(size_t) i];
+                }
             return true;
         }
 
         // Demucs's shifts (as its apply_model under separate.py): the sound normalised once by the mono mix's
         // mean and spread; each pass made on it delayed by a share of half a second (silence before it), lined
         // back up and averaged; then the mean and spread put back.
-        bool demucsShifted (Model& model, const Stereo& mix, int source, double overlap, int shifts, const Progress& progress, Stereo& result)
+        bool demucsShifted (Model& model, const Stereo& mix, const std::vector<int>& sources, double overlap, int shifts, const Progress& progress,
+                            std::vector<Stereo>& results)
         {
             const auto length = mix[0].size();
             double mean = 0.0;
@@ -653,7 +668,10 @@ namespace pr7s
             }
             const auto spread = std::sqrt (var / (double) juce::jmax ((size_t) 1, length - 1));
             const auto scale = spread > 1.0e-9 ? spread : 1.0;
-            std::vector<double> sum[2] { std::vector<double> (length, 0.0), std::vector<double> (length, 0.0) };
+            std::vector<std::array<std::vector<double>, 2>> sums (sources.size());
+            for (auto& sum : sums)
+                for (auto& c : sum)
+                    c.assign (length, 0.0);
             for (int s = 0; s < shifts; ++s)
             {
                 const auto delay = (size_t) (s * 0.5 * 44100.0 / shifts);
@@ -664,19 +682,22 @@ namespace pr7s
                     for (size_t i = 0; i < length; ++i)
                         in[(size_t) c][i + delay] = (float) ((mix[(size_t) c][i] - mean) / scale);
                 }
-                Stereo got;
-                if (! demucsSource (model, in, source, overlap, [&] (double d) { return progress ((s + d) / shifts); }, got))
+                std::vector<Stereo> got;
+                if (! demucsSources (model, in, sources, overlap, [&] (double d) { return progress ((s + d) / shifts); }, got))
                     return false;
+                for (size_t which = 0; which < sources.size(); ++which)
+                    for (int c = 0; c < 2; ++c)
+                        for (size_t i = 0; i < length; ++i)
+                            sums[which][(size_t) c][i] += got[which][(size_t) c][i + delay];
+            }
+            results.assign (sources.size(), {});
+            for (size_t which = 0; which < sources.size(); ++which)
                 for (int c = 0; c < 2; ++c)
+                {
+                    results[which][(size_t) c].resize (length);
                     for (size_t i = 0; i < length; ++i)
-                        sum[c][i] += got[(size_t) c][i + delay];
-            }
-            for (int c = 0; c < 2; ++c)
-            {
-                result[(size_t) c].resize (length);
-                for (size_t i = 0; i < length; ++i)
-                    result[(size_t) c][i] = (float) (sum[c][i] / shifts * scale + mean);
-            }
+                        results[which][(size_t) c][i] = (float) (sums[which][(size_t) c][i] / shifts * scale + mean);
+                }
             return true;
         }
     }
@@ -689,8 +710,8 @@ namespace pr7s
             result.error = StemRuntime::describe();
             return false;
         }
-        for (const auto* file : { "bs_roformer_vocals.onnx", "htdemucs_ft_drums.onnx", "htdemucs_ft_bass.onnx", "scnet_xl.onnx" })
-            if (! folder.getChildFile (file).existsAsFile())
+        for (const auto* file : { "bs_roformer_vocals.onnx", "htdemucs_ft_drums.onnx", "htdemucs_ft_bass.onnx", "scnet_xl.onnx", "htdemucs_6s.onnx" })
+            if (! folder.getChildFile (file).existsAsFile() && (options.sixStems || juce::String (file) != "htdemucs_6s.onnx"))
             {
                 result.error = "the stem models aren't all in " + folder.getFullPathName() + " (" + file + " missing).";
                 return false;
@@ -707,7 +728,9 @@ namespace pr7s
         try
         {
             // The shares of the time each takes (the vocal model is most of it).
-            constexpr double vocalShare = 0.5, demucsShare = 0.3, scnetShare = 0.2;
+            const auto six = options.sixStems;
+            const double vocalShare = six ? 0.42 : 0.5, demucsShare = six ? 0.25 : 0.3, scnetShare = six ? 0.16 : 0.2,
+                         sixShare = six ? 0.17 : 0.0;
             Stereo vocals, rest;
             // (0.282.0) Each model's work in one go: when the graphics card fails while running it, the same work
             // again on the processor (each stage builds its output afresh), and the card isn't asked again.
@@ -762,8 +785,11 @@ namespace pr7s
                 const juce::String what = which == 0 ? "Finding the drums" : "Finding the bass";
                 const auto done = stage (which == 0 ? "htdemucs_ft_drums.onnx" : "htdemucs_ft_bass.onnx", [&] (Model& m)
                 {
-                    return demucsShifted (m, rest, which, overlap, shifts, [&] (double d) { return progress (base + demucsShare * 0.5 * d, what); },
-                                          which == 0 ? demucsDrums : demucsBass);
+                    std::vector<Stereo> got;
+                    if (! demucsShifted (m, rest, { which }, overlap, shifts, [&] (double d) { return progress (base + demucsShare * 0.5 * d, what); }, got))
+                        return false;
+                    (which == 0 ? demucsDrums : demucsBass) = std::move (got[0]);
+                    return true;
                 });
                 if (done < 0)
                     return false;
@@ -782,8 +808,28 @@ namespace pr7s
                 if (done == 0)
                     return cancelled();
             }
-            for (auto& s : result.stems)
-                s.setSize (2, (int) length);
+            // (0.335.0) Six stems: Demucs's six-source model on the rest too, its guitar (4) and piano (5).
+            Stereo guitar, piano;
+            if (six)
+            {
+                const auto done = stage ("htdemucs_6s.onnx", [&] (Model& m)
+                {
+                    std::vector<Stereo> got;
+                    if (! demucsShifted (m, rest, { 4, 5 }, overlap, shifts,
+                                         [&] (double d) { return progress (vocalShare + demucsShare + scnetShare + sixShare * d, "Finding the guitar and piano"); }, got))
+                        return false;
+                    guitar = std::move (got[0]);
+                    piano = std::move (got[1]);
+                    return true;
+                });
+                if (done < 0)
+                    return false;
+                if (done == 0)
+                    return cancelled();
+            }
+            result.count = six ? numStems : 4;
+            for (int s = 0; s < result.count; ++s)
+                result.stems[(size_t) s].setSize (2, (int) length);
             for (int c = 0; c < 2; ++c)
             {
                 auto* v = result.stems[(size_t) Stem::vocals].getWritePointer (c);
@@ -796,6 +842,17 @@ namespace pr7s
                     d[i] = 0.7f * scnetDrums[(size_t) c][i] + 0.3f * demucsDrums[(size_t) c][i];
                     b[i] = 0.5f * scnetBass[(size_t) c][i] + 0.5f * demucsBass[(size_t) c][i];
                     o[i] = rest[(size_t) c][i] - d[i] - b[i];
+                }
+                if (six)
+                {
+                    auto* g = result.stems[(size_t) Stem::guitar].getWritePointer (c);
+                    auto* p = result.stems[(size_t) Stem::piano].getWritePointer (c);
+                    for (size_t i = 0; i < length; ++i)
+                    {
+                        g[i] = guitar[(size_t) c][i];
+                        p[i] = piano[(size_t) c][i];
+                        o[i] -= g[i] + p[i];   // (still adding up to the mix)
+                    }
                 }
             }
             progress (1.0, "Done");
@@ -1154,6 +1211,237 @@ namespace pr7s
         if (progress)
             progress (1.0);
         return true;
+    }
+}
+
+// ---- (0.335.0) Several notes at once: dettato ------------------------------------------------------------------
+namespace pr7s
+{
+    namespace
+    {
+        // dettato/transcriber: frontend.py, core.py, decode.py, its config.json's thresholds
+        constexpr int dtRate = 16000, dtWindow = 128000, dtFrames = 400, dtKeys = 88, dtLowestKey = 21, dtMaps = 6;
+        constexpr double dtHop = 0.02;
+        constexpr float dtOnsetTh = 0.25f, dtSecondTh = 0.3f, dtOffsetTh = 0.3f, dtFrameTh = 0.4f;
+        constexpr int dtLowFrames = 2, dtNms = 3, dtOffsetMinFrames = 2;
+        constexpr double dtShortest = 0.02;
+
+        // _refine: a peak's place between frames from its two neighbours, within half a frame.
+        double dtRefine (const std::vector<float>& p, int frames, int t, int l)
+        {
+            const auto at = [&] (int f) { return p[(size_t) f * dtKeys + (size_t) l]; };
+            const auto c = at (t);
+            const auto a = t > 0 ? at (t - 1) : c;
+            const auto b = t + 1 < frames ? at (t + 1) : c;
+            const auto den = 2.0 * ((double) c - (double) juce::jmin (a, b));
+            if (den <= 1.0e-6)
+                return 0.0;
+            return juce::jlimit (-0.5, 0.5, ((double) b - (double) a) / den);
+        }
+    }
+
+    juce::File dettatoModelFile (const juce::File& folder) { return folder.getChildFile ("dettato.onnx"); }
+
+    std::vector<TranscribedNote> dettatoDecode (const std::vector<float>& on, const std::vector<float>& fr,
+                                                const std::vector<float>& off, int T, float onTh)
+    {
+        std::vector<TranscribedNote> notes;
+        const auto at = [&] (const std::vector<float>& p, int t, int l) { return p[(size_t) t * dtKeys + (size_t) l]; };
+        const auto peak = [&] (const std::vector<float>& p, int t, int l, float th)
+        {
+            const auto v = at (p, t, l);
+            const auto left = t > 0 ? at (p, t - 1, l) : -1.0f;
+            const auto right = t + 1 < T ? at (p, t + 1, l) : -1.0f;
+            return v >= th && v > left && v >= right;
+        };
+        for (int l = 0; l < dtKeys; ++l)
+        {
+            std::vector<int> ons, offs, lows;
+            for (int t = 0; t < T; ++t)
+            {
+                if (peak (on, t, l, onTh))
+                    ons.push_back (t);
+                if (peak (off, t, l, dtOffsetTh))
+                    offs.push_back (t);
+                auto low = at (fr, t, l) < dtFrameTh;
+                for (int k = 1; k < dtLowFrames && low; ++k)
+                    if (t + k < T)
+                        low = at (fr, t + k, l) < dtFrameTh;
+                if (low)
+                    lows.push_back (t);
+            }
+            if (ons.empty())
+                continue;
+            if (ons.size() > 1)
+            {
+                // the strongest first; peaks within dtNms frames of a kept one dropped
+                std::vector<int> order (ons.size());
+                std::iota (order.begin(), order.end(), 0);
+                std::stable_sort (order.begin(), order.end(), [&] (int a, int b) { return at (on, ons[(size_t) a], l) > at (on, ons[(size_t) b], l); });
+                std::vector<char> keep (ons.size(), 1);
+                for (const auto oi : order)
+                {
+                    if (! keep[(size_t) oi])
+                        continue;
+                    for (size_t j = 0; j < ons.size(); ++j)
+                        if ((int) j != oi && std::abs (ons[j] - ons[(size_t) oi]) <= dtNms)
+                            keep[j] = 0;
+                }
+                std::vector<int> kept;
+                for (size_t j = 0; j < ons.size(); ++j)
+                    if (keep[j])
+                        kept.push_back (ons[j]);
+                ons.swap (kept);
+            }
+            for (size_t i = 0; i < ons.size(); ++i)
+            {
+                const auto t0 = ons[i];
+                const auto u0 = t0 + dtRefine (on, T, t0, l);
+                const auto nxt = i + 1 < ons.size() ? ons[i + 1] : T;
+                const auto lf = std::lower_bound (lows.begin(), lows.end(), t0 + 1);
+                const auto eFr = lf != lows.end() ? *lf : T;
+                const auto of = std::lower_bound (offs.begin(), offs.end(), t0 + dtOffsetMinFrames);
+                const auto eOff = of != offs.end() ? *of : T;
+                double u1;
+                if (eOff < T && eOff <= juce::jmin (eFr, nxt))
+                    u1 = eOff + dtRefine (off, T, eOff, l);
+                else if (eFr <= nxt)
+                    u1 = eFr - 0.5;
+                else
+                    u1 = nxt + (nxt < T ? dtRefine (on, T, nxt, l) : 0.0);
+                TranscribedNote n;
+                n.start = u0 * dtHop;
+                n.end = juce::jmax (u1 * dtHop, u0 * dtHop + dtShortest);
+                n.pitch = dtLowestKey + l;
+                const auto tf = juce::jlimit (0, T - 1, (int) std::lround (n.start / dtHop));
+                n.amplitude = at (on, tf, l);
+                notes.push_back (n);
+            }
+        }
+        std::sort (notes.begin(), notes.end(), [] (const TranscribedNote& a, const TranscribedNote& b)
+        {
+            if (a.start != b.start) return a.start < b.start;
+            if (a.end != b.end) return a.end < b.end;
+            return a.pitch < b.pitch;
+        });
+        return notes;
+    }
+
+    bool dettatoNotes (const juce::AudioBuffer<float>& sound, double rate, const juce::File& folder, const DettatoOptions& options,
+                       const std::function<bool (double)>& progress, std::vector<TranscribedNote>& notes, juce::String& error)
+    {
+        juce::ScopedNoDenormals noDenormals;
+        if (! StemRuntime::isAvailable())
+        {
+            error = StemRuntime::describe();
+            return false;
+        }
+        const auto file = dettatoModelFile (folder);
+        if (! file.existsAsFile())
+        {
+            error = "the note model (dettato.onnx) isn't downloaded yet: SEPARATE STEMS' DOWNLOAD THE MODELS gets it.";
+            return false;
+        }
+        // 16 kHz mono
+        const auto at16 = resampleSound (sound, rate, (double) dtRate);
+        const auto n = at16.getNumSamples();
+        std::vector<float> audio ((size_t) n, 0.0f);
+        for (int c = 0; c < at16.getNumChannels(); ++c)
+        {
+            const auto* p = at16.getReadPointer (c);
+            for (int i = 0; i < n; ++i)
+                audio[(size_t) i] += p[i] / (float) at16.getNumChannels();
+        }
+        // core.py's _layout: the frames, the windows' starts, half a window of silence before
+        const auto T = (int) std::ceil ((double) n / dtRate / dtHop);
+        const auto step = options.faster ? dtWindow / 2 : dtWindow / 4;
+        const auto pad = dtWindow / 2;
+        const auto gPad = (int) std::lround (pad / (double) dtRate / dtHop);
+        std::vector<float> padded ((size_t) (pad + n + pad + dtWindow), 0.0f);
+        std::copy (audio.begin(), audio.end(), padded.begin() + pad);
+        std::vector<int> starts;
+        for (int s0 = 0; s0 < n + pad; s0 += step)
+            starts.push_back (s0);
+        std::vector<float> taper ((size_t) dtFrames);
+        for (int k = 0; k < dtFrames; ++k)
+            taper[(size_t) k] = (float) (0.5 - 0.5 * std::cos (2.0 * juce::MathConstants<double>::pi * (k + 1) / (dtFrames + 1)));   // np.hanning (Fw + 2)[1:-1]
+
+        StemOptions o;
+        o.graphicsCard = options.graphicsCard;
+        o.threads = options.threads;
+        for (;;)
+        {
+            Model m;
+            if (! openModel (file, o, m, error))
+                return false;
+            const auto onCard = m.device.startsWith ("the graphics card");
+            std::array<std::vector<float>, dtMaps> sum;
+            for (auto& s : sum)
+                s.assign ((size_t) juce::jmax (1, T) * dtKeys, 0.0f);
+            std::vector<float> weight ((size_t) juce::jmax (1, T), 0.0f);
+            try
+            {
+                for (size_t w = 0; w < starts.size(); ++w)
+                {
+                    const auto s0 = starts[w];
+                    std::vector<Tensor> in (1);
+                    in[0].shape = { 1, dtWindow };
+                    in[0].data.assign (padded.begin() + s0, padded.begin() + s0 + dtWindow);
+                    auto out = run (m, in);
+                    const auto* y = out[0].GetTensorData<float>();   // [1, 6, 400, 88] logits
+                    const auto g0 = (int) std::lround (s0 / (double) dtRate / dtHop) - gPad;
+                    const auto a = juce::jmax (0, g0), b = juce::jmin (T, g0 + dtFrames);
+                    for (int f = a; f < b; ++f)
+                    {
+                        const auto wt = taper[(size_t) (f - g0)];
+                        for (int h = 0; h < dtMaps; ++h)
+                        {
+                            const auto* row = y + ((size_t) h * dtFrames + (size_t) (f - g0)) * dtKeys;
+                            auto* to = sum[(size_t) h].data() + (size_t) f * dtKeys;
+                            for (int k = 0; k < dtKeys; ++k)
+                                to[k] += wt / (1.0f + std::exp (-row[k]));
+                        }
+                        weight[(size_t) f] += wt;
+                    }
+                    if (progress && ! progress ((double) (w + 1) / (double) starts.size() * 0.97))
+                    {
+                        error = "Cancelled.";
+                        return false;
+                    }
+                }
+            }
+            catch (const Ort::Exception& e)
+            {
+                if (! onCard)
+                {
+                    error = juce::String ("the note model failed: ") + e.what();
+                    return false;
+                }
+                cardStopped() = true;
+                o.graphicsCard = false;
+                SessionLog::note ("Audio to MIDI: the graphics card failed running dettato (" + juce::String (e.what()) + "): the processor instead");
+                continue;
+            }
+            for (int f = 0; f < T; ++f)
+            {
+                const auto ws = juce::jmax (1.0e-6f, weight[(size_t) f]);
+                for (auto& s : sum)
+                    for (int k = 0; k < dtKeys; ++k)
+                        s[(size_t) f * dtKeys + (size_t) k] /= ws;
+            }
+            notes = dettatoDecode (sum[0], sum[1], sum[2], T, dtOnsetTh);
+            auto second = dettatoDecode (sum[3], sum[4], sum[5], T, dtSecondTh);
+            notes.insert (notes.end(), second.begin(), second.end());
+            std::stable_sort (notes.begin(), notes.end(), [] (const TranscribedNote& a, const TranscribedNote& b)
+            {
+                if (a.start != b.start) return a.start < b.start;
+                if (a.end != b.end) return a.end < b.end;
+                return a.pitch < b.pitch;
+            });
+            if (progress)
+                progress (1.0);
+            return true;
+        }
     }
 }
 

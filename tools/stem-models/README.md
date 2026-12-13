@@ -48,3 +48,15 @@ python sdr.py <true stems folder> <stems folder>
 ```
 
 The C++ chain against the Python one: `PARAGON_STEM_MODELS=<out> PARAGON_STEM_SONG=mix.wav PARAGON_STEM_REF=<stems folder> ParagonPR7STests "[.stemsreal]"`.
+
+## Several notes at once and six stems (0.335.0)
+
+**`dettato.onnx`** is KobiMusic's **dettato** transcriber 2.0.1 ([huggingface.co/kobimusic/dettato](https://huggingface.co/kobimusic/dettato), Apache 2.0; 15.3 M parameters). Audio to MIDI's "several notes at once" (and the Other, Guitar and Piano stems after Separate Stems) uses it once it's downloaded; Basic Pitch, beside the app, stays for when it isn't. `convert_dettato.py` exports the whole network for one 8-second window of 16 kHz mono (`audio` [1, 128000] in, the six maps' logits [1, 6, 400, 88] out), torch.stft written as framing and DFT matrices; it comes out within 2e-5 of PyTorch. The windows (every 2 s, FASTER every 4 s), the averaging and the note-making are in `StemSeparator.cpp`, as dettato's `core.py` and `decode.py` (tested against its own code on a stand-in model: `make_dettato_stub.py`). Only the transcriber is used: dettato's evidence repairer, track grouper and drum model aren't.
+
+Why dettato: on 12 songs of the Slakh2100 test set with distorted or overdriven guitar (sample-library renders; dettato's card says none of those songs was in its training), the notes found within 50 ms (onset F1, mir_eval's rules, the instrument not counted) came out **0.727** for dettato against **0.397** for Basic Pitch (0.375 with our overtone tidy). On the songs we wrote ourselves and rendered with General MIDI soundfonts, dettato scored 0.96-1.00 and Basic Pitch 0.33-0.78, but dettato was trained on soundfont renders, so those numbers flatter it. Reading every 4 s instead of every 2 s: 0.793 against 0.796 on the first minute of one song. The price: it's slow on a processor, about 5.6 s per 8-second window on four cores (a three-minute song: about 8 minutes, or 4 with FASTER); a graphics card is much quicker.
+
+Its drum model was measured too, against ADTOF on the same songs: a tie overall (hits within 50 ms, F1 0.725 against 0.729), ADTOF better on snares (0.84 against 0.67) and toms, dettato a little better on hi-hats. ADTOF stays.
+
+**`htdemucs_6s.onnx`** is Demucs v4's six-source model (Meta, MIT), exported by `convert_6s.py` as `convert.py` exports htdemucs_ft (within 2e-4 of PyTorch). With SIX STEMS ticked, Separate Stems runs it on the vocal-free rest too and takes its guitar and piano; the Other stem is then what's left, so the six still add up to the mix.
+
+The **More models** workflow (`.github/workflows/more-models.yml`) converts both and adds them to the `stem-models-1` release.

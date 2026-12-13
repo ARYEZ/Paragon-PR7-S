@@ -19752,7 +19752,7 @@ namespace pr7s
         auto audioFolder = getAudioFolder();
         audioFolder.createDirectory();
         std::array<juce::String, numStems> files;
-        for (int s = 0; s < numStems; ++s)
+        for (int s = 0; s < result.count; ++s)
         {
             const auto base = juce::File::createLegalFileName (part.name.isNotEmpty() ? part.name : source.name) + " " + stemName ((Stem) s);
             juce::File file;
@@ -19794,7 +19794,7 @@ namespace pr7s
         folderTrack.folder = source.folder;
         made.push_back (folderTrack);
         std::vector<int> ids { folderTrack.id };
-        for (int s = 0; s < numStems; ++s)
+        for (int s = 0; s < result.count; ++s)
         {
             Track t;
             t.id = project.nextTrackId++;
@@ -19890,14 +19890,14 @@ namespace pr7s
                     wanted.push_back ({ t.parts[0].id, NoteRange::voice });
                 else if (t.name == stemName (Stem::bass))
                     wanted.push_back ({ t.parts[0].id, NoteRange::bass });
-                else if (t.name == stemName (Stem::other))
+                else if (t.name == stemName (Stem::other) || t.name == stemName (Stem::guitar) || t.name == stemName (Stem::piano))
                     others.push_back (t.parts[0].id);
                 else if (t.name == stemName (Stem::drums))
                     drums.push_back (t.parts[0].id);
             }
         if (wanted.empty() && others.empty() && drums.empty())
         {
-            error = "the folder has no Vocals, Bass, Other or Drums stem.";
+            error = "the folder has no Vocals, Bass, Other, Guitar, Piano or Drums stem.";
             return {};
         }
         std::vector<int> made;
@@ -19963,19 +19963,28 @@ namespace pr7s
         const auto sound = heardClipAt (among, rate);
 
         std::vector<TranscribedNote> heard;
+        // (0.335.0) dettato when its model is downloaded (it found far more of the notes: StemSeparator.h);
+        // else Basic Pitch, beside the app.
+        const auto folder = getStemModelFolder();
+        const auto withDettato = dettatoModelFile (folder).existsAsFile();
+        DettatoOptions dettato;
+        dettato.graphicsCard = settings == nullptr || settings->getBoolValue ("stemGraphicsCard", true);
+        dettato.faster = settings != nullptr && ! settings->getBoolValue ("stemBest", true);
         rendering = true;
         renderDone = 0.0;
         renderCancelled = false;
         const auto threaded = renderRunner != nullptr;
         const auto work = [&]
         {
-            return transcribeNotes (sound, rate, {}, [&] (double done)
+            const auto report = [&] (double done)
             {
                 renderDone = done;
                 if (! threaded && onProgress)
                     onProgress (progressBase + progressSpan * done, progressWhat);
                 return ! renderCancelled.load();
-            }, heard, error);
+            };
+            return withDettato ? dettatoNotes (sound, rate, folder, dettato, report, heard, error)
+                               : transcribeNotes (sound, rate, {}, report, heard, error);
         };
         const auto read = threaded ? renderRunner (work) : work();
         rendering = false;
@@ -19985,7 +19994,7 @@ namespace pr7s
                 error = "Cancelled.";
             return 0;
         }
-        if (! keepOvertones)
+        if (! keepOvertones && ! withDettato)
             heard = leaveOutOvertones (heard);
         if (heard.empty())
         {
@@ -20025,7 +20034,8 @@ namespace pr7s
         moveTracks ({ trackId }, below);
         numberParts();
         changed();
-        SessionLog::note ("Notes to MIDI (several at once): " + clip.audioFile + ", " + juce::String ((int) part.notes.size()) + " notes");
+        SessionLog::note ("Notes to MIDI (several at once, " + juce::String (withDettato ? "dettato" : "Basic Pitch") + "): " + clip.audioFile + ", "
+                          + juce::String ((int) part.notes.size()) + " notes");
         for (const auto& p : project.findTrack (trackId)->parts)
             if (p.name == part.name)
                 return p.id;

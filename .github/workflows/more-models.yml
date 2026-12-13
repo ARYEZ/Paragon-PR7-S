@@ -1,0 +1,58 @@
+# (0.335.0) Two more models for the `stem-models-1` release, downloaded by the studio with the stem models:
+#   dettato.onnx      KobiMusic's dettato transcriber 2.0.1 (Apache 2.0; huggingface.co/kobimusic/dettato):
+#                     several notes at once to MIDI (tools/stem-models/convert_dettato.py)
+#   htdemucs_6s.onnx  Demucs v4's six-source model (Meta, MIT): the guitar and piano stems
+#                     (tools/stem-models/convert_6s.py, as convert.py exports htdemucs_ft)
+# Each is checked against PyTorch on the same input. Runs when a converter (or this file) changes, or by hand.
+name: More models
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - tools/stem-models/convert_dettato.py
+      - tools/stem-models/convert_6s.py
+      - .github/workflows/more-models.yml
+
+jobs:
+  convert:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    permissions:
+      contents: write
+    env:
+      TAG: stem-models-1
+      GH_TOKEN: ${{ github.token }}
+      HF_HUB_DISABLE_XET: "1"
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: demucs.onnx (pinned) and the Python packages
+        run: |
+          set -e
+          git clone https://github.com/sevagh/demucs.onnx work/demucs.onnx
+          git -C work/demucs.onnx checkout 81fa192e6fcc88e35e887f6e6ccce91227f4e6f5
+          python -m pip install --index-url https://download.pytorch.org/whl/cpu torch torchaudio
+          python -m pip install onnx==1.23.2 onnxruntime==1.24.4 onnxscript numpy pyyaml einops \
+            dora-search julius lameenc openunmix diffq treetable
+          python -m pip install dettato==2.0.1
+          python -m pip install -e work/demucs.onnx/demucs-for-onnx
+
+      - name: Convert (each checked against PyTorch)
+        run: |
+          set -e
+          mkdir -p models
+          python tools/stem-models/convert_dettato.py models/dettato.onnx
+          python tools/stem-models/convert_6s.py models work/demucs.onnx/demucs-for-onnx
+          curl -fsSL -o models/dettato_LICENSE.txt https://www.apache.org/licenses/LICENSE-2.0.txt
+
+      - name: Add them to the models release
+        run: |
+          set -e
+          ls -l models
+          (cd models && sha256sum dettato.onnx htdemucs_6s.onnx | tee SHA256SUMS-more)
+          gh release upload "$TAG" models/dettato.onnx models/htdemucs_6s.onnx models/dettato_LICENSE.txt models/SHA256SUMS-more --clobber

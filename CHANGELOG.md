@@ -2,6 +2,16 @@
 
 Each version's notes appear on its GitHub Release page.
 
+## 0.335.0
+
+**A better note reader for Audio to MIDI, and six stems.** Ideas from ML Studio (Michael Lane's open-source studio, GPL-3), checked against what we had before taking them.
+
+- **Several notes at once now uses dettato.** KobiMusic's dettato transcriber (Apache 2.0) replaces Basic Pitch for chords, guitars and keys: the clip menu's "several notes at once", and the Other stem (and the new Guitar and Piano stems) after Separate Stems. Tested on 12 songs it had never heard (from the Slakh2100 test set, each with distorted or overdriven guitar), it found 73% of the notes at the right time and pitch; Basic Pitch found 40%. It's slower: on a four-core processor about 6 seconds for every 8 seconds of sound (a three-minute song takes about 8 minutes, or 4 with FASTER, which reads every 4 seconds instead of every 2 and was just as accurate on the song we checked). A graphics card is much quicker. Its model (82 MB) comes with Separate Stems' DOWNLOAD; until it's downloaded, Basic Pitch is used as before.
+- **SIX STEMS.** A new switch on SEPARATE STEMS: the guitar and the piano come out on tracks of their own too (Demucs v4's six-source model, MIT), so a guitar part goes to MIDI without the keys in it. The Other track is what's left, and the six still add up to the mix. Its model is 115 MB, with the same DOWNLOAD.
+- **DOWNLOAD THE NEW MODELS:** the page offers just the two new models when the others are already there; separating with four stems doesn't need them.
+
+What stays: our stem separation (its vocal model measured about 5-6 dB cleaner than the plain Demucs model ML Studio uses), and ADTOF for drums to MIDI (dettato's drum model was measured too: a tie overall, and ADTOF is better on snares and toms).
+
 ## 0.334.0
 
 - **The progress box moves while a song closes or opens.** The box showed its first step ("unloading Drums's plug-ins (1 of 34)", 0%) until the job was over. The studio draws the box while it's busy unloading or loading plug-ins, when nothing else can run. Windows drawn with the graphics card only paint when the next screen frame comes round, and no frame comes while the studio is busy, so the box never changed. The box now always draws with the processor, which paints straight away. DRAW WITHOUT THE GRAPHICS CARD still sets every other window as before.

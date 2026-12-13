@@ -21,9 +21,11 @@
 // (each model's conventions noted at its runner in StemSeparator.cpp). Sound at 44.1 kHz, stereo.
 namespace pr7s
 {
-    enum class Stem { vocals, drums, bass, other };
-    constexpr int numStems = 4;
-    const char* stemName (Stem);   // "Vocals", "Drums", "Bass", "Other"
+    // (0.335.0) guitar and piano: with SIX STEMS (Demucs v4's six-source model, htdemucs_6s, on the rest too;
+    // the other is then the rest less drums, bass, guitar and piano, so the six still add up to the mix).
+    enum class Stem { vocals, drums, bass, other, guitar, piano };
+    constexpr int numStems = 6;
+    const char* stemName (Stem);   // "Vocals", "Drums", "Bass", "Other", "Guitar", "Piano"
 
     // The model files (in the stem models folder), what each is and how big.
     struct StemModelFile
@@ -52,12 +54,14 @@ namespace pr7s
         bool best = true;          // Demucs with half-overlapping pieces and two shifted passes (else a quarter, one)
         bool graphicsCard = true;  // DirectML when there is one (else the processor)
         int threads = 0;           // the processor's threads (0: ONNX Runtime's choice)
+        bool sixStems = false;     // (0.335.0) guitar and piano too
         bool toMidi = true;        // (0.278.0) then the vocals and bass into MIDI through ORACLE, (0.279.0) the other through Basic Pitch (Studio::stemsToMidi)
     };
 
     struct StemResult
     {
         std::array<juce::AudioBuffer<float>, numStems> stems;   // stereo, the mix's length
+        int count = 4;                                           // stems made (6 with sixStems)
         juce::String device;                                     // what they ran on
         juce::String error;
     };
@@ -122,6 +126,29 @@ namespace pr7s
     // The note-making step alone (frames x 88 of each), for the tests.
     std::vector<TranscribedNote> notesFromOutputs (std::vector<float> note, std::vector<float> onset, int frames,
                                                    const TranscribeOptions&);
+
+    // ---- (0.335.0) Several notes at once: dettato ------------------------------------------------------------
+    // KobiMusic's dettato transcriber (Apache 2.0; huggingface.co/kobimusic/dettato, 2.0.1, 15.3 M parameters;
+    // converted by tools/stem-models/convert_dettato.py, dettato.onnx in the stem models folder, downloaded
+    // with them). Chosen over Basic Pitch on Slakh2100 test songs it never trained on (onset F1 0.73 against
+    // 0.40; tools/stem-models/README.md). Run as its own Transcriber.run and notes do: 16 kHz mono, windows of
+    // 8 s (128000 samples, 4 s of silence before the sound) every 2 s (`faster`: every 4 s), each window's
+    // six maps (onset, frame, offset for a first and a second voice on each key, every 20 ms) through a
+    // sigmoid and averaged with a Hann taper; then decode() for each voice.
+    struct DettatoOptions
+    {
+        bool faster = false;        // windows every 4 s (half the work)
+        bool graphicsCard = true;   // DirectML when there is one
+        int threads = 0;
+    };
+    juce::File dettatoModelFile (const juce::File& folder);   // dettato.onnx in the stem models folder
+    bool dettatoNotes (const juce::AudioBuffer<float>& sound, double rate, const juce::File& modelFolder, const DettatoOptions&,
+                       const std::function<bool (double)>& progress, std::vector<TranscribedNote>& notes, juce::String& error);
+    // The maps (each frames x 88, sigmoid already) of one voice into notes: decode.py's decode (a note at every
+    // onset peak >= onTh (peaks within 3 frames of a higher one dropped), ending at an offset peak >= 0.3, the
+    // frame probability under 0.4 for 2 frames, or the key's next onset). The amplitude: the onset probability.
+    std::vector<TranscribedNote> dettatoDecode (const std::vector<float>& onset, const std::vector<float>& frame,
+                                                const std::vector<float>& offset, int frames, float onTh);
 
 
     // ---- (0.314.0) ORACLE's pitch through SwiftF0 ------------------------------------------------------------

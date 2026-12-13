@@ -20,7 +20,8 @@ public:
     void resized() override;
 
     pr7s::StemOptions getOptions() const;
-    bool modelsReady() const;
+    bool modelsReady() const;          // what this separation needs
+    bool allModelsThere() const;       // (0.335.0) and the note models
     void startDownload();              // DOWNLOAD THE MODELS
     bool isDownloading() const noexcept { return downloader != nullptr; }
     std::function<void (const pr7s::StemOptions&)> onSeparate;
@@ -30,7 +31,8 @@ public:
 
     juce::ToggleButton best { "BEST (A LITTLE CLEANER, SLOWER)" }, faster { "FASTER" },
                        card { "THE GRAPHICS CARD" }, processor { "THE PROCESSOR" },
-                       toMidi { "THEN EVERY STEM TO MIDI (THE DRUMS ONTO PR7-D'S MAP)" };
+                       toMidi { "THEN EVERY STEM TO MIDI (THE DRUMS ONTO PR7-D'S MAP)" },
+                       sixStems { "SIX STEMS: THE GUITAR AND PIANO ON TRACKS OF THEIR OWN TOO" };
     juce::TextButton downloadKey { "DOWNLOAD THE MODELS (1.2 GB)" }, separateKey { "SEPARATE" }, cancelKey { "CANCEL" };
 
 private:
