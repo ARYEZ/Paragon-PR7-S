@@ -30,5 +30,15 @@ namespace Logo
     // gradient, the S pearl white, the mark's slant and speed cuts) and, with `withName`, the whole
     // PR7-S mark under it. Without the name for the small sizes (16 and 32 px), where it can't be read.
     void drawAppIcon (juce::Graphics&, juce::Rectangle<float> area, bool withName);
+
+    // (0.337.0, the owner: the mark on the Hub and the transport made to pop) The mark on the pearl
+    // unit: `look` 0 as drawMark always drew it, 1 NEON (the owner's choice), 2 CHROME, 3 FIRE.
+    // NEON and the others draw a speed streak under the letters, reaching 0.16 x their height below.
+    // `ink` the finish's lettering colour. Returns where the letters were drawn.
+    juce::Rectangle<float> drawHeroMark (juce::Graphics&, juce::Rectangle<float> area, juce::Justification, juce::Colour ink, int look);
+
+    // (0.337.0, the owner) Words in the FIRE look: the family's gradient across the letters, a pearl rim,
+    // a glowing halo. For the mark's subtitle ("RECORDING STUDIO").
+    void drawFireText (juce::Graphics&, const juce::String& text, const juce::Font&, juce::Rectangle<float> area, juce::Justification);
     juce::Image makeAppIcon (int size, bool withName);
 }

@@ -202,6 +202,140 @@ namespace Logo
         }
     }
 
+    juce::Rectangle<float> drawHeroMark (juce::Graphics& g, juce::Rectangle<float> area, juce::Justification justification,
+                                         juce::Colour ink, int look)
+    {
+        if (look <= 0)
+            return drawMark (g, area, justification, { ink, juce::Colour (0xffe0103c), Finish::stampEdge(), {}, 1.0f, false });
+
+        const auto height = juce::jmin (area.getHeight(), area.getWidth() / totalWidth);
+        const auto bounds = justification.appliedToRectangle (juce::Rectangle<float> (widthFor (height), height), area);
+        static const auto letters = letterPaths();
+        const auto place = juce::AffineTransform::scale (height).translated (bounds.getX(), bounds.getY());
+        auto pr = letters.first, seven = letters.second;
+        pr.applyTransform (place);
+        seven.applyTransform (place);
+        juce::Path all (pr);
+        all.addPath (seven);
+
+        const auto pink = juce::Colour (0xffde0639), red = juce::Colour (0xffd42e2a), orange = juce::Colour (0xffcd6619);
+        const auto pearl = juce::Colour (0xfff4eeea);
+        const auto across = [&] (float alpha)
+        {
+            juce::ColourGradient gr (pink.withAlpha (alpha), bounds.getX(), bounds.getY(), orange.withAlpha (alpha), bounds.getRight(), bounds.getBottom(), false);
+            gr.addColour (0.5, red.withAlpha (alpha));
+            return gr;
+        };
+        const auto down = [&] (const juce::Path& p, juce::Colour top, juce::Colour bottom)
+        {
+            const auto b = p.getBounds();
+            return juce::ColourGradient (top, b.getCentreX(), b.getY(), bottom, b.getCentreX(), b.getBottom(), false);
+        };
+
+        // Behind: a drop shadow that lifts the letters off the unit, and the neon glow.
+        {
+            juce::DropShadow (juce::Colours::black.withAlpha (0.75f), juce::roundToInt (height * 0.16f),
+                              { juce::roundToInt (height * 0.05f), juce::roundToInt (height * 0.08f) }).drawForPath (g, all);
+            const auto& glowOf = look == 1 ? seven : all;
+            for (int ring = 5; ring >= 1; --ring)
+            {
+                if (look == 2)
+                    g.setGradientFill (across (0.05f * (float) (6 - ring)));
+                else
+                    g.setGradientFill (look == 3 ? across (0.07f * (float) (6 - ring)) : down (seven, pink.withAlpha (0.08f * (float) (6 - ring)), orange.withAlpha (0.08f * (float) (6 - ring))));
+                g.strokePath (glowOf, juce::PathStrokeType (height * 0.06f * (float) ring, juce::PathStrokeType::curved));
+            }
+        }
+
+        // A speed streak under the letters, trailing back from the 7.
+        {
+            const auto streak = juce::Rectangle<float> (bounds.getX() - height * 0.2f, bounds.getBottom() + height * 0.1f,
+                                                        bounds.getWidth() * 0.92f, juce::jmax (2.0f, height * 0.06f));
+            juce::ColourGradient gr (pink.withAlpha (0.0f), streak.getX(), 0.0f, orange, streak.getRight(), 0.0f, false);
+            gr.addColour (0.55, red);
+            g.setGradientFill (gr);
+            g.fillRect (streak);
+            g.setColour (pearl.withAlpha (0.5f));
+            g.fillRect (streak.withTrimmedLeft (streak.getWidth() * 0.6f).withHeight (juce::jmax (1.0f, streak.getHeight() * 0.3f)));
+        }
+
+        juce::Graphics::ScopedSaveState saved (g);
+        for (const auto& [top, bottom] : cuts)
+            g.excludeClipRegion (juce::Rectangle<float> (bounds.getX() - height, bounds.getY() + height * top,
+                                                         bounds.getWidth() + 2.0f * height, height * (bottom - top))
+                                     .getSmallestIntegerContainer());
+        const auto sevenFill = down (seven, pink, orange);
+        if (look == 1)
+        {
+            // NEON: the letters in the finish's ink, the 7 a lit tube.
+            g.setColour (ink);
+            g.fillPath (pr);
+            g.setGradientFill (sevenFill);
+            g.fillPath (seven);
+            g.setColour (pearl.withAlpha (0.7f));
+            g.strokePath (seven, juce::PathStrokeType (juce::jmax (1.0f, height * 0.025f)));
+        }
+        else if (look == 2)
+        {
+            // CHROME: polished letters (bright, a dark band at the middle, bright again), a dark edge; the 7 lit.
+            juce::ColourGradient chrome (juce::Colours::white, 0.0f, bounds.getY(), juce::Colour (0xff8d8590), 0.0f, bounds.getBottom(), false);
+            chrome.addColour (0.42, juce::Colour (0xffd9d2d6));
+            chrome.addColour (0.5, juce::Colour (0xff3a3238));
+            chrome.addColour (0.62, juce::Colour (0xffb7aeb4));
+            g.setGradientFill (chrome);
+            g.fillPath (pr);
+            g.setGradientFill (sevenFill);
+            g.fillPath (seven);
+            g.setColour (juce::Colours::black.withAlpha (0.8f));
+            g.strokePath (all, juce::PathStrokeType (juce::jmax (1.0f, height * 0.02f), juce::PathStrokeType::mitered));
+        }
+        else
+        {
+            // FIRE: every letter in the family gradient, a pearl rim, a light along the tops.
+            g.setGradientFill (across (1.0f));
+            g.fillPath (all);
+            g.setGradientFill (juce::ColourGradient (pearl.withAlpha (0.45f), 0.0f, bounds.getY(), pearl.withAlpha (0.0f), 0.0f, bounds.getY() + height * 0.45f, false));
+            g.fillPath (all);
+            g.setColour (pearl.withAlpha (0.85f));
+            g.strokePath (all, juce::PathStrokeType (juce::jmax (1.0f, height * 0.022f), juce::PathStrokeType::mitered));
+        }
+        return bounds;
+    }
+
+    void drawFireText (juce::Graphics& g, const juce::String& text, const juce::Font& font, juce::Rectangle<float> area, juce::Justification justification)
+    {
+        juce::GlyphArrangement glyphs;
+        glyphs.addLineOfText (font, text, 0.0f, 0.0f);
+        juce::Path path;
+        glyphs.createPath (path);
+        if (path.isEmpty())
+            return;
+        const auto shape = path.getBounds();
+        const auto placed = justification.appliedToRectangle (shape, area);
+        path.applyTransform (juce::AffineTransform::translation (placed.getX() - shape.getX(), placed.getY() - shape.getY()));
+        const auto b = path.getBounds();
+        const auto across = [&] (float alpha)
+        {
+            juce::ColourGradient gr (juce::Colour (0xffde0639).withAlpha (alpha), b.getX(), b.getY(),
+                                     juce::Colour (0xffcd6619).withAlpha (alpha), b.getRight(), b.getBottom(), false);
+            gr.addColour (0.5, juce::Colour (0xffd42e2a).withAlpha (alpha));
+            return gr;
+        };
+        const auto h = b.getHeight();
+        for (int ring = 3; ring >= 1; --ring)
+        {
+            g.setGradientFill (across (0.09f * (float) (4 - ring)));
+            g.strokePath (path, juce::PathStrokeType (h * 0.09f * (float) ring, juce::PathStrokeType::curved));
+        }
+        g.setGradientFill (across (1.0f));
+        g.fillPath (path);
+        g.setGradientFill (juce::ColourGradient (juce::Colour (0xfff4eeea).withAlpha (0.4f), 0.0f, b.getY(),
+                                                 juce::Colour (0xfff4eeea).withAlpha (0.0f), 0.0f, b.getY() + h * 0.5f, false));
+        g.fillPath (path);
+        g.setColour (juce::Colour (0xfff4eeea).withAlpha (0.55f));
+        g.strokePath (path, juce::PathStrokeType (juce::jmax (0.6f, h * 0.035f)));
+    }
+
     juce::Image makeAppIcon (int size, bool withName)
     {
         juce::Image image (juce::Image::ARGB, size, size, true, juce::SoftwareImageType());

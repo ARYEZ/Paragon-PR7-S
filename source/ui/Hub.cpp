@@ -33,27 +33,6 @@ namespace
         t.setWantsKeyboardFocus (false);
     }
 
-    // A small page with a folded corner (a song file), as the list's icon.
-    void drawSongIcon (juce::Graphics& g, juce::Rectangle<float> area, juce::Colour colour)
-    {
-        const auto box = area.withSizeKeepingCentre (area.getHeight() * 0.72f, area.getHeight());
-        const auto fold = box.getWidth() * 0.35f;
-        juce::Path page;
-        page.startNewSubPath (box.getX(), box.getY());
-        page.lineTo (box.getRight() - fold, box.getY());
-        page.lineTo (box.getRight(), box.getY() + fold);
-        page.lineTo (box.getRight(), box.getBottom());
-        page.lineTo (box.getX(), box.getBottom());
-        page.closeSubPath();
-        g.setColour (colour);
-        g.fillPath (page);
-        g.setColour (onyx);
-        g.fillRect (juce::Rectangle<float> (box.getRight() - fold, box.getY(), fold, fold).reduced (0.5f));
-        g.setColour (colour.darker (0.3f));
-        juce::Path corner;
-        corner.addTriangle (box.getRight() - fold, box.getY(), box.getRight() - fold, box.getY() + fold, box.getRight(), box.getY() + fold);
-        g.fillPath (corner);
-    }
 }
 
 //==============================================================================
@@ -103,7 +82,8 @@ public:
             ParagonColours::setFill (g, ParagonColours::accent.withAlpha (0.7f), area.withWidth (3.0f), true);
             g.fillRect (area.withWidth (3.0f));
         }
-        drawSongIcon (g, area.withX (22.0f).withWidth (20.0f).reduced (0.0f, 10.0f), ParagonColours::text);
+        // (0.337.0, the owner) The studio's 7S tile, not a page.
+        Logo::drawAppIcon (g, area.withX (16.0f).withWidth (32.0f).reduced (0.0f, 4.0f), false);
         auto text = area.withTrimmedLeft (54.0f).withTrimmedRight (16.0f);
         const auto date = item.file.getLastModificationTime().formatted ("%m/%d/%Y  %I:%M %p");
         g.setColour (ParagonColours::textDim);
@@ -762,14 +742,12 @@ void Hub::paint (juce::Graphics& g)
     g.fillAll (onyx);
     // The pearl unit across the top, the PR7-S mark and what this is.
     Pearl::paintUnit (g, header.toFloat().reduced (4.0f), satin);
-    auto badge = header.toFloat().reduced (24.0f, 14.0f).withWidth (300.0f);
-    Logo::drawMark (g, badge.removeFromTop (badge.getHeight() * 0.66f), juce::Justification::centredLeft,
-                    { Finish::ink(), juce::Colour (0xffe0103c), Finish::stampEdge(), {}, 1.0f, false });
-    // (0.189.0, the owner) The line under the mark in the family gradient across its letters.
-    g.setFont (font (12.0f));
-    const auto what = "HUB  -  RECORDING STUDIO " + juce::String (PR7S_VERSION);
-    ParagonColours::setTextFill (g, ParagonColours::accent, what, badge, juce::Justification::topLeft);
-    g.drawText (what, badge, juce::Justification::topLeft, false);
+    // (0.337.0, the owner) The mark in NEON, a gap, then the subtitle larger in FIRE.
+    auto badge = header.toFloat().reduced (24.0f, 12.0f).withWidth (320.0f);
+    const auto markHeight = badge.getHeight() * 0.56f;
+    Logo::drawHeroMark (g, badge.removeFromTop (markHeight), juce::Justification::centredLeft, Finish::ink(), 1);
+    badge.removeFromTop (markHeight * 0.16f + 6.0f);
+    Logo::drawFireText (g, "HUB  -  RECORDING STUDIO " + juce::String (PR7S_VERSION), font (17.0f), badge.withX (badge.getX() + 2.0f), juce::Justification::topLeft);
     g.setColour (Finish::ink());
     g.setFont (font (10.0f));
     g.drawText ("AUDIO DRIVER", driverBox.getBounds().translated (0, -14).withHeight (12).toFloat(), juce::Justification::bottomLeft, false);

@@ -373,15 +373,14 @@ void TransportBar::paint (juce::Graphics& g)
 
     // The badge: the PR7-S mark and what it is, printed in red. (0.263.0: only when the redraw reaches it; the
     // screens' 30 Hz strips drew and stroked the mark for JUCE to clip away.)
-    if (redrawn.intersects (badge.expanded (8.0f)))
+    if (redrawn.intersects (badge.expanded (24.0f)))
     {
+        // (0.337.0, the owner) The mark in NEON, a gap, then the subtitle larger in FIRE.
         auto b = badge;
-        Logo::drawMark (g, b.removeFromTop (b.getHeight() * 0.62f).reduced (0.0f, 6.0f), juce::Justification::centredLeft,
-                        { Finish::ink(), juce::Colour (0xffe0103c), Finish::stampEdge(), {}, 1.0f, false });
-        // (0.189.0) In the family gradient across its letters, as the Hub's.
-        g.setFont (font (10.0f));
-        ParagonColours::setTextFill (g, ParagonColours::accent, "RECORDING STUDIO", b, juce::Justification::topLeft);
-        g.drawText ("RECORDING STUDIO", b, juce::Justification::topLeft, false);
+        const auto markHeight = b.getHeight() * 0.5f;
+        Logo::drawHeroMark (g, b.removeFromTop (markHeight), juce::Justification::centredLeft, Finish::ink(), 1);
+        b.removeFromTop (markHeight * 0.16f + 5.0f);
+        Logo::drawFireText (g, "RECORDING STUDIO", font (14.0f), b.withX (b.getX() + 2.0f), juce::Justification::topLeft);
     }
 
     // The keys' shortcuts.

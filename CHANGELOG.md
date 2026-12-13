@@ -2,6 +2,14 @@
 
 Each version's notes appear on its GitHub Release page.
 
+## 0.337.0
+
+The PR7-S mark made to pop, and the studio's 7S tile on every song in the Hub (the owner asked).
+
+- **The mark in NEON** on the Hub and the studio's transport bar: the letters lifted off the panel by a deep shadow, the 7 a lit tube in the family's pink-to-orange with a glow round it, and a speed streak under the letters.
+- **The subtitle in FIRE** ("HUB - RECORDING STUDIO" and "RECORDING STUDIO"): larger, in the family's gradient with a pearl rim and a glow, and with room between it and the mark.
+- **The Hub's song list** shows the 7S tile (the app's icon) beside each song, in place of the plain white page.
+
 ## 0.336.0
 
 **PR7 TUNE: live pitch correction on any channel.** The last of the ideas from ML Studio: its vocal tuning is SnapTune (by NicoFerni, AGPL-3, the same licence as the studio), and SnapTune 2.4.0's engine is now one of the studio's own effects. It's first in every insert menu.

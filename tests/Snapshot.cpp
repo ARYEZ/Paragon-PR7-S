@@ -5,6 +5,7 @@
 #include "engine/Studio.h"
 #include "engine/Controllers.h"
 #include "ui/Finish.h"
+#include "ui/Pearl.h"
 #include "ui/MainView.h"
 #include "ui/TransportBar.h"
 #include "ui/DrumMapPage.h"
@@ -2349,4 +2350,31 @@ TEST_CASE ("Snapshot: the channel strip (0.248.0; PARAGON_SNAPSHOT_STRIP=inspect
         juce::PNGImageFormat().writeImageToStream (image, out);
     }
     juce::LookAndFeel::setDefaultLookAndFeel (nullptr);
+}
+
+TEST_CASE ("Snapshot: the mark's looks", "[.][snapshot-logo]")
+{
+    // (0.337.0) The PR7-S mark on the pearl unit in each finish, in each look: PARAGON_SNAPSHOT (a png).
+    const auto path = juce::SystemStats::getEnvironmentVariable ("PARAGON_SNAPSHOT", "logo.png");
+    const int w = 1500, rowH = 120;
+    const Finish::Type finishes[] = { Finish::Type::pearlBlack, Finish::Type::pearlWhite, Finish::Type::pearlWhiteNeon };
+    juce::Image image (juce::Image::ARGB, w, rowH * 3, true, juce::SoftwareImageType());
+    juce::Graphics g (image);
+    g.fillAll (juce::Colour (0xff0d0a0e));
+    const auto satin = Finish::makeSatinGrain (w * 2, 220, 4242);
+    for (int f = 0; f < 3; ++f)
+    {
+        Finish::set (finishes[f], false);
+        const auto row = juce::Rectangle<float> (0.0f, (float) (f * rowH), (float) w, (float) rowH).reduced (4.0f);
+        Pearl::paintUnit (g, row, satin);
+        for (int look = 0; look < 4; ++look)
+        {
+            auto cell = row.withX (row.getX() + look * row.getWidth() / 4.0f).withWidth (row.getWidth() / 4.0f).reduced (28.0f, 22.0f);
+            Logo::drawHeroMark (g, cell, juce::Justification::centredLeft, Finish::ink(), look);
+        }
+    }
+    juce::File (path).deleteFile();
+    const juce::File file (path);
+    juce::FileOutputStream out (file);
+    juce::PNGImageFormat().writeImageToStream (image, out);
 }
