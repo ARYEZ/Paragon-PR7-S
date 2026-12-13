@@ -80,9 +80,14 @@ namespace pr7s
                                             const std::function<float (double seconds)>& targetHz, juce::AudioBuffer<float>& out)>;
     // (0.328.0) `autoKey`, when given (autoKeyCurve's), is added to every pitched moment: the regions then cover every
     // stretch it moves.
+    // (0.336.0) `shifter`, when given (and no voice sang the region), shifts a region in place of the stretcher: its
+    // input as the voice's, the change wanted (semitones) at a moment from the input's start; false: the stretcher.
+    // Regions holding a formant change keep the stretcher. (PR7 TUNE's TD-PSOLA: Studio::setOracleEngine.)
+    using RegionShift = std::function<bool (const juce::AudioBuffer<float>& input, double sampleRate,
+                                            const std::function<float (double seconds)>& shiftAt, juce::AudioBuffer<float>& out)>;
     juce::AudioBuffer<float> renderVariAudio (const juce::AudioBuffer<float>& recording, double sampleRate,
                                               const PitchAnalysis&, const std::vector<VariSegment>&, const RegionVoice& voice = {},
-                                              const std::vector<float>* autoKey = nullptr);
+                                              const std::vector<float>* autoKey = nullptr, const RegionShift& shifter = {});
 
     //==========================================================================
     // AUTO KEY (0.328.0): Auto-Tune's automatic mode, our own rules. The pitch as the segments' edits leave it is

@@ -2,6 +2,16 @@
 
 Each version's notes appear on its GitHub Release page.
 
+## 0.336.0
+
+**PR7 TUNE: live pitch correction on any channel.** The last of the ideas from ML Studio: its vocal tuning is SnapTune (by NicoFerni, AGPL-3, the same licence as the studio), and SnapTune 2.4.0's engine is now one of the studio's own effects. It's first in every insert menu.
+
+- **What it does:** whatever plays through the channel is pulled onto the scale as it plays, from the hard "robot" snap (RETUNE SPEED 0) to gentle correction, with HUMANIZE for held notes, NOTE TRANSITION, KEEP VIBRATO (or add one), FORMANT, MIX, a VOICE type and MIDI target notes. SnapTune's eight factory presets are its programs (Hard Tune, Melodic Trap, Natural, Subtle Polish, Deep Robot, Bright Pop, Hard Tune Vibrato, Smooth Glide).
+- **Two modes:** STUDIO keeps the singer's formants (each cycle of the voice moved, not stretched) and runs about 62 ms behind; the studio's delay compensation lines it up with the rest. LIVE runs about 3 ms behind, to hear yourself in tune while recording.
+- **It starts on the song's key** (major or minor) when you add it; change it in its window.
+- **ORACLE and PR7 TUNE:** ORACLE edits a take already recorded, note by note; PR7 TUNE corrects whatever plays, live. ORACLE's SOUND ENGINE has a third choice, **PR7 TUNE**: edited notes made by PR7 TUNE's method instead of the stretcher. It keeps short notes crisp and the voice's character. Notes with a formant change still use the stretcher.
+- Its window is the plain list of its controls for now (no picture of the pitch yet).
+
 ## 0.335.0
 
 **A better note reader for Audio to MIDI, and six stems.** Ideas from ML Studio (Michael Lane's open-source studio, GPL-3), checked against what we had before taking them.

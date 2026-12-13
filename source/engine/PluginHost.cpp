@@ -5,6 +5,7 @@
 #include "KeepLoaded.h"
 
 #include "ParagonSynth.h"
+#include "TuneEffect.h"
 
 namespace pr7s
 {
@@ -68,7 +69,10 @@ namespace pr7s
         for (const auto& type : known.getTypes())
             if (! type.isInstrument)
                 effects.add (type);
-        return sortedByMaker (effects);
+        // (0.336.0) The studio's own effects first: PR7 TUNE.
+        auto sorted = sortedByMaker (effects);
+        sorted.insert (0, TuneEffect::description());
+        return sorted;
     }
 
     std::unique_ptr<juce::AudioPluginInstance> PluginHost::createEffect (const Insert& insert, double sampleRate, int blockSize,
@@ -77,6 +81,15 @@ namespace pr7s
         // (0.73.3) Each part of a load is a marked step, so a freeze report says which one it stopped in
         // (the owner's Kontakt 8 freeze said "nothing marked": these were plain notes).
         std::unique_ptr<juce::AudioPluginInstance> instance;
+        if (TuneEffect::isTune (insert.plugin))
+        {
+            // (0.336.0) The studio's own: nothing to load from a file.
+            instance = std::make_unique<TuneEffect>();
+            if (insert.state.getSize() > 0)
+                instance->setStateInformation (insert.state.getData(), (int) insert.state.getSize());
+            juce::ignoreUnused (sampleRate, blockSize);
+            return instance;
+        }
         auto plugin = insert.plugin;
         relocate (plugin);   // (0.310.0: moved since the song was saved)
         {

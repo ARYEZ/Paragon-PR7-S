@@ -615,7 +615,7 @@ namespace pr7s
     //==========================================================================
     juce::AudioBuffer<float> renderVariAudio (const juce::AudioBuffer<float>& recording, double sampleRate,
                                               const PitchAnalysis& analysis, const std::vector<VariSegment>& segments,
-                                              const RegionVoice& voice, const std::vector<float>* autoKey)
+                                              const RegionVoice& voice, const std::vector<float>* autoKey, const RegionShift& shifter)
     {
         juce::AudioBuffer<float> out (recording);
         const auto length = recording.getNumSamples();
@@ -734,6 +734,16 @@ namespace pr7s
                             return 0.0f;
                         return (float) (440.0 * std::pow (2.0, (heard + changeAt (at) - 69.0) / 12.0));
                     }, sung) && sung.getNumSamples() >= total && sung.getNumChannels() == channels;
+            }
+            if (! voiced && shifter)
+            {
+                auto formantHere = false;
+                for (const auto& s : segments)
+                    if (std::abs (s.formant) > 1.0e-3f && s.end > a / sampleRate && s.start < b / sampleRate)
+                        formantHere = true;
+                if (! formantHere)
+                    voiced = shifter (input, sampleRate, [&] (double seconds) { return changeAt (feedFrom / sampleRate + seconds); }, sung)
+                             && sung.getNumSamples() >= total && sung.getNumChannels() == channels;
             }
             const auto output = voiced ? std::move (sung) : anyFormant
                 ? shiftPitchAlong (input, sampleRate, [&] (int sample) { return changeAt ((feedFrom + sample) / sampleRate); },

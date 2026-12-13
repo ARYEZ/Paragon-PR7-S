@@ -12,6 +12,7 @@
 #include "Warp.h"
 #include "NoteValues.h"
 #include "TempoDetect.h"
+#include "TuneEffect.h"
 
 #include <map>
 #include <set>
@@ -279,6 +280,27 @@ namespace pr7s
             voiceEngineHere = on;
         forgetHeardCopies();
         SessionLog::note (on ? "ORACLE: edited notes sung by the AI voice engine" : "ORACLE: edited notes by the stretcher");
+        changed();
+    }
+
+    bool Studio::getTuneEngine() const
+    {
+        return settings != nullptr ? settings->getBoolValue ("oracleTuneEngine", false) : tuneEngineHere;
+    }
+
+    void Studio::setTuneEngine (bool on)
+    {
+        if (getTuneEngine() == on)
+            return;
+        if (settings != nullptr)
+        {
+            settings->setValue ("oracleTuneEngine", on);
+            settings->saveIfNeeded();
+        }
+        else
+            tuneEngineHere = on;
+        forgetHeardCopies();
+        SessionLog::note (on ? "ORACLE: edited notes by PR7 TUNE's method (TD-PSOLA)" : "ORACLE: PR7 TUNE's method off");
         changed();
     }
 
@@ -4555,6 +4577,12 @@ namespace pr7s
             if (error != nullptr)
                 *error = problem;
             return false;
+        }
+        // (0.336.0) PR7 TUNE starts on the song's key (major or minor scale; changed in its window).
+        if (auto* tune = dynamic_cast<TuneEffect*> (instance.get()))
+        {
+            const auto key = chordTrackKeyAt (0.0);
+            tune->setKey (key.pitchClass(), key.minor ? snaptune::Scale::minor : snaptune::Scale::major);
         }
         const auto landed = slot >= 0 ? slot : (int) inserts->size();
         if (! addInsert (busId, insert, std::move (instance), slot))
@@ -15457,6 +15485,8 @@ namespace pr7s
                 more << "N:" << found->second.breathDb << ":" << found->second.sibilantDb;
             if (usesVoiceEngine())   // (0.316.0)
                 more << "V";
+            else if (usesTuneEngine())   // (0.336.0)
+                more << "T";
             return more;
         };
         if (const auto known = variSignatures.find (file); known != variSignatures.end() && known->second.first == found->second)
@@ -15572,7 +15602,11 @@ namespace pr7s
         else
         {
             const auto automatic = getAutoKeyCurve (file);   // (0.328.0)
-            heard->sound = renderVariAudio (data->sound, data->sampleRate, *analysis, vari.segments, voice, automatic.get());
+            RegionShift shifter;   // (0.336.0)
+            if (usesTuneEngine())
+                shifter = [] (const juce::AudioBuffer<float>& input, double rate, const std::function<float (double)>& shiftAt,
+                              juce::AudioBuffer<float>& out) { return tuneShiftAlong (input, rate, shiftAt, out); };
+            heard->sound = renderVariAudio (data->sound, data->sampleRate, *analysis, vari.segments, voice, automatic.get(), shifter);
             ++variRenders;
         }
         auto rendered = kept;

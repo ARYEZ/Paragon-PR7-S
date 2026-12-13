@@ -164,6 +164,11 @@ namespace pr7s
         bool isVoiceEngineDownloaded() const;
         bool usesVoiceEngine() const { return getVoiceEngine() && isVoiceEngineDownloaded(); }
         void noteVoiceEngineDownloaded() { voiceModelLookedAt = 0; forgetHeardCopies(); changed (false); }   // (ORACLE's download: heard again)
+        // (0.336.0) ORACLE's edits through PR7 TUNE's TD-PSOLA (TuneEffect.h's tuneShiftAlong) when the AI voice isn't
+        // singing them (settings `oracleTuneEngine`, default off): the third SOUND ENGINE.
+        bool getTuneEngine() const;
+        void setTuneEngine (bool);
+        bool usesTuneEngine() const { return getTuneEngine() && ! usesVoiceEngine(); }
         int getVoiceRegionsSung() const noexcept { return voiceRegionsSung; }   // (for the tests: regions the network sang)
         int getVariRenders() const noexcept { return variRenders; }   // (0.324.0, tests: whole renders of pitch edits)
         // (0.248.0) The CHANNEL STRIP (PR7-C's modules) of a channel or the master (0); none for a folder.
@@ -2280,6 +2285,7 @@ namespace pr7s
         std::map<juce::String, std::pair<std::shared_ptr<const AudioData>, std::shared_ptr<const PitchAnalysis>>> pitchCache;
         bool aiPitchHere = false;   // (0.314.0) without a settings file
         bool voiceEngineHere = false;   // (0.316.0)
+        bool tuneEngineHere = false;    // (0.336.0)
         std::map<std::size_t, std::shared_ptr<const juce::AudioBuffer<float>>> voiceRegionCache;   // (0.316.0) by what was sung
         int voiceRegionsSung = 0;
         int variRenders = 0;   // (0.324.0) whole renders of a take's pitch edits (tests)

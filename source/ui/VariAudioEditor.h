@@ -215,7 +215,7 @@ private:
     std::vector<std::unique_ptr<juce::TextButton>> keys;
     juce::TextButton* aiPitchKey = nullptr, *yinPitchKey = nullptr;   // (0.314.0) FIND PITCH WITH
     // (0.316.0) SOUND ENGINE: the stretcher or the AI voice engine (downloaded the first time it's chosen).
-    juce::TextButton* stretcherKey = nullptr, *aiVoiceKey = nullptr;
+    juce::TextButton* stretcherKey = nullptr, *aiVoiceKey = nullptr, *tuneEngineKey = nullptr;   // (0.336.0: PR7 TUNE)
     struct VoiceDownload;
     std::unique_ptr<VoiceDownload> voiceDownload;
     void chooseAiVoice();

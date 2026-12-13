@@ -131,8 +131,11 @@ VariAudioEditor::VariAudioEditor (pr7s::Studio& s, int part) : studio (s), partI
                            " FUNCTIONS > Reanalyze Audio finds the segments again with it");
     yinPitchKey = &makeKey ("YIN", [this] { studio.setAiPitch (false); },
                             "Pitch found by YIN alone (ORACLE's method before 0.314.0)");
-    stretcherKey = &makeKey ("STRETCHER", [this] { studio.setVoiceEngine (false); },
+    stretcherKey = &makeKey ("STRETCHER", [this] { studio.setVoiceEngine (false); studio.setTuneEngine (false); },
                              "Edited notes made by the pitch stretcher (Signalsmith Stretch), as before 0.316.0: quick, keeps formant edits");
+    tuneEngineKey = &makeKey ("PR7 TUNE", [this] { studio.setVoiceEngine (false); studio.setTuneEngine (true); },
+                              "Edited notes made by PR7 TUNE's method (SnapTune's TD-PSOLA): each cycle of the voice moved, not stretched,"
+                              " so the formants stay and short notes stay crisp. Notes with a formant change keep the stretcher");
     aiVoiceKey = &makeKey ("AI VOICE", [this] { chooseAiVoice(); },
                            "Edited notes sung again by an AI voice engine (PC-NSF-HiFiGAN by OpenVPI) from the singer's own sound:"
                            " natural on big pitch moves. Downloaded the first time (56 MB; free for non-commercial use only)."
@@ -572,6 +575,7 @@ void VariAudioEditor::chooseAiVoice()
 {
     if (studio.isVoiceEngineDownloaded())
     {
+        studio.setTuneEngine (false);
         studio.setVoiceEngine (true);
         return;
     }
@@ -1052,9 +1056,10 @@ void VariAudioEditor::refresh()
         aiPitchKey->setEnabled (canAi);
         aiPitchKey->setToggleState (ai, juce::dontSendNotification);
         yinPitchKey->setToggleState (! ai, juce::dontSendNotification);
-        const auto voice = studio.usesVoiceEngine();
+        const auto voice = studio.usesVoiceEngine(), tune = ! voice && studio.getTuneEngine();
         aiVoiceKey->setToggleState (voice, juce::dontSendNotification);
-        stretcherKey->setToggleState (! voice, juce::dontSendNotification);
+        tuneEngineKey->setToggleState (tune, juce::dontSendNotification);
+        stretcherKey->setToggleState (! voice && ! tune, juce::dontSendNotification);
         aiVoiceKey->setEnabled (voiceDownload == nullptr && pr7s::StemRuntime::isAvailable());
     }
     for (int m = 0; m < 3; ++m)
@@ -1184,8 +1189,12 @@ void VariAudioEditor::layoutPanel()
     yinPitchKey->setBounds (line.reduced (1));
     heading ("SOUND ENGINE");
     line = row (28);
-    stretcherKey->setBounds (line.removeFromLeft (line.getWidth() / 2).reduced (1));
-    aiVoiceKey->setBounds (line.reduced (1));
+    {
+        const auto w = line.getWidth() / 3;
+        stretcherKey->setBounds (line.removeFromLeft (w).reduced (1));
+        tuneEngineKey->setBounds (line.removeFromLeft (w).reduced (1));
+        aiVoiceKey->setBounds (line.reduced (1));
+    }
     heading ("PITCH SNAP");
     line = row (28);
     const auto third = line.getWidth() / 3;
