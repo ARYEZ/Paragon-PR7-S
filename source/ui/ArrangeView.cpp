@@ -4557,6 +4557,7 @@ void ArrangeView::showLaneMenu (int busId, int laneIndex)
     menu.addSubMenu ("Paste Automation", pasteMenu);
     menu.addSeparator();
     menu.addItem (6, "Show All Used Automation");
+    menu.addItem (31, "Hide All Automation");
     menu.addItem (7, "Remove Unused Parameters");
     menu.addItem (3, "Remove Parameter");
     menu.addSeparator();
@@ -4614,6 +4615,8 @@ void ArrangeView::showLaneMenu (int busId, int laneIndex)
         }
         else if (chosen == 9)
             safe->studio.freezeTrim (busId, laneIndex);
+        else if (chosen == 31)
+            safe->studio.hideAllAutomation();
         else if (chosen == 6)
             safe->studio.showAllUsedAutomation();
         else if (chosen == 7)

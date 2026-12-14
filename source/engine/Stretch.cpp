@@ -36,7 +36,8 @@ namespace pr7s
         return output;
     }
 
-    juce::AudioBuffer<float> rubberBandStretch (const juce::AudioBuffer<float>& input, double sampleRate, int outputLength, double semitones)
+    juce::AudioBuffer<float> rubberBandStretch (const juce::AudioBuffer<float>& input, double sampleRate, int outputLength, double semitones,
+                                                bool keepFormants, bool channelsTogether)
     {
         const auto channels = juce::jmax (1, input.getNumChannels());
         juce::AudioBuffer<float> output (channels, juce::jmax (0, outputLength));
@@ -47,8 +48,10 @@ namespace pr7s
         const juce::ScopedNoDenormals noDenormals;
         using RB = RubberBand::RubberBandStretcher;
         auto options = RB::OptionProcessOffline | RB::OptionEngineFiner;
-        if (std::abs (semitones) > 1.0e-6)
+        if (keepFormants && std::abs (semitones) > 1.0e-6)
             options |= RB::OptionFormantPreserved;
+        if (channelsTogether && channels > 1)
+            options |= RB::OptionChannelsTogether;
         RB stretcher ((size_t) juce::jmax (1.0, sampleRate), (size_t) channels, options);
         stretcher.setTimeRatio ((double) outputLength / (double) length);
         stretcher.setPitchScale (std::pow (2.0, semitones / 12.0));

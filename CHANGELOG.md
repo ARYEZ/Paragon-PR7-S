@@ -2,6 +2,16 @@
 
 Each version's notes appear on its GitHub Release page.
 
+## 0.339.0
+
+The whole-song key change's vocals moved cleanly, and Hide All Automation where you'll find it (the owner: "the vocal retuning is rough ... so many artifacts ... glitches"; "we need an option to hide all automation").
+
+- **Vocals move in one pass.** 0.338.0 cut a vocal into ORACLE's notes and shifted each note on its own, crossfading its edges into the breaths and consonants between them, which stayed where they were: those seams were the glitches. A key change moves every note by the same amount, so now the whole recording is moved at once, with the voice's character (its formants) kept, onto a copy beside the original. Nothing is cut, nothing is crossfaded.
+- **Instruments move the same way**, without the formant step (as tape would), and stereo recordings keep their image (both sides worked out together).
+- **ORACLE's own edits go with the vocal**: notes you moved or straightened by hand are carried onto the moved copy, and AUTO KEY follows the new key.
+- The confirm page's choices are now AS A VOICE, AS AN INSTRUMENT and DON'T MOVE IT.
+- **Hide All Automation** in the track's right-click menu, an automation lane's right-click menu (in the track list and the arrangement) and KEYS (Automation category, no key given yet, beside Show All Used Automation). The Automation panel's HIDE ALL (F6) still does the same.
+
 ## 0.338.0
 
 The whole song into another key, audio and all (the owner asked: "the song is in D#m but I want to convert the song to be in C#m or Bm").

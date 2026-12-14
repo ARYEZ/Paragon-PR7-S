@@ -17,8 +17,11 @@ namespace pr7s
     // first), its pitch kept; `semitones` moves it with its formants kept.
     juce::AudioBuffer<float> stretchAudio (const juce::AudioBuffer<float>& input, double sampleRate, int outputLength, double semitones,
                                            int mode = 0);
-    // RUBBER BAND alone (mode 4 of stretchAudio).
-    juce::AudioBuffer<float> rubberBandStretch (const juce::AudioBuffer<float>& input, double sampleRate, int outputLength, double semitones);
+    // RUBBER BAND alone (mode 4 of stretchAudio). (0.339.0) `keepFormants` off moves a sound's whole
+    // spectrum with its pitch (an instrument, as tape would); `channelsTogether` keeps a stereo image
+    // whole (the sides worked out together: no smearing between them).
+    juce::AudioBuffer<float> rubberBandStretch (const juce::AudioBuffer<float>& input, double sampleRate, int outputLength, double semitones,
+                                                bool keepFormants = true, bool channelsTogether = false);
     // TAPE: the input read faster or slower to fill `outputLength` (cubic interpolation).
     juce::AudioBuffer<float> resampleAudio (const juce::AudioBuffer<float>& input, int outputLength);
     // (0.34.0, VariAudio) The sound at its own length, its pitch moved moment by moment by

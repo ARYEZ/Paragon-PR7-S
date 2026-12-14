@@ -139,15 +139,15 @@ TEST_CASE ("0.338.0: the whole song to another key: MIDI, vocals by ORACLE, guit
     CHECK (moved[0].pitch == 61);
     CHECK (moved[1].pitch == 68);
 
-    // The vocal: every ORACLE note shifted -2, the voice heard 2 semitones lower; the file itself untouched.
-    const auto* vari = studio.getVariAudio ("vocal.wav");
-    REQUIRE (vari != nullptr);
-    REQUIRE (! vari->segments.empty());
-    for (const auto& seg : vari->segments)
-        CHECK (std::abs (seg.shift + 2.0f) < 1.0e-4f);
-    const auto heard = studio.getHeardAudio ("vocal.wav");
-    REQUIRE (heard != nullptr);
-    CHECK (std::abs (medianPitch (heard->sound, 0.3, 1.2) - 61.0f) < 0.15f);
+    // (0.339.0) The vocal: the whole recording moved in one pass onto a copy (no notes cut, no seams), its
+    // pitch two semitones down everywhere; the original untouched and no ORACLE notes made for it.
+    const auto movedVocal = studio.getProject().findTrack (vocal)->parts.front().audioFile;
+    CHECK (movedVocal != "vocal.wav");
+    CHECK (studio.getVariAudio ("vocal.wav") == nullptr);
+    const auto vocalCopy = studio.getAudio (movedVocal);
+    REQUIRE (vocalCopy != nullptr);
+    CHECK (vocalCopy->sound.getNumSamples() == studio.getAudio ("vocal.wav")->sound.getNumSamples());
+    CHECK (std::abs (medianPitch (vocalCopy->sound, 0.3, 1.2) - 61.0f) < 0.15f);
     CHECK (std::abs (medianPitch (studio.getAudio ("vocal.wav")->sound, 0.3, 1.2) - 63.0f) < 0.15f);
 
     // The guitar: its clip on a moved copy two semitones down, as long as the original; the original kept.
@@ -166,8 +166,7 @@ TEST_CASE ("0.338.0: the whole song to another key: MIDI, vocals by ORACLE, guit
     CHECK (studio.getSongKey() == dsm);
     CHECK (studio.getProject().findTrack (synth)->parts.front().notes[0].pitch == 63);
     CHECK (studio.getProject().findTrack (guitar)->parts.front().audioFile == "guitar.wav");
-    const auto* back = studio.getVariAudio ("vocal.wav");
-    CHECK ((back == nullptr || std::all_of (back->segments.begin(), back->segments.end(), [] (const auto& s) { return std::abs (s.shift) < 1.0e-4f; })));
+    CHECK (studio.getProject().findTrack (vocal)->parts.front().audioFile == "vocal.wav");
     studio.redo();
     CHECK (studio.getSongKey() == csm);
     CHECK (studio.getProject().findTrack (guitar)->parts.front().audioFile == movedFile);
@@ -262,4 +261,49 @@ TEST_CASE ("Snapshot: the whole-song key change's confirm page (0.338.0)", "[.][
         juce::PNGImageFormat().writeImageToStream (page.createComponentSnapshot (page.getLocalBounds(), true, 2.0f), out);
     }
     juce::LookAndFeel::setDefaultLookAndFeel (nullptr);
+}
+
+TEST_CASE ("0.339.0: ORACLE's own edits go with a vocal onto its moved copy", "[songkey338]")
+{
+    Studio studio (false);
+    const auto dsm = keyOf (3, true);
+    studio.setSongKey (dsm, false);
+    writeWav (studio.getAudioFolder().getChildFile ("lead.wav"), tone (63.0, 1.5));
+    const auto vocal = addClip (studio, "Lead Vox", "lead.wav");
+    REQUIRE (studio.editVariAudio ("lead.wav"));
+    auto segments = studio.getVariAudio ("lead.wav")->segments;
+    REQUIRE (! segments.empty());
+    const auto measured = segments.front().pitch;
+    for (auto& seg : segments)
+        seg.shift = 1.0f;   // a hand edit: a semitone up
+    studio.setVariSegments ("lead.wav", segments);
+    REQUIRE (std::abs (medianPitch (studio.getHeardAudio ("lead.wav")->sound, 0.3, 1.2) - 64.0f) < 0.2f);
+
+    const auto plan = studio.planSongKeyMove (keyOf (1, true));
+    REQUIRE (plan.audio.size() == 1);
+    CHECK (plan.audio[0].oracleEdits);
+    juce::String error;
+    REQUIRE (studio.moveSongToKey (plan, error));
+    const auto moved = studio.getProject().findTrack (vocal)->parts.front().audioFile;
+    REQUIRE (moved != "lead.wav");
+    const auto* carried = studio.getVariAudio (moved);
+    REQUIRE (carried != nullptr);
+    REQUIRE (carried->segments.size() == segments.size());
+    CHECK (std::abs (carried->segments.front().pitch - (measured - 2.0f)) < 1.0e-4f);
+    CHECK (std::abs (carried->segments.front().shift - 1.0f) < 1.0e-4f);
+    // Heard: the song's move and the hand edit together, a semitone under the old key's edit.
+    CHECK (std::abs (medianPitch (studio.getHeardAudio (moved)->sound, 0.3, 1.2) - 62.0f) < 0.25f);
+    // The original recording's own edits as they were (undo points back at them).
+    CHECK (std::abs (studio.getVariAudio ("lead.wav")->segments.front().shift - 1.0f) < 1.0e-4f);
+}
+
+TEST_CASE ("0.339.0: Hide All Automation folds every lane away", "[songkey338][automation]")
+{
+    Studio studio (false);
+    const auto track = studio.getProject().tracks[0].id;
+    studio.setAutomationOpen (track, true);
+    REQUIRE (studio.isAutomationOpen (track));
+    studio.hideAllAutomation();
+    CHECK_FALSE (studio.isAutomationOpen (track));
+    CHECK_FALSE (studio.getProject().masterAutomationOpen);
 }

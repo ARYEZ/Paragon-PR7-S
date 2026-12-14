@@ -14691,9 +14691,15 @@ namespace pr7s
         const auto semitones = audioShiftFor (from, plan.to);
         const auto moves = songKeyMoves (project.songSections, getSongSectionPlaces());
 
-        // The recordings each way (a recording on a vocal track and an other track: ORACLE).
-        std::set<juce::String> oracleFiles, stretchFiles;
-        std::set<int> stretchTracks;
+        // The recordings each way (a recording on a vocal track and an other track: the voice's way).
+        // (0.339.0, the owner: "the vocal retuning is rough ... so many artifacts ... glitches") A key change
+        // moves every note by the same amount, so a vocal is no longer cut into ORACLE's notes and shifted
+        // note by note (each note's edges crossfaded into the untouched breaths and consonants between them:
+        // the seams were the glitches). The whole recording moves in one pass, as every other recording does,
+        // with the voice's formants kept; an instrument's move as tape would (its formants with it). ORACLE's
+        // own edits on a vocal go with it onto the moved copy.
+        std::map<juce::String, bool> files;   // file -> its formants kept (a voice)
+        std::set<int> movedTracks;
         for (const auto& choice : plan.audio)
         {
             if (choice.way == KeyMoveWay::leave)
@@ -14703,32 +14709,21 @@ namespace pr7s
                 continue;
             for (const auto& part : std::as_const (track->parts))
                 if (part.isAudio() && part.audioFile.isNotEmpty() && moves (part.start))
-                    (choice.way == KeyMoveWay::oracle ? oracleFiles : stretchFiles).insert (part.audioFile);
-            if (choice.way == KeyMoveWay::stretch)
-                stretchTracks.insert (choice.trackId);
+                    files[part.audioFile] = files[part.audioFile] || choice.way == KeyMoveWay::oracle;
+            movedTracks.insert (choice.trackId);
         }
-        for (const auto& f : oracleFiles)
-            stretchFiles.erase (f);
 
-        if (semitones != 0)
+        if (semitones != 0 && ! files.empty())
         {
-            // ORACLE needs the notes found: every vocal recording read first (nothing changed yet if one can't be).
-            for (const auto& file : oracleFiles)
-                if (project.variAudio.count (file) == 0 && getPitchAnalysis (file) == nullptr)
-                {
-                    error = file + " couldn't be read.";
-                    return false;
-                }
-
-            // The other recordings through RUBBER BAND, on the render's thread.
             struct Job
             {
                 juce::String file;
+                bool voice = false;
                 std::shared_ptr<const AudioData> data;
                 juce::AudioBuffer<float> out;
             };
             std::vector<Job> jobs;
-            for (const auto& file : stretchFiles)
+            for (const auto& [file, voice] : files)
             {
                 auto data = getAudio (file);
                 if (data == nullptr)
@@ -14736,37 +14731,34 @@ namespace pr7s
                     error = file + " couldn't be read.";
                     return false;
                 }
-                jobs.push_back ({ file, std::move (data), {} });
+                jobs.push_back ({ file, voice, std::move (data), {} });
             }
-            if (! jobs.empty())
+            SessionLog::note ("Song key: " + juce::String ((int) jobs.size()) + " recordings moved " + juce::String (semitones) + " semitones, each in one pass");
+            rendering = true;
+            renderDone = 0.0;
+            renderCancelled = false;
+            const auto threaded = renderRunner != nullptr;
+            const auto work = [&]
             {
-                SessionLog::note ("Song key: " + juce::String ((int) jobs.size()) + " recordings moved " + juce::String (semitones) + " semitones by the time-stretcher");
-                rendering = true;
-                renderDone = 0.0;
-                renderCancelled = false;
-                const auto threaded = renderRunner != nullptr;
-                const auto work = [&]
+                for (size_t i = 0; i < jobs.size(); ++i)
                 {
-                    for (size_t i = 0; i < jobs.size(); ++i)
-                    {
-                        if (renderCancelled)
-                            return false;
-                        const auto& sound = jobs[i].data->sound;
-                        jobs[i].out = stretchAudio (sound, jobs[i].data->sampleRate, sound.getNumSamples(), (double) semitones,
-                                                    StretchModes::rubberBand);
-                        renderDone = (double) (i + 1) / (double) jobs.size();
-                        if (! threaded && onProgress)
-                            onProgress (progressBase + progressSpan * renderDone, progressWhat);
-                    }
-                    return ! renderCancelled.load();
-                };
-                const auto done = threaded ? renderRunner (work) : work();
-                rendering = false;
-                if (! done)
-                {
-                    error = renderCancelled ? juce::String ("Cancelled.") : juce::String ("the recordings couldn't be moved.");
-                    return false;
+                    if (renderCancelled)
+                        return false;
+                    const auto& sound = jobs[i].data->sound;
+                    jobs[i].out = rubberBandStretch (sound, jobs[i].data->sampleRate, sound.getNumSamples(), (double) semitones,
+                                                     jobs[i].voice, true);
+                    renderDone = (double) (i + 1) / (double) jobs.size();
+                    if (! threaded && onProgress)
+                        onProgress (progressBase + progressSpan * renderDone, progressWhat);
                 }
+                return ! renderCancelled.load();
+            };
+            const auto done = threaded ? renderRunner (work) : work();
+            rendering = false;
+            if (! done)
+            {
+                error = renderCancelled ? juce::String ("Cancelled.") : juce::String ("the recordings couldn't be moved.");
+                return false;
             }
 
             // The moved copies beside the originals (kept: undo points the clips back at them).
@@ -14797,9 +14789,9 @@ namespace pr7s
                 renamed[job.file] = file.getFileName();
             }
 
-            // The song: the clips on the moved copies, ORACLE's notes shifted, then the key as setSongKey moves it.
+            // The song: the clips on the moved copies.
             for (auto& track : project.tracks)
-                if (stretchTracks.count (track.id) > 0)
+                if (movedTracks.count (track.id) > 0)
                 {
                     const auto& looked = std::as_const (track.parts);
                     if (std::none_of (looked.begin(), looked.end(), [&] (const Part& p) { return p.isAudio() && moves (p.start) && renamed.count (p.audioFile) > 0; }))
@@ -14809,31 +14801,47 @@ namespace pr7s
                             if (const auto r = renamed.find (part.audioFile); r != renamed.end())
                                 part.audioFile = r->second;
                 }
-            for (const auto& file : oracleFiles)
+
+            // ORACLE's edits go with a recording onto its moved copy: the notes' measured pitches moved with
+            // the sound (the hand moves on top of them stay as they were), AUTO KEY's own key with the song.
+            std::vector<juce::String> carried;
+            for (const auto& [was, now] : renamed)
             {
-                if (project.variAudio.count (file) == 0)
-                    project.variAudio[file].segments = segmentPitch (*getPitchAnalysis (file));
-                auto& vari = project.variAudio[file];
+                if (const auto r = pitchRanges.find (was); r != pitchRanges.end())
+                    pitchRanges[now] = r->second;
+                if (const auto h = project.hitpointEdits.find (was); h != project.hitpointEdits.end())
+                    project.hitpointEdits[now] = h->second;
+                const auto v = project.variAudio.find (was);
+                if (v == project.variAudio.end())
+                    continue;
+                auto vari = v->second;
                 for (auto& seg : vari.segments)
-                    seg.shift = juce::jlimit (-24.0f, 24.0f, seg.shift + (float) semitones);
+                    seg.pitch += (float) semitones;
                 if (vari.autoKey.on && juce::isPositiveAndBelow (vari.autoKey.key, (int) Key::all().size()))
                 {
-                    const auto& was = Key::all()[(size_t) vari.autoKey.key];
-                    const auto moved = was == from ? plan.to : Key::fromPitchClass ((was.pitchClass() + semitones + 12) % 12, was.minor);
+                    const auto& key = Key::all()[(size_t) vari.autoKey.key];
+                    const auto moved = key == from ? plan.to : Key::fromPitchClass ((key.pitchClass() + semitones + 12) % 12, key.minor);
                     if (const auto k = keyIndexOf (moved); k >= 0)
                         vari.autoKey.key = k;
                 }
+                const auto edited = vari.isEdited();
+                project.variAudio[now] = std::move (vari);
+                if (edited)
+                    carried.push_back (now);
             }
             // ORACLE's sound made now, with the progress box up (the song's update would make it with no word).
             int tuned = 0;
-            for (const auto& file : oracleFiles)
+            for (const auto& file : carried)
             {
                 if (onProgress)
-                    onProgress (juce::jlimit (0.0, 1.0, (double) tuned++ / (double) oracleFiles.size()), "Moving " + file + " with ORACLE");
+                    onProgress (juce::jlimit (0.0, 1.0, (double) tuned++ / (double) carried.size()), "Moving " + file + " with ORACLE's edits");
                 getHeardAudio (file);
             }
+            int voices = 0;
+            for (const auto& job : jobs)
+                voices += job.voice ? 1 : 0;
             SessionLog::note ("Song key: " + from.name() + " to " + plan.to.name() + ", audio " + juce::String (semitones) + " semitones ("
-                              + juce::String ((int) oracleFiles.size()) + " by ORACLE, " + juce::String ((int) jobs.size()) + " by the time-stretcher)");
+                              + juce::String (voices) + " as voices, " + juce::String ((int) jobs.size() - voices) + " as instruments)");
         }
         setSongKey (plan.to, true);   // MIDI, chords, recipes; its changed() makes the one undo step
         return true;

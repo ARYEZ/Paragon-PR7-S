@@ -30,9 +30,9 @@ KeyMovePage::KeyMovePage (pr7s::Studio& s, const pr7s::Key& to) : studio (s), pl
     for (const auto& t : plan.audio)
     {
         auto* box = boxes.add (new juce::ComboBox());
-        box->addItem ("ORACLE (A VOCAL: THE VOICE KEPT)", oracleId);
+        box->addItem ("AS A VOICE (ITS CHARACTER KEPT)", oracleId);
         if (! t.oracleEdits)
-            box->addItem ("TIME-STRETCHER (GUITARS, LOOPS, ANYTHING)", stretchId);
+            box->addItem ("AS AN INSTRUMENT (GUITARS, BASS, LOOPS)", stretchId);
         box->addItem ("DON'T MOVE IT", leaveId);
         box->setSelectedId (t.way == pr7s::Studio::KeyMoveWay::oracle ? oracleId : stretchId, juce::dontSendNotification);
         box->setEnabled (plan.semitones != 0);

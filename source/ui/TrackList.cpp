@@ -1927,6 +1927,8 @@ void TrackList::showLaneMenu (int busId, int laneIndex, juce::Component& target)
     menu.addSeparator();
     menu.addItem (1, "Remove Parameter");
     menu.addItem (2, "Remove Unused Parameters");
+    menu.addSeparator();
+    menu.addItem (3, "Hide All Automation");
     menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&target),
                         [safe = juce::Component::SafePointer<TrackList> (this), busId, laneIndex, controls] (int chosen)
     {
@@ -1937,6 +1939,8 @@ void TrackList::showLaneMenu (int busId, int laneIndex, juce::Component& target)
             s.removeAutomationParameter (busId, laneIndex);
         else if (chosen == 2)
             s.removeUnusedAutomation (busId);
+        else if (chosen == 3)
+            s.hideAllAutomation();
         else if (chosen >= 100 && chosen - 100 < (int) controls.size())
             s.setLaneControl (busId, laneIndex, controls[(size_t) (chosen - 100)]);
     });
@@ -1973,6 +1977,7 @@ void TrackList::showInstrumentMenu (int trackId, bool withAutomation)
     {
         menu.addItem (20, track->automationOpen ? "Hide Automation" : "Show Automation");
         menu.addItem (21, "Show All Used Automation");
+        menu.addItem (22, "Hide All Automation");
         menu.addSeparator();
     }
     if (track->isChannel())
@@ -2249,6 +2254,8 @@ void TrackList::showInstrumentMenu (int trackId, bool withAutomation)
             studio.setAutomationOpen (trackId, ! studio.isAutomationOpen (trackId));
         else if (chosen == 21)
             studio.showAllUsedAutomation();
+        else if (chosen == 22)
+            studio.hideAllAutomation();
         else if (chosen == 30)
             studio.setOutput (trackId, 0);
         else if (isOutputItem (chosen))   // (0.17.3: not the instruments, numbered above the outputs)

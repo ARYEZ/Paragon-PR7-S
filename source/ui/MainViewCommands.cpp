@@ -233,6 +233,8 @@ void MainView::registerCommands()
     add ("Automation.SuspendAll", "Automation", "Suspend All Read/Write", {}, [this] { studio.setAllSuspended (! studio.isAllSuspended()); });
     add ("Automation.FillToEnd", "Automation", "Fill to End", {}, [this] { studio.stepFill (pr7s::Studio::FillOption::toEnd); });
     add ("Automation.FillToPunch", "Automation", "Fill to Punch", {}, [this] { studio.stepFill (pr7s::Studio::FillOption::toPunch); });
+    add ("Automation.HideAll", "Automation", "Hide All Automation", {}, [this] { studio.hideAllAutomation(); });   // (0.339.0)
+    add ("Automation.ShowUsed", "Automation", "Show All Used Automation", {}, [this] { studio.showAllUsedAutomation(); });   // (0.339.0)
     add ("Automation.FillLoop", "Automation", "Fill Loop", {}, [this] { studio.stepFill (pr7s::Studio::FillOption::loop); });
     add ("Window.Plugins", "Window", "Plug-ins...", {}, [this] { openPlugins(); });
     add ("Window.Settings", "Window", "Settings...", {}, [this] { openSettings(); });
