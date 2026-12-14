@@ -2,6 +2,20 @@
 
 Each version's notes appear on its GitHub Release page.
 
+## 0.341.0
+
+**Side-chaining: one channel's dynamics listening to another** (the owner asked: the classic bass ducking under the kick).
+
+- The CHANNEL STRIP's SC FILTER module has a **KEY** key. It reads KEY: OWN until you pick a track: from then on the strip's gate and compressor listen to that track instead of this channel's own sound. Put the bass's compressor on KEY: KICK and the bass dips each time the kick hits, and comes back up between hits.
+- Choosing a key turns the compressor on if neither the gate nor the compressor was on (a key does nothing without them).
+- **KEY POST:** off (the default), the strip hears the key track before its fader, so the kick's fader doesn't change how much the bass ducks, and a kick turned all the way down (or muted) still keys it. On, it hears the key track after its fader.
+- Any track can key: instrument and audio tracks, group channels (the whole drum bus) and FX channels. The master's strip can be keyed too.
+- The SC FILTER's high-pass, low-pass and EDGE work on the key as well (a high-pass on the kick lets only its thump duck the bass).
+- No loops: a track can't be keyed by itself or by anything that comes after it (a group it plays into, a track it keys). The KEY menu lists only what can be. Routing refuses the same way.
+- A keyed strip says KEYED in its summary. Removing the key track puts the strip back on its own sound. Strip presets don't save the key (it's a track of this song).
+- Songs with no key play exactly as before, to the bit.
+- Not yet: a plug-in's own side-chain input (a VST3 compressor's KEY input).
+
 ## 0.340.0
 
 - **Velocity bars solid under their caps.** In the MIDI editor each note's velocity bar was a thin 4-pixel bar under a cap up to 12 pixels wide, leaving an empty strip to its right. The bar is now as wide as its cap: as long as the note, from 4 to 12 pixels.

@@ -425,6 +425,13 @@ namespace pr7s
             enum class Role { source, group, fx };  // processed in this order: tracks, groups, FX
             Role role = Role::source;
             int height = 0;                         // (0.60.0) channels: the longest chain of channels it feeds to the master (worked out in update)
+            // (0.341.0) When it's processed in a block: sources 0, channels by height, and a track whose strip is
+            // keyed by another after that one (worked out under the lock: planStages). With no key, the old passes.
+            int stage = 0;
+            // (0.341.0) KEY: another track's strip listens to this one: its sound before the fader and/or after
+            // it, kept each block for them (keyReady: written this block).
+            bool keyPre = false, keyPost = false, keyReady = false;
+            juce::AudioBuffer<float> keyPreSound, keyPostSound;
             int output = 0;                         // a group channel's id, or 0: the master
             struct SendState
             {
@@ -567,6 +574,9 @@ namespace pr7s
         void mixTrackOut (TrackState&, const BlockContext&, juce::AudioBuffer<float>& master);
         AudioWorkers workers;
         int deepestChannel = 0;          // (0.60.0) the highest channel `height` (under the lock)
+        int lastStage = 1;               // (0.341.0) the highest `stage` (under the lock)
+        void planStages() noexcept;      // (0.341.0) stages and key flags (under the lock; nothing allocated)
+        const float* const* keyFor (const ChannelStrip&) noexcept;   // (0.341.0) the key's channels, or none
         std::vector<TrackState*> wave;   // (room kept by the message thread: the audio thread never grows it)
 
         std::array<Segment, 16> segments;
@@ -704,7 +714,8 @@ namespace pr7s
         StripProcessor masterStrip;
         bool masterStripRan = false;
         // The strip's two halves on a channel's sound (audio thread): round its EQ.
-        static void stripDynamics (StripProcessor&, const ChannelStrip&, bool& ran, juce::AudioBuffer<float>&, int numSamples) noexcept;
+        static void stripDynamics (StripProcessor&, const ChannelStrip&, bool& ran, juce::AudioBuffer<float>&, int numSamples,
+                                   const float* const* key = nullptr) noexcept;
         static void stripTone (StripProcessor&, const ChannelStrip&, bool ran, juce::AudioBuffer<float>&, int numSamples) noexcept;
         // (0.46.0) The spectrum's tap and Auto Listen.
         std::atomic<int> spectrumBus { -1 }, listenBus { -1 };

@@ -331,6 +331,8 @@ namespace pr7s
         track.midiRoom = juce::jmax (track.midiRoom, room);
         track.effectMidi.ensureSize (room);   // (0.34.5: each track's own: effects may run on several cores at once)
         track.preFaderCopy.setSize (2, maxBlockSize);
+        track.keyPreSound.setSize (2, maxBlockSize);    // (0.341.0)
+        track.keyPostSound.setSize (2, maxBlockSize);
         // (0.247.0) Delay compensation's history: room for the longest hold and a block.
         track.postHistory.setSize (2, mostDelay + maxBlockSize);
         track.preHistory.setSize (2, mostDelay + maxBlockSize);
@@ -364,6 +366,7 @@ namespace pr7s
         trackIds.resize (tracks.size());
         for (size_t i = 0; i < tracks.size(); ++i)
             trackIds[i] = tracks[i]->id;
+        planStages();   // (0.341.0: a new channel after the tracks, as its height 0 put it before)
     }
 
     Engine::TrackState* Engine::destinationOf (const TrackState& track) const noexcept
@@ -442,13 +445,12 @@ namespace pr7s
             totalLatency = 0;
             return;
         }
-        for (int pass = 0; pass < deepestChannel + 2; ++pass)
+        for (int pass = 0; pass <= lastStage; ++pass)   // (0.341.0: by stage, as the block is processed)
         {
-            const auto height = deepestChannel - (pass - 1);
             for (auto& t : tracks)
             {
                 auto& track = *t;
-                if (pass == 0 ? track.role != TrackState::Role::source : track.role == TrackState::Role::source || track.height != height)
+                if (track.stage != pass)
                     continue;
                 track.latencyIn = track.role == TrackState::Role::source ? 0 : track.arrival;
                 auto pre = 0, post = 0;
@@ -506,7 +508,8 @@ namespace pr7s
                                                  + (masterStripSettings.inUse() ? ChannelStrip::latencySamples : 0) : 0);
     }
 
-    void Engine::stripDynamics (StripProcessor& strip, const ChannelStrip& settings, bool& ran, juce::AudioBuffer<float>& sound, int numSamples) noexcept
+    void Engine::stripDynamics (StripProcessor& strip, const ChannelStrip& settings, bool& ran, juce::AudioBuffer<float>& sound, int numSamples,
+                                const float* const* key) noexcept
     {
         if (! settings.inUse())
         {
@@ -516,7 +519,85 @@ namespace pr7s
         if (! ran)
             strip.reset();   // (back in use: afresh, as PR7-C after a prepare; nothing allocated)
         ran = true;
-        strip.processDynamics (sound.getArrayOfWritePointers(), juce::jmin (2, sound.getNumChannels()), numSamples, settings);
+        strip.processDynamics (sound.getArrayOfWritePointers(), juce::jmin (2, sound.getNumChannels()), numSamples, settings, key);
+    }
+
+    namespace
+    {
+        bool listensToKey (const ChannelStrip& s) noexcept
+        {
+            return s.sc.keyTrack > 0 && (s.gate.on || s.comp.on);
+        }
+    }
+
+    const float* const* Engine::keyFor (const ChannelStrip& s) noexcept
+    {
+        if (! listensToKey (s))
+            return nullptr;
+        auto* key = findTrack (s.sc.keyTrack);
+        if (key == nullptr || ! key->keyReady)
+            return nullptr;
+        return (s.sc.keyPostFader ? key->keyPostSound : key->keyPreSound).getArrayOfReadPointers();
+    }
+
+    void Engine::planStages() noexcept
+    {
+        // (0.341.0) Without keys: the old passes (sources 0, then channels deepest first). A track keyed by
+        // another goes after it, and whatever it feeds after itself, until nothing moves (a loop is refused by
+        // the studio; the walk stops after a round per track anyway).
+        for (auto& t : tracks)
+        {
+            t->stage = t->role == TrackState::Role::source ? 0 : deepestChannel - t->height + 1;
+            t->keyPre = t->keyPost = false;
+        }
+        const auto noteKey = [this] (const ChannelStrip& s)
+        {
+            if (! listensToKey (s) || ! s.inUse())
+                return;
+            if (auto* key = findTrack (s.sc.keyTrack))
+                (s.sc.keyPostFader ? key->keyPost : key->keyPre) = true;
+        };
+        auto anyKey = false;
+        for (auto& t : tracks)
+            if (listensToKey (t->stripSettings) && t->stripSettings.inUse() && ! t->frozen)
+            {
+                noteKey (t->stripSettings);
+                anyKey = true;
+            }
+        noteKey (masterStripSettings);
+        lastStage = deepestChannel + 1;
+        if (! anyKey)
+            return;
+        for (size_t round = 0; round <= tracks.size() + 1; ++round)
+        {
+            auto moved = false;
+            for (auto& t : tracks)
+            {
+                auto& track = *t;
+                if (listensToKey (track.stripSettings) && track.stripSettings.inUse() && ! track.frozen)
+                    if (const auto* key = findTrack (track.stripSettings.sc.keyTrack); key != nullptr && key != &track && track.stage <= key->stage)
+                    {
+                        track.stage = key->stage + 1;
+                        moved = true;
+                    }
+                const auto feed = [&] (int id)
+                {
+                    if (auto* to = id != 0 ? findTrack (id) : nullptr; to != nullptr && to != &track && to->role != TrackState::Role::source
+                                                                       && to->stage <= track.stage)
+                    {
+                        to->stage = track.stage + 1;
+                        moved = true;
+                    }
+                };
+                feed (track.output);
+                for (const auto& send : track.sends)
+                    feed (send.target);
+            }
+            if (! moved)
+                break;
+        }
+        for (auto& t : tracks)
+            lastStage = juce::jmax (lastStage, t->stage);
     }
 
     void Engine::stripTone (StripProcessor& strip, const ChannelStrip& settings, bool ran, juce::AudioBuffer<float>& sound, int numSamples) noexcept
@@ -1346,6 +1427,7 @@ namespace pr7s
             if (! grew)
                 break;
         }
+        planStages();
     }
 
     void Engine::updateCycle (const Project& project)
@@ -1399,6 +1481,7 @@ namespace pr7s
                     send.levelDb = from != nullptr ? from->levelDb : -60.0f;
                 }
             }
+        planStages();   // (0.341.0: a strip turned on or off by a drag step)
     }
 
     void Engine::setHeld (int busId, const AutomationLane& control, bool isHeld)
@@ -1806,7 +1889,7 @@ namespace pr7s
         runInserts (track->inserts, sound, numSamples, 0, track->preFader, track->effectMidi);
         // (0.248.0) The CHANNEL STRIP round the EQ: its gate and compressor before it, its tone after.
         if (! track->frozen && track->strip != nullptr)
-            stripDynamics (*track->strip, track->stripSettings, track->stripRan, sound, numSamples);
+            stripDynamics (*track->strip, track->stripSettings, track->stripRan, sound, numSamples, keyFor (track->stripSettings));
         if (! track->frozen)
             track->eq.processEq (sound.getArrayOfWritePointers(), sound.getNumChannels(), numSamples);
         if (! track->frozen && track->strip != nullptr)
@@ -1820,6 +1903,11 @@ namespace pr7s
         if (preSends)
             for (int channel = 0; channel < 2; ++channel)
                 juce::FloatVectorOperations::copy (track->preFaderCopy.getWritePointer (channel), sound.getReadPointer (channel), numSamples);
+        // (0.341.0) A key for another track's strip: its sound here (before the fader), and after it below.
+        const auto keyChannel = [&sound] (int c) { return sound.getReadPointer (juce::jmin (c, sound.getNumChannels() - 1)); };
+        if (track->keyPre && track->keyPreSound.getNumSamples() >= numSamples)
+            for (int channel = 0; channel < 2; ++channel)
+                juce::FloatVectorOperations::copy (track->keyPreSound.getWritePointer (channel), keyChannel (channel), numSamples);
 
         // Its fader and pan, on its own sound; then the inserts after the
         // fader; then into the master.
@@ -1876,6 +1964,10 @@ namespace pr7s
                 }
         }
         runInserts (track->inserts, sound, numSamples, track->preFader, Project::maxInserts, track->effectMidi);
+        if (track->keyPost && track->keyPostSound.getNumSamples() >= numSamples)
+            for (int channel = 0; channel < 2; ++channel)
+                juce::FloatVectorOperations::copy (track->keyPostSound.getWritePointer (channel), keyChannel (channel), numSamples);
+        track->keyReady = track->keyPre || track->keyPost;
         // (0.83.1) The peak by the vector routines (the same value: the larger of each side's extremes).
         float peak = 0.0f;
         if (numSamples > 0)
@@ -2217,13 +2309,12 @@ namespace pr7s
         // (0.34.5) Each pass's own work on the cores side by side, then their sums in order.
         const BlockContext block { numSamples, spans.data(), numSpans, &timing, nowPlaying, blockBeat, liveId };
         planLatency();   // (0.247.0)
-        for (int pass = 0; pass < deepestChannel + 2; ++pass)
+        for (auto& track : tracks)
+            track->keyReady = false;   // (0.341.0)
+        for (int pass = 0; pass <= lastStage; ++pass)
         {
-            const auto height = deepestChannel - (pass - 1);
-            const auto inPass = [pass, height] (const TrackState& t)
-            {
-                return pass == 0 ? t.role == TrackState::Role::source : t.role != TrackState::Role::source && t.height == height;
-            };
+            // (0.341.0) By stage: without keys, sources then channels deepest first, as before.
+            const auto inPass = [pass] (const TrackState& t) { return t.stage == pass; };
             const auto oneByOne = [&]
             {
                 for (auto& track : tracks)
@@ -2241,7 +2332,7 @@ namespace pr7s
             wave.clear();   // (keeps its room: nothing allocated)
             for (auto& track : tracks)
                 if (inPass (*track))
-                    wave.push_back (track.get());   // (none of a pass feeds another of it: their heights would differ)
+                    wave.push_back (track.get());   // (none of a pass feeds or keys another of it: their stages would differ)
             if (wave.size() < 2)
             {
                 oneByOne();
@@ -2279,7 +2370,7 @@ namespace pr7s
         const auto masterStarted = juce::Time::getHighResolutionTicks();
         masterEq.processPre (master.getArrayOfWritePointers(), master.getNumChannels(), numSamples);
         runInserts (masterInserts, master, numSamples, 0, masterPreFader, effectMidi);
-        stripDynamics (masterStrip, masterStripSettings, masterStripRan, master, numSamples);
+        stripDynamics (masterStrip, masterStripSettings, masterStripRan, master, numSamples, keyFor (masterStripSettings));
         masterEq.processEq (master.getArrayOfWritePointers(), master.getNumChannels(), numSamples);
         stripTone (masterStrip, masterStripSettings, masterStripRan, master, numSamples);
         applyBoost (master.getArrayOfWritePointers(), master.getNumChannels(), numSamples, masterBoostNow, masterBoostGain);

@@ -736,6 +736,13 @@ namespace pr7s
         bool canSendTo (int trackId, int fxId) const;
         // Whether `from`'s sound reaches `to` through outputs and sends (any number of channels between).
         bool reaches (int from, int to) const;
+        // (0.341.0) Whether `to` must be processed after `from`: through outputs, sends, and a CHANNEL STRIP keyed by
+        // a track (it waits for its key). What routing and keying refuse to close into a loop.
+        bool leadsTo (int from, int to) const;
+        // (0.341.0) Whether a track's CHANNEL STRIP can be keyed by `keyId` (0: none, always): a track that makes
+        // sound (or a group or FX channel), not itself, not one that comes after it. The master (busId 0) may be
+        // keyed by any of them.
+        bool canKeyFrom (int trackId, int keyId) const;
         // Whether `from`'s output leads into `to` (outputs only, through any groups between; not sends).
         bool feedsInto (int from, int to) const;
         // SOLO (0.70.0, the owner's rule): with any track soloed (not disabled), only these make sound: the soloed

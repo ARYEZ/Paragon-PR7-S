@@ -415,3 +415,162 @@ TEST_CASE ("STRIP PRESETS 0.249.0: applied as one undo step keeping the console 
     CHECK (studio.getStripPresets().size() == factoryStripPresets().size() + 1);
     CHECK_FALSE (studio.deleteStripPreset (juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("x.pr7strip")));
 }
+
+// (0.341.0) KEY: one track's strip listening to another (the bass ducking under the kick).
+namespace
+{
+    // A "kick": a loud low sine for the first half of every `period` samples, silence the rest.
+    struct Pulse final : TestPlugin
+    {
+        explicit Pulse (int periodToUse) : TestPlugin (BusesProperties().withOutput ("Output", juce::AudioChannelSet::stereo(), true)), period (periodToUse)
+        {
+            instrument = true;
+            name = "Pulse";
+        }
+        void prepareToPlay (double, int) override { at = 0; }
+        void processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer&) override
+        {
+            for (int i = 0; i < buffer.getNumSamples(); ++i, ++at)
+            {
+                const auto on = (at % period) < period / 2;
+                const auto v = on ? 0.9f * (float) std::sin (juce::MathConstants<double>::twoPi * 60.0 * (double) at / 48000.0) : 0.0f;
+                for (int c = 0; c < buffer.getNumChannels(); ++c)
+                    buffer.setSample (c, i, v);
+            }
+        }
+        int period;
+        long long at = 0;
+    };
+
+    void duck (ChannelStrip& s, int keyTrack)
+    {
+        s.comp.on = true;
+        s.comp.thresholdDb = -30.0f;
+        s.comp.ratio = 10.0f;
+        s.comp.character = 0;
+        s.comp.attackMs = 1.0f;
+        s.comp.releaseMs = 20.0f;
+        s.sc.keyTrack = keyTrack;
+    }
+
+    // The level over the kick's halves and over its silent halves (period 24000, after the first second).
+    std::pair<double, double> halves (const std::vector<float>& out)
+    {
+        std::vector<float> on, off;
+        for (size_t i = 48000; i < out.size(); ++i)
+        {
+            const auto place = (int) (i % 24000);
+            if (place > 2000 && place < 11000)
+                on.push_back (out[i]);
+            else if (place > 14000 && place < 23000)
+                off.push_back (out[i]);
+        }
+        return { rmsDb (on, 0), rmsDb (off, 0) };
+    }
+}
+
+TEST_CASE ("KEY 0.341.0: a bass's compressor keyed by the kick ducks only while the kick plays; unkeyed it doesn't move", "[engine][strip][key]")
+{
+    for (const auto viaGroup : { false, true })
+    {
+        INFO ("the key " << (viaGroup ? "a group channel the kick plays into" : "the kick itself"));
+        Desk desk;
+        desk.addTrack (1, std::make_unique<Sine> (110.0, 0.5f));   // the bass
+        desk.addTrack (2, std::make_unique<Pulse> (24000));       // the kick
+        desk.track (2).mute = true;                               // (heard only by the key: before its fader)
+        auto key = 2;
+        if (viaGroup)
+        {
+            // The kick into a group: the bass, a track, must wait for the group (a later pass) to hear it.
+            Track group;
+            group.id = 3;
+            group.kind = Track::Kind::group;
+            desk.project.tracks.push_back (group);
+            desk.engine.addChannel (3, true);
+            desk.track (2).mute = false;
+            desk.track (2).output = 3;
+            desk.track (3).mute = true;
+            key = 3;
+        }
+        const auto plain = halves (desk.render (48000 * 3).first);
+        CHECK_THAT (plain.first, WithinAbs (plain.second, 0.5));   // the bass alone, steady
+        duck (desk.track (1).strip, key);
+        const auto ducked = halves (desk.render (48000 * 3).first);
+        INFO ("on the kick " << ducked.first << " dB, between " << ducked.second << " dB");
+        CHECK (ducked.first < ducked.second - 10.0);   // down while the kick plays
+        CHECK_THAT (ducked.second, WithinAbs (plain.second, 1.5));   // back up between hits
+        // Its own sound (no key): the steady bass is compressed steadily, no pumping.
+        desk.track (1).strip.sc.keyTrack = 0;
+        const auto own = halves (desk.render (48000 * 3).first);
+        CHECK_THAT (own.first, WithinAbs (own.second, 0.5));
+    }
+}
+
+TEST_CASE ("KEY 0.341.0: a key after its fader follows the key track's volume; a silent key never ducks", "[engine][strip][key]")
+{
+    Desk desk;
+    desk.addTrack (1, std::make_unique<Sine> (110.0, 0.5f));
+    desk.addTrack (2, std::make_unique<Pulse> (24000));
+    desk.track (2).volumeDb = -60.0f;   // the kick turned all the way down
+    duck (desk.track (1).strip, 2);
+    const auto pre = halves (desk.render (48000 * 3).first);
+    CHECK (pre.first < pre.second - 10.0);   // before its fader: still ducks
+    desk.track (1).strip.sc.keyPostFader = true;
+    const auto post = halves (desk.render (48000 * 3).first);
+    CHECK_THAT (post.first, WithinAbs (post.second, 1.0));   // after its fader: too quiet to duck
+}
+
+TEST_CASE ("KEY 0.341.0: no loops, saved with the song, gone with its track, the window's KEY menu", "[strip][key]")
+{
+    Studio studio (false);
+    const auto bass = studio.getProject().tracks[0].id;
+    const auto kick = studio.addTrack (Instrument {});
+    const auto group = studio.addGroupChannel();
+    const auto& p = studio.getProject();
+    CHECK_FALSE (p.canKeyFrom (bass, bass));
+    CHECK (p.canKeyFrom (bass, kick));
+    CHECK (p.canKeyFrom (0, kick));   // the master may be keyed by any track
+
+    auto strip = *studio.getChannelStrip (bass);
+    strip.comp.on = true;
+    strip.sc.keyTrack = kick;
+    studio.setChannelStrip (bass, strip, true);
+    CHECK (studio.getChannelStrip (bass)->sc.keyTrack == kick);
+    CHECK (studio.getChannelStrip (bass)->summary().contains ("KEYED"));
+    // The kick can't now be keyed by the bass (round in a loop): refused, its own sound.
+    auto kickStrip = *studio.getChannelStrip (kick);
+    kickStrip.comp.on = true;
+    kickStrip.sc.keyTrack = bass;
+    studio.setChannelStrip (kick, kickStrip, true);
+    CHECK (studio.getChannelStrip (kick)->sc.keyTrack == 0);
+    // Keyed by the group: the bass can no longer go into that group (it would wait for itself).
+    strip.sc.keyTrack = group;
+    studio.setChannelStrip (bass, strip, true);
+    CHECK (studio.getChannelStrip (bass)->sc.keyTrack == group);
+    CHECK_FALSE (p.canRouteTo (bass, group));
+    CHECK (p.canRouteTo (kick, group));
+
+    // Saved and read back; a key to a track the song lacks goes.
+    const auto xml = p.toXml();
+    const auto back = Project::fromXml (*xml);
+    REQUIRE (back.has_value());
+    REQUIRE (back->findTrack (bass) != nullptr);
+    CHECK (back->findTrack (bass)->strip.sc.keyTrack == group);
+
+    // The window: KEY lists the others, not itself; choosing one keys it.
+    StripEditor editor (studio, bass);
+    editor.setSize (StripEditor::preferredWidth, StripEditor::preferredHeight);
+    const auto choices = editor.getKeyChoices();
+    CHECK (std::none_of (choices.begin(), choices.end(), [&] (const auto& c) { return c.first == bass; }));
+    CHECK (std::any_of (choices.begin(), choices.end(), [&] (const auto& c) { return c.first == kick; }));
+    editor.setKeyTrack (kick);
+    CHECK (studio.getChannelStrip (bass)->sc.keyTrack == kick);
+    CHECK (editor.keyText (*studio.getChannelStrip (bass)).startsWith ("KEY: "));
+    editor.setKeyTrack (0);
+    CHECK (studio.getChannelStrip (bass)->sc.keyTrack == 0);
+    editor.setKeyTrack (kick);
+
+    // The kick removed: the bass listens to its own sound again.
+    studio.removeTrack (kick);
+    CHECK (studio.getChannelStrip (bass)->sc.keyTrack == 0);
+}

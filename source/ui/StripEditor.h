@@ -43,6 +43,13 @@ public:
     static void menuChosen (pr7s::Studio&, int busId, int chosen, const std::vector<pr7s::StripPreset>&);
     static constexpr int saveItem = 10, presetItems = 1000, deleteItems = 5000;   // + the preset's place
 
+    // (0.341.0) KEY: the tracks the strip can be keyed by (id, name; not itself, nothing that comes after it),
+    // choosing one (0: its own sound; the compressor turned on when neither dynamics module is), the key's text.
+    std::vector<std::pair<int, juce::String>> getKeyChoices() const;
+    void setKeyTrack (int trackId);
+    juce::String keyText (const pr7s::ChannelStrip&) const;
+    static constexpr int keyItems = 100;
+
 private:
     struct Knob
     {
@@ -69,6 +76,8 @@ private:
     void addKey (int module, int row, const juce::String& id, const juce::String& name, const juce::String& tip,
                  std::function<bool (const pr7s::ChannelStrip&)> lit, std::function<void (pr7s::ChannelStrip&)> click);
     pr7s::ChannelStrip current() const;
+    Key* keyByName (const juce::String& id) const;
+    void showKeyMenu();
     void change (const std::function<void (pr7s::ChannelStrip&)>&, bool undoable);
     void refresh();
     void timerCallback() override;

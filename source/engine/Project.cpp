@@ -358,6 +358,46 @@ namespace pr7s
         return false;
     }
 
+    bool Project::leadsTo (int from, int to) const
+    {
+        std::vector<int> stack { from };
+        std::vector<int> seen;
+        while (! stack.empty() && seen.size() <= tracks.size())
+        {
+            const auto id = stack.back();
+            stack.pop_back();
+            if (id == to)
+                return true;
+            if (id == 0 || std::find (seen.begin(), seen.end(), id) != seen.end())
+                continue;
+            seen.push_back (id);
+            if (const auto* t = findTrack (id))
+            {
+                stack.push_back (t->output);
+                for (const auto& send : t->sends)
+                    if (send.target != 0)
+                        stack.push_back (send.target);
+            }
+            for (const auto& other : tracks)
+                if (other.strip.sc.keyTrack == id)
+                    stack.push_back (other.id);
+        }
+        return false;
+    }
+
+    bool Project::canKeyFrom (int trackId, int keyId) const
+    {
+        if (keyId == 0)
+            return true;
+        const auto* key = findTrack (keyId);
+        if (key == nullptr || keyId == trackId || ! (hasOutput (*key) || key->isGroup() || key->isFx()))
+            return false;
+        if (trackId == 0)
+            return true;
+        const auto* track = findTrack (trackId);
+        return track != nullptr && ! track->isFolder() && ! leadsTo (trackId, keyId);
+    }
+
     bool Project::feedsInto (int from, int to) const
     {
         auto id = from;
@@ -460,14 +500,14 @@ namespace pr7s
             return true;
         const auto* destination = findTrack (destinationId);
         return destination != nullptr && (destination->isGroup() || destination->isFx()) && destinationId != trackId
-            && ! reaches (destinationId, trackId);
+            && ! leadsTo (destinationId, trackId);   // (0.341.0: keys counted, as reaches before)
     }
 
     bool Project::canSendTo (int trackId, int fxId) const
     {
         const auto* track = findTrack (trackId);
         const auto* fx = findTrack (fxId);
-        return track != nullptr && hasOutput (*track) && fx != nullptr && fx->isFx() && fxId != trackId && ! reaches (fxId, trackId);
+        return track != nullptr && hasOutput (*track) && fx != nullptr && fx->isFx() && fxId != trackId && ! leadsTo (fxId, trackId);
     }
 
     const DrumMap* Project::findDrumMap (const juce::String& mapName) const
@@ -1364,6 +1404,16 @@ namespace pr7s
                         send.target = target;
                 }
         }
+        // (0.341.0) Strips keyed by a track that isn't there, or round in a loop: not keyed.
+        for (auto& track : project.tracks)
+            if (track.strip.sc.keyTrack != 0)
+            {
+                const auto key = std::exchange (track.strip.sc.keyTrack, 0);
+                if (project.canKeyFrom (track.id, key))
+                    track.strip.sc.keyTrack = key;
+            }
+        if (! project.canKeyFrom (0, project.masterStrip.sc.keyTrack))
+            project.masterStrip.sc.keyTrack = 0;
         // Link groups (0.17.0): those with two members or more; a track in one that isn't there, in none.
         for (const auto* g : xml.getChildWithTagNameIterator ("LinkGroup"))
         {

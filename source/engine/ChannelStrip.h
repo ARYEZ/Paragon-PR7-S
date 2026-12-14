@@ -42,6 +42,12 @@ namespace pr7s
             bool highQ = false;           // resonance 2.5 instead of 0.707
             bool edge = false;            // EDGE: the detector hears 6 kHz 8 dB louder
             bool listen = false;          // LISTEN: hear what the detector hears
+            // (0.341.0) KEY: the gate and compressor hear another track instead of this one's own sound (the
+            // classic: the bass ducked by the kick). 0: its own sound. Taken from the key track before its
+            // fader (keyPostFader: after its fader, pan and post-fader inserts, what it sends to the mix).
+            // The SC FILTER and EDGE still shape what they hear; a song's own (strip presets leave it out).
+            int keyTrack = 0;
+            bool keyPostFader = false;
             bool operator== (const Sidechain&) const = default;
         };
         struct Comp

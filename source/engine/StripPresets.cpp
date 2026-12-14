@@ -154,7 +154,10 @@ namespace pr7s
         // Named as its file: a second "My Bus" is "My Bus 2" in the menu too.
         juce::XmlElement xml ("StripPreset");
         xml.setAttribute ("name", replace ? name.trim() : file.getFileNameWithoutExtension());
-        xml.addChildElement (strip.limited().toXml().release());
+        auto kept = strip.limited();
+        kept.sc.keyTrack = 0;   // (0.341.0: a track of this song, meaningless in another)
+        kept.sc.keyPostFader = false;
+        xml.addChildElement (kept.toXml().release());
         if (! xml.writeTo (file))
             return std::nullopt;
         return file;
@@ -165,6 +168,8 @@ namespace pr7s
         auto s = preset.limited();
         s.colour.channel = now.colour.channel;
         s.colour.digital = now.colour.digital;
+        s.sc.keyTrack = now.sc.keyTrack;            // (0.341.0: the key is this song's, never the preset's)
+        s.sc.keyPostFader = now.sc.keyPostFader;
         return s;
     }
 }

@@ -1154,6 +1154,11 @@ namespace pr7s
                 while (! track.sends.empty() && track.sends.back().target == 0)
                     track.sends.pop_back();
             }
+        for (auto& track : project.tracks)   // (0.341.0) a strip keyed by it: not keyed
+            if (track.strip.sc.keyTrack == trackId)
+                track.strip.sc.keyTrack = 0;
+        if (project.masterStrip.sc.keyTrack == trackId)
+            project.masterStrip.sc.keyTrack = 0;
         selectedTracks.erase (std::remove (selectedTracks.begin(), selectedTracks.end(), trackId), selectedTracks.end());
         if (selectedTrack == trackId)
         {
@@ -5619,9 +5624,15 @@ namespace pr7s
                 target = &track->strip;
         if (target == nullptr || (*target == limited && ! undoable))
             return;
+        auto keyed = limited;   // (0.341.0) a key that can't be (itself, a loop, gone): none
+        if (! project.canKeyFrom (busId == Engine::masterBus ? 0 : busId, keyed.sc.keyTrack))
+            keyed.sc.keyTrack = 0;
+        if (*target == keyed && ! undoable)
+            return;
+        const auto keyChanged = target->sc.keyTrack != keyed.sc.keyTrack || target->sc.keyPostFader != keyed.sc.keyPostFader;
         const auto wasInUse = target->inUse();
-        *target = limited;
-        mixOnly (! undoable && wasInUse == limited.inUse());   // (in or out of use: the delay changes, a full update)
+        *target = keyed;
+        mixOnly (! undoable && wasInUse == keyed.inUse() && ! keyChanged);   // (in or out of use: the delay changes, a full update)
         changed (undoable);
     }
 
@@ -19718,6 +19729,10 @@ namespace pr7s
                 while (! sends.empty() && sends.back().target == 0)
                     sends.pop_back();
                 track.sends = sends;
+                // (0.341.0) A strip keyed by an imported track keeps it (its id here); any other key goes.
+                track.strip.sc.keyTrack = 0;
+                if (const auto it = idOf.find (t.strip.sc.keyTrack); t.strip.sc.keyTrack != 0 && it != idOf.end())
+                    track.strip.sc.keyTrack = it->second;
             }
             if (const auto it = idOf.find (t.folder); it != idOf.end())
                 track.folder = it->second;

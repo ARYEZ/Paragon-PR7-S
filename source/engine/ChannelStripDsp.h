@@ -26,7 +26,10 @@ namespace pr7s
     public:
         void prepare (double sampleRate, int maxBlockSize);
         void reset() noexcept;
-        void processDynamics (float* const* channels, int numChannels, int numSamples, const ChannelStrip&) noexcept;
+        // (0.341.0) `key`: with the strip keyed (sc.keyTrack), the key track's two channels this block (none: it
+        // made no sound), heard by the gate and compressor in place of this sound.
+        void processDynamics (float* const* channels, int numChannels, int numSamples, const ChannelStrip&,
+                              const float* const* key = nullptr) noexcept;
         void processTone (float* const* channels, int numChannels, int numSamples, const ChannelStrip&) noexcept;
         // The gain reduction (dB, 0 or more) over the last block: the gate's and the compressor's, the louder side.
         float getGateReductionDb() const noexcept;

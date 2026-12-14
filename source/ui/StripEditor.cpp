@@ -59,6 +59,14 @@ StripEditor::StripEditor (pr7s::Studio& s, int busId) : studio (s), bus (busId)
     // SC FILTER: what the gate and compressor hear (never the sound itself).
     addKey (1, 0, "sc.on", "SC FILTER", "Filters what the gate and compressor listen to: the sound itself isn't touched",
             [] (const S& x) { return x.sc.on; }, [] (S& x) { x.sc.on = ! x.sc.on; });
+    // (0.341.0) KEY: the gate and compressor listen to another track (the bass ducking under the kick).
+    addKey (1, 0, "sc.key", "KEY: OWN", "Which sound the gate and compressor listen to: this channel's own, or another track's "
+                                        "(a kick drum here makes the compressor duck this sound each time the kick hits)",
+            [] (const S& x) { return x.sc.keyTrack > 0; }, [] (S&) {});
+    keyByName ("sc.key")->button->onClick = [this] { showKeyMenu(); };
+    addKey (1, 2, "sc.post", "KEY POST", "The key track as it is after its fader (its volume moves change how much this ducks); "
+                                         "off: before its fader",
+            [] (const S& x) { return x.sc.keyPostFader; }, [] (S& x) { x.sc.keyPostFader = ! x.sc.keyPostFader; });
     addKey (1, 1, "sc.highq", "HIGH Q", "The filters resonant (Q 2.5)",
             [] (const S& x) { return x.sc.highQ; }, [] (S& x) { x.sc.highQ = ! x.sc.highQ; });
     addKey (1, 1, "sc.edge", "EDGE", "The detector hears the harsh upper mids (6 kHz) 8 dB louder, so the dynamics clamp down on them",
@@ -222,6 +230,67 @@ void StripEditor::addKey (int module, int row, const juce::String& id, const juc
     keys.push_back (std::move (key));
 }
 
+StripEditor::Key* StripEditor::keyByName (const juce::String& id) const
+{
+    for (auto& key : keys)
+        if (key->id == id)
+            return key.get();
+    return nullptr;
+}
+
+std::vector<std::pair<int, juce::String>> StripEditor::getKeyChoices() const
+{
+    std::vector<std::pair<int, juce::String>> choices;
+    const auto& project = studio.getProject();
+    for (const auto& t : project.tracks)
+        if (project.canKeyFrom (bus, t.id))
+            choices.push_back ({ t.id, t.name });
+    return choices;
+}
+
+void StripEditor::setKeyTrack (int trackId)
+{
+    change ([trackId] (pr7s::ChannelStrip& s)
+    {
+        s.sc.keyTrack = trackId;
+        if (trackId > 0 && ! s.gate.on && ! s.comp.on)
+            s.comp.on = true;   // (a key does nothing without them: the compressor on, the usual ducking)
+    }, true);
+}
+
+juce::String StripEditor::keyText (const pr7s::ChannelStrip& s) const
+{
+    if (s.sc.keyTrack <= 0)
+        return "KEY: OWN";
+    const auto* t = studio.getProject().findTrack (s.sc.keyTrack);
+    return "KEY: " + (t != nullptr ? t->name.toUpperCase() : juce::String ("GONE"));
+}
+
+void StripEditor::showKeyMenu()
+{
+    juce::PopupMenu menu;
+    const auto now = current().sc.keyTrack;
+    menu.addSectionHeader ("WHAT THE GATE AND COMPRESSOR LISTEN TO");
+    menu.addItem (1, "This Channel's Own Sound", true, now <= 0);
+    menu.addSeparator();
+    const auto choices = getKeyChoices();
+    for (size_t i = 0; i < choices.size(); ++i)
+        menu.addItem (keyItems + (int) i, choices[i].second, true, choices[i].first == now);
+    if (choices.empty())
+        menu.addItem (-1, "(No other track can key it)", false);
+    auto* target = keyByName ("sc.key")->button.get();
+    juce::Component::SafePointer<StripEditor> safe (this);
+    menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (target), [safe, choices] (int chosen)
+    {
+        if (safe == nullptr || chosen <= 0)
+            return;
+        if (chosen == 1)
+            safe->setKeyTrack (0);
+        else if (juce::isPositiveAndBelow (chosen - keyItems, (int) choices.size()))
+            safe->setKeyTrack (choices[(size_t) (chosen - keyItems)].first);
+    });
+}
+
 pr7s::ChannelStrip StripEditor::current() const
 {
     const auto* strip = studio.getChannelStrip (bus);
@@ -262,6 +331,10 @@ void StripEditor::refresh()
         key->button->setToggleState (key->lit (shown), juce::dontSendNotification);
         if (key->id.startsWith ("comp.distortion"))
             key->button->setEnabled (shown.comp.character == 3);
+        if (key->id == "sc.key")
+            key->button->setButtonText (keyText (shown));
+        if (key->id == "sc.post")
+            key->button->setEnabled (shown.sc.keyTrack > 0);
     }
     const auto enabled = studio.getChannelStrip (bus) != nullptr;
     for (auto& knob : knobs)

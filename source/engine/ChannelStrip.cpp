@@ -69,6 +69,8 @@ namespace pr7s
             on.add ("WIDTH");
         if (sc.listen)
             on.add ("LISTEN");
+        if (sc.keyTrack > 0 && (gate.on || comp.on))
+            on.add ("KEYED");
         return on.isEmpty() ? juce::String ("OFF") : on.joinIntoString (", ");
     }
 
@@ -82,6 +84,11 @@ namespace pr7s
         b ("gateExpander", gate.expander); f ("gateRatio", gate.ratio); i ("gateAttack", gate.attack); f ("gateHold", gate.holdMs);
         f ("gateRelease", gate.releaseMs); b ("gateLinear", gate.linear);
         b ("scOn", sc.on); f ("scHpf", sc.hpf); f ("scLpf", sc.lpf); b ("scHighQ", sc.highQ); b ("scEdge", sc.edge); b ("scListen", sc.listen);
+        if (sc.keyTrack > 0)
+        {
+            i ("scKey", sc.keyTrack);
+            b ("scKeyPost", sc.keyPostFader);
+        }
         b ("compOn", comp.on); f ("compThreshold", comp.thresholdDb); f ("compRatio", comp.ratio); f ("compAttack", comp.attackMs);
         f ("compRelease", comp.releaseMs); b ("compAuto", comp.autoRelease); f ("compMakeUp", comp.makeUpDb);
         i ("compCharacter", comp.character); i ("compDistortion", comp.distortion);
@@ -102,7 +109,8 @@ namespace pr7s
         s.gate = { b ("gateOn", d.gate.on), f ("gateThreshold", d.gate.thresholdDb), b ("gateMinus30", d.gate.minus30), f ("gateRange", d.gate.rangeDb),
                    b ("gateExpander", d.gate.expander), f ("gateRatio", d.gate.ratio), i ("gateAttack", d.gate.attack), f ("gateHold", d.gate.holdMs),
                    f ("gateRelease", d.gate.releaseMs), b ("gateLinear", d.gate.linear) };
-        s.sc = { b ("scOn", d.sc.on), f ("scHpf", d.sc.hpf), f ("scLpf", d.sc.lpf), b ("scHighQ", d.sc.highQ), b ("scEdge", d.sc.edge), b ("scListen", d.sc.listen) };
+        s.sc = { b ("scOn", d.sc.on), f ("scHpf", d.sc.hpf), f ("scLpf", d.sc.lpf), b ("scHighQ", d.sc.highQ), b ("scEdge", d.sc.edge), b ("scListen", d.sc.listen),
+                 juce::jmax (0, i ("scKey", 0)), b ("scKeyPost", false) };
         s.comp = { b ("compOn", d.comp.on), f ("compThreshold", d.comp.thresholdDb), f ("compRatio", d.comp.ratio), f ("compAttack", d.comp.attackMs),
                    f ("compRelease", d.comp.releaseMs), b ("compAuto", d.comp.autoRelease), f ("compMakeUp", d.comp.makeUpDb),
                    i ("compCharacter", d.comp.character), i ("compDistortion", d.comp.distortion) };
@@ -170,7 +178,8 @@ namespace pr7s
             }
     }
 
-    void StripProcessor::processDynamics (float* const* channels, int numChannels, int numSamples, const ChannelStrip& s) noexcept
+    void StripProcessor::processDynamics (float* const* channels, int numChannels, int numSamples, const ChannelStrip& s,
+                                          const float* const* key) noexcept
     {
         if (numSamples <= 0 || numSamples > maxBlockSize)
             return;
@@ -193,8 +202,14 @@ namespace pr7s
         }
         // What the gate and compressor listen to (PR7-C's processModules): the sound here, through the SC
         // FILTER, and EDGE.
+        // (0.341.0) Keyed: the key track's sound instead (silent when it made none this block).
         for (int c = 0; c < 2; ++c)
-            juce::FloatVectorOperations::copy (sidechain.getWritePointer (c), audio.getReadPointer (juce::jmin (c, audio.getNumChannels() - 1)), numSamples);
+            if (s.sc.keyTrack <= 0)
+                juce::FloatVectorOperations::copy (sidechain.getWritePointer (c), audio.getReadPointer (juce::jmin (c, audio.getNumChannels() - 1)), numSamples);
+            else if (key != nullptr)
+                juce::FloatVectorOperations::copy (sidechain.getWritePointer (c), key[c], numSamples);
+            else
+                juce::FloatVectorOperations::clear (sidechain.getWritePointer (c), numSamples);
         juce::AudioBuffer<float> detector (sidechain.getArrayOfWritePointers(), 2, 0, numSamples);
         scFilter.process (detector, numSamples, { s.sc.on, s.sc.on, s.sc.hpf, s.sc.lpf, s.sc.highQ ? 2.5f : pr7c::CutFilters::butterworthQ });
         scEdge.process (detector, numSamples, { s.sc.on && s.sc.edge, 6000.0f, 8.0f, 1.0f, false });
