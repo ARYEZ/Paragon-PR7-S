@@ -1418,14 +1418,39 @@ void KeyEditor::setVelocities (float fromX, float toX, float y)
             anySelected = anySelected || std::binary_search (selected.begin(), selected.end(), i);
         }
     }
+    auto lo = juce::jmin (left, lastVelocityX) - 4.0f, hi = juce::jmax (right, lastVelocityX) + 50.0f;   // (the readout beside the mouse)
     for (const auto i : under)
         if (! anySelected || std::binary_search (selected.begin(), selected.end(), i))
         {
-            working[(size_t) i].velocity = value;
+            const auto& n = working[(size_t) i];
+            if (n.velocity != value)
+            {
+                working[(size_t) i].velocity = value;
+                lo = juce::jmin (lo, xForBeat (part->start + n.start));
+                hi = juce::jmax (hi, xForBeat (part->start + n.start + n.length));
+            }
             moved = true;
         }
     shownVelocity = under.empty() ? -1.0f : value;
-    repaint();
+    repaintVelocityChange (lo, hi);
+}
+
+void KeyEditor::repaintVelocityChange (float lo, float hi)
+{
+    // (0.340.0) A velocity drag's step redrew the whole editor (5760 wide at 200 %) on every mouse event: now the
+    // stretch it changed, top to bottom (the notes' colours follow their velocity), the step before's and, with a
+    // box round two or more selected bars, the box's whole width (its top follows the loudest).
+    if (const auto box = getVelocityBox(); ! box.isEmpty())
+    {
+        lo = juce::jmin (lo, box.getX());
+        hi = juce::jmax (hi, box.getRight());
+    }
+    const auto margin = 24.0f + glowReach + 8.0f;   // (a selected bar's glow, the box's round handles)
+    const auto left = (int) std::floor (lo - margin), right = (int) std::ceil (hi + margin);
+    const juce::Rectangle<int> band (left, 0, juce::jmax (1, right - left), getHeight());
+    repaint (velocityBand.isEmpty() ? band : band.getUnion (velocityBand));
+    velocityBand = band;
+    repaint (0, 0, getWidth(), infoHeight);
 }
 
 void KeyEditor::repaintNotesBand (const pr7s::Part& part, bool keysToo)
@@ -1552,6 +1577,11 @@ bool KeyEditor::keyPressed (const juce::KeyPress& key)
 }
 
 //==============================================================================
+float KeyEditor::velocityBarWidth (double noteLength) const
+{
+    return juce::jmax (4.0f, juce::jmin (12.0f, (float) (noteLength * pixelsPerBeat) - 2.0f));
+}
+
 juce::Rectangle<float> KeyEditor::getVelocityBox() const
 {
     const auto* part = getPart();
@@ -1566,7 +1596,7 @@ juce::Rectangle<float> KeyEditor::getVelocityBox() const
         {
             const auto x = xForBeat (part->start + list[(size_t) i].start);
             left = juce::jmin (left, x);
-            right = juce::jmax (right, x + 4.0f);
+            right = juce::jmax (right, x + velocityBarWidth (list[(size_t) i].length));
             loudest = juce::jmax (loudest, list[(size_t) i].velocity);
         }
     if (right < left)
@@ -1670,6 +1700,7 @@ void KeyEditor::mouseMove (const juce::MouseEvent& event)
 void KeyEditor::mouseDown (const juce::MouseEvent& event)
 {
     notesBand = {};   // (0.307.0)
+    velocityBand = {};
     if (event.position.y < (float) infoHeight && event.position.x >= (float) sideWidth)
         return;   // (0.38.0) the info line: its values are typed with a double-click
     const auto point = event.position;
@@ -3183,25 +3214,63 @@ void KeyEditor::paintVelocities (juce::Graphics& g)
     juce::Graphics::ScopedSaveState state (g);
     g.reduceClipRegion (area.getSmallestIntegerContainer());
     const auto& list = notes();
-    // (0.229.0) Only the notes in the redrawn strip (a bar's head is at most 12 px wide): a playhead strip drew
-    // every note in view twice.
+    // (0.229.0) Only the notes in the redrawn strip (a bar is at most 12 px wide, a selected one's glow
+    // reaches 7 px further): a playhead strip drew every note in view twice.
     const auto clip = g.getClipBounds().toFloat();
-    const auto fromX = juce::jmax (area.getX() - 4.0f, clip.getX() - 13.0f), toX = juce::jmin (area.getRight(), clip.getRight() + 1.0f);
-    for (int i = 0; i < (int) list.size(); ++i)
+    const auto fromX = juce::jmax (area.getX() - 20.0f, clip.getX() - 20.0f), toX = juce::jmin (area.getRight(), clip.getRight() + 8.0f);
+    // (0.340.0, the owner) Each bar solid under its whole cap; selected bars glow as the automation
+    // lines do (halos, the bar brighter, a pale core), drawn after the others so nothing covers a glow.
+    auto roundGlow = true;
+    const auto drawBar = [&] (int i, bool isSelected)
     {
         const auto& note = list[(size_t) i];
         const auto x = xForBeat (part->start + note.start);
         if (x < fromX || x > toX)
-            continue;
-        const auto isSelected = std::binary_search (selected.begin(), selected.end(), i);
+            return;
         const auto height = inner.getHeight() * note.velocity;
-        const auto bar = juce::Rectangle<float> (x, inner.getBottom() - height, 4.0f, height);
+        const auto bar = juce::Rectangle<float> (x, inner.getBottom() - height, velocityBarWidth (note.length), height);
         const auto barColour = velocityColour (note.velocity);
-        g.setColour ((isSelected ? barColour.brighter (0.35f) : barColour).withAlpha (0.9f));
+        if (! isSelected)
+        {
+            g.setColour (barColour.withAlpha (0.9f));
+            g.fillRect (bar);
+            g.setColour (barColour.brighter (0.6f));
+            g.fillRect (bar.withHeight (2.0f));
+            return;
+        }
+        // (Rounded halos while few are selected; past `roundGlowMost` in the strip, plain rectangles: a rounded
+        // translucent fill costs several times a rectangle's, and Ctrl+A on a busy part drew thousands.)
+        const auto halo = [&] (float by, float alpha)
+        {
+            g.setColour (barColour.withAlpha (alpha));
+            if (roundGlow)
+                g.fillRoundedRectangle (bar.expanded (by), by);
+            else
+                g.fillRect (bar.expanded (by));
+        };
+        halo (7.0f, 0.10f);
+        halo (4.0f, 0.20f);
+        halo (2.0f, 0.42f);
+        g.setColour (barColour.brighter (0.35f));
         g.fillRect (bar);
-        g.setColour (isSelected ? juce::Colours::white : barColour.brighter (0.6f));
-        g.fillRect (bar.withHeight (2.0f).withWidth (juce::jmax (4.0f, juce::jmin (12.0f, (float) (note.length * pixelsPerBeat) - 2.0f))));
-    }
+        g.setColour (barColour.interpolatedWith (juce::Colour (0xfff4eeea), 0.6f));
+        g.fillRect (bar.reduced (bar.getWidth() * 0.3f, 0.0f).withTrimmedTop (2.0f));
+        g.setColour (juce::Colours::white);
+        g.fillRect (bar.withHeight (2.0f));
+    };
+    for (int i = 0; i < (int) list.size(); ++i)
+        if (! std::binary_search (selected.begin(), selected.end(), i))
+            drawBar (i, false);
+    constexpr int roundGlowMost = 64;
+    int inStrip = 0;
+    for (const auto i : selected)
+        if (juce::isPositiveAndBelow (i, (int) list.size()))
+            if (const auto x = xForBeat (part->start + list[(size_t) i].start); x >= fromX && x <= toX && ++inStrip > roundGlowMost)
+                break;
+    roundGlow = inStrip <= roundGlowMost;
+    for (const auto i : selected)
+        if (juce::isPositiveAndBelow (i, (int) list.size()))
+            drawBar (i, true);
     // The handles' box round the selected notes' bars (two or more).
     if (const auto box = getVelocityBox(); ! box.isEmpty())
     {
@@ -3211,11 +3280,12 @@ void KeyEditor::paintVelocities (juce::Graphics& g)
         g.drawRect (box, 1.0f);
         const auto square = [&] (juce::Point<float> c)
         {
-            const auto r = juce::Rectangle<float> (7.0f, 7.0f).withCentre (c);
+            // (0.340.0, the owner) Round handles.
+            const auto r = juce::Rectangle<float> (8.0f, 8.0f).withCentre (c);
             g.setColour (juce::Colour (0xff0b090c));
-            g.fillRect (r);
+            g.fillEllipse (r);
             ParagonColours::setFill (g, ParagonColours::accent, r);
-            g.drawRect (r, 1.2f);
+            g.drawEllipse (r, 1.2f);
         };
         square (box.getTopLeft());
         square ({ box.getCentreX(), box.getY() });

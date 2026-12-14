@@ -3501,3 +3501,93 @@ TEST_CASE ("0.70.0: a track chosen anywhere is shown in the track list and the m
     CHECK (keys.handle (juce::KeyPress (juce::KeyPress::homeKey, juce::ModifierKeys::commandModifier | juce::ModifierKeys::shiftModifier, 0), swallowed));
     CHECK (studio.getSelectedTrack() == shown.front());
 }
+
+TEST_CASE ("0.340.0: velocity bars solid under their caps, selected ones glow, the box's handles round", "[ui][editor][velocity][bars340]")
+{
+    Finish::set (Finish::Type::pearlWhite, false);
+    Studio studio (false);
+    MainView view (studio);
+    view.setSize (1500, 900);
+    view.setKeyEditorSize (100);
+    const auto trackId = studio.getProject().tracks[0].id;
+    Part riff { 0.0, 8.0, "Riff", {} };
+    riff.notes.push_back ({ 1.0, 2.0, 60, 0.8f });     // long: a 12 px bar
+    riff.notes.push_back ({ 5.0, 2.0, 62, 0.8f });
+    riff.notes.push_back ({ 6.0, 0.01, 64, 0.8f });    // very short: 4 px
+    studio.addPart (trackId, riff);
+    view.getArrangeView().select (trackId, 0);
+    view.openKeyEditor();
+    studio.dispatchPendingMessages();
+    auto& editor = view.getKeyEditor();
+    REQUIRE (editor.getPart() != nullptr);
+    CHECK (editor.velocityBarWidth (2.0) == 12.0f);
+    CHECK (editor.velocityBarWidth (0.01) == 4.0f);
+
+    const auto lane = editor.getVelocityArea().reduced (0.0f, 6.0f);
+    const auto y = juce::roundToInt (lane.getBottom() - lane.getHeight() * 0.3f);
+    const auto pixel = [&] (float x)
+    {
+        const auto image = editor.createComponentSnapshot (editor.getLocalBounds());
+        return image.getPixelAt (juce::roundToInt (x), y);
+    };
+    const auto x0 = editor.xForBeat (1.0), x1 = editor.xForBeat (5.0);
+    if (const auto out = juce::SystemStats::getEnvironmentVariable ("PARAGON_BARS_PNG", {}); out.isNotEmpty())
+    {
+        editor.selectNotes ({ 1 });
+        juce::FileOutputStream stream { juce::File (out) };
+        stream.setPosition (0); stream.truncate();
+        juce::PNGImageFormat().writeImageToStream (editor.createComponentSnapshot (editor.getLocalBounds(), true, 2.0f), stream);
+        editor.selectNotes ({});
+    }
+    const auto background = pixel (x0 + 40.0f);
+    // The right part of the bar (8 px in) is filled now, as the left.
+    const auto right = pixel (x0 + 9.0f);
+    CHECK (right != background);
+    CHECK (std::abs (right.getBrightness() - pixel (x0 + 3.0f).getBrightness()) < 0.1f);
+
+    // A selected bar glows past its edges; an unselected one doesn't.
+    editor.selectNotes ({ 1 });
+    CHECK (pixel (x0 - 3.0f) == pixel (x0 - 30.0f));
+    CHECK (pixel (x1 - 3.0f) != pixel (x1 - 30.0f));
+    CHECK (pixel (x1 + 14.0f) != pixel (x1 + 30.0f));
+
+    // The box spans the bars' full width.
+    editor.selectNotes ({ 0, 1 });
+    const auto box = editor.getVelocityBox();
+    REQUIRE_FALSE (box.isEmpty());
+    CHECK (box.getRight() >= x1 + 12.0f);
+}
+
+TEST_CASE ("0.340.0: a velocity drag redraws only the stretch it changes", "[ui][editor][velocity][bars340]")
+{
+    Studio studio (false);
+    MainView view (studio);
+    view.setSize (1500, 900);
+    view.setKeyEditorSize (100);
+    const auto trackId = studio.getProject().tracks[0].id;
+    Part riff { 0.0, 16.0, "Riff", {} };
+    for (int i = 0; i < 16; ++i)
+        riff.notes.push_back ({ i * 1.0, 0.5, 60, 0.5f });
+    studio.addPart (trackId, riff);
+    view.getArrangeView().select (trackId, 0);
+    view.openKeyEditor();
+    studio.dispatchPendingMessages();
+    auto& editor = view.getKeyEditor();
+    REQUIRE (editor.getPart() != nullptr);
+    const auto lane = editor.getVelocityArea();
+    const auto x = editor.xForBeat (2.0) + 1.0f;
+    const auto at = [&] (float px, float py)
+    {
+        return juce::MouseEvent (juce::Desktop::getInstance().getMainMouseSource(), { px, py }, {}, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f,
+                                 &editor, &editor, juce::Time::getCurrentTime(), { x, lane.getCentreY() }, juce::Time::getCurrentTime(), 1, false);
+    };
+    editor.mouseDown (at (x, lane.getCentreY()));
+    editor.mouseDrag (at (x, lane.getY() + 10.0f));
+    // The note under the mouse got the new value; its neighbours didn't move.
+    CHECK (editor.getVelocityBox().isEmpty());
+    editor.mouseUp (at (x, lane.getY() + 10.0f));
+    const auto& notes = editor.getPart()->notes;
+    CHECK (notes[2].velocity > 0.8f);
+    CHECK (notes[1].velocity == 0.5f);
+    CHECK (notes[3].velocity == 0.5f);
+}

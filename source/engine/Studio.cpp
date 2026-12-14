@@ -14738,19 +14738,30 @@ namespace pr7s
             renderDone = 0.0;
             renderCancelled = false;
             const auto threaded = renderRunner != nullptr;
+            // (0.340.0) Several recordings side by side, one on each core (at most four: each holds its recording
+            // and its copy). They ran one after another: a song with five vocal tracks waited five times as long.
             const auto work = [&]
             {
-                for (size_t i = 0; i < jobs.size(); ++i)
+                std::atomic<size_t> next { 0 }, finished { 0 };
+                const auto stretchSome = [&]
                 {
-                    if (renderCancelled)
-                        return false;
-                    const auto& sound = jobs[i].data->sound;
-                    jobs[i].out = rubberBandStretch (sound, jobs[i].data->sampleRate, sound.getNumSamples(), (double) semitones,
-                                                     jobs[i].voice, true);
-                    renderDone = (double) (i + 1) / (double) jobs.size();
-                    if (! threaded && onProgress)
-                        onProgress (progressBase + progressSpan * renderDone, progressWhat);
-                }
+                    for (auto i = next++; i < jobs.size() && ! renderCancelled; i = next++)
+                    {
+                        const auto& sound = jobs[i].data->sound;
+                        jobs[i].out = rubberBandStretch (sound, jobs[i].data->sampleRate, sound.getNumSamples(), (double) semitones,
+                                                         jobs[i].voice, true);
+                        renderDone = (double) ++finished / (double) jobs.size();
+                    }
+                };
+                const auto helpers = (size_t) juce::jlimit (0, 3, juce::jmin ((int) jobs.size() - 1, juce::SystemStats::getNumPhysicalCpus() - 1));
+                std::vector<std::thread> threads;
+                for (size_t h = 0; h < helpers; ++h)
+                    threads.emplace_back (stretchSome);
+                stretchSome();
+                for (auto& t : threads)
+                    t.join();
+                if (! threaded && onProgress)
+                    onProgress (progressBase + progressSpan * renderDone, progressWhat);
                 return ! renderCancelled.load();
             };
             const auto done = threaded ? renderRunner (work) : work();

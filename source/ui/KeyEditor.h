@@ -217,6 +217,8 @@ public:
     // step per drag.
     enum class VelocityHandle { none, move, scale, tiltLeft, tiltRight, scaleCentre };
     juce::Rectangle<float> getVelocityBox() const;   // empty: fewer than two notes selected
+    // (0.340.0) A velocity bar's width: as long as its note, 4 to 12 px (solid under its cap).
+    float velocityBarWidth (double noteLength) const;
     VelocityHandle velocityHandleAt (juce::Point<float>) const;
 
     // Controller lanes (0.25.0, the manual's Controller Display): under the notes, one or more
@@ -377,6 +379,8 @@ private:
     void repaintCycleChange();
     void repaintNotesBand (const pr7s::Part&, bool keysToo);   // (0.307.0) a note drag's step: only what it covers
     juce::Rectangle<int> notesBand;
+    juce::Rectangle<int> velocityBand;   // (0.340.0) the stretch the last velocity drag step redrew
+    void repaintVelocityChange (float lo, float hi);
     enum class Gesture { none, position, audition, band, muteBand, move, resize, resizeStart, draw, erase, velocity, velocityHandle,
                          controllerDraw, controllerErase, controllerBand, controllerMove, controllerHandle, controllerLine, laneResize,
                          cycle, cycleLeft, cycleRight, cycleMove };   // (0.81.0) the ruler's cycle strip

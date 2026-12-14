@@ -2,6 +2,13 @@
 
 Each version's notes appear on its GitHub Release page.
 
+## 0.340.0
+
+- **Velocity bars solid under their caps.** In the MIDI editor each note's velocity bar was a thin 4-pixel bar under a cap up to 12 pixels wide, leaving an empty strip to its right. The bar is now as wide as its cap: as long as the note, from 4 to 12 pixels.
+- **Selected notes' bars glow**, as the automation lines do: soft halos in the bar's colour, the bar brighter, a pale core and a white top.
+- **Round handles** on the box round two or more selected bars (they were squares).
+- **Faster:** dragging velocities redraws only the stretch of the editor it changes (it redrew the whole editor on every mouse move); with more than 64 selected bars in view the glow is drawn with plain rectangles; moving the song's key stretches up to four recordings at once, one on each core.
+
 ## 0.339.0
 
 The whole-song key change's vocals moved cleanly, and Hide All Automation where you'll find it (the owner: "the vocal retuning is rough ... so many artifacts ... glitches"; "we need an option to hide all automation").
