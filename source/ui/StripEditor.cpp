@@ -248,14 +248,41 @@ std::vector<std::pair<int, juce::String>> StripEditor::getKeyChoices() const
     return choices;
 }
 
-void StripEditor::setKeyTrack (int trackId)
+void StripEditor::setKeyTrack (int trackId, int note)
 {
-    change ([trackId] (pr7s::ChannelStrip& s)
+    change ([trackId, note] (pr7s::ChannelStrip& s)
     {
         s.sc.keyTrack = trackId;
+        s.sc.keyNote = trackId > 0 ? note : -1;
         if (trackId > 0 && ! s.gate.on && ! s.comp.on)
             s.comp.on = true;   // (a key does nothing without them: the compressor on, the usual ducking)
     }, true);
+}
+
+std::vector<int> StripEditor::getNotesPlayed (int trackId) const
+{
+    std::vector<int> notes;
+    if (const auto* t = studio.getProject().findTrack (trackId))
+    {
+        std::array<bool, 128> used {};
+        for (const auto& part : t->parts)
+            for (const auto& n : part.notes)
+                used[(size_t) juce::jlimit (0, 127, n.pitch)] = true;
+        for (int n = 0; n < 128; ++n)
+            if (used[(size_t) n])
+                notes.push_back (n);
+    }
+    return notes;
+}
+
+juce::String StripEditor::noteText (int trackId, int note) const
+{
+    auto text = pr7s::noteName (note);
+    if (const auto* t = studio.getProject().findTrack (trackId))
+        if (const auto* map = studio.getProject().drumMapOf (*t))
+            if (const auto name = map->sounds[(size_t) juce::jlimit (0, 127, note)].name.trim(); name.isNotEmpty())
+                text << " " << name;
+    return text;
 }
 
 juce::String StripEditor::keyText (const pr7s::ChannelStrip& s) const
@@ -263,19 +290,50 @@ juce::String StripEditor::keyText (const pr7s::ChannelStrip& s) const
     if (s.sc.keyTrack <= 0)
         return "KEY: OWN";
     const auto* t = studio.getProject().findTrack (s.sc.keyTrack);
-    return "KEY: " + (t != nullptr ? t->name.toUpperCase() : juce::String ("GONE"));
+    auto text = "KEY: " + (t != nullptr ? t->name.toUpperCase() : juce::String ("GONE"));
+    if (s.sc.keyNote >= 0)
+        text << " " << noteText (s.sc.keyTrack, s.sc.keyNote).toUpperCase();
+    return text;
 }
 
 void StripEditor::showKeyMenu()
 {
     juce::PopupMenu menu;
-    const auto now = current().sc.keyTrack;
+    const auto now = current();
     menu.addSectionHeader ("WHAT THE GATE AND COMPRESSOR LISTEN TO");
-    menu.addItem (1, "This Channel's Own Sound", true, now <= 0);
+    menu.addItem (1, "This Channel's Own Sound", true, now.sc.keyTrack <= 0);
     menu.addSeparator();
     const auto choices = getKeyChoices();
     for (size_t i = 0; i < choices.size(); ++i)
-        menu.addItem (keyItems + (int) i, choices[i].second, true, choices[i].first == now);
+    {
+        const auto id = choices[i].first;
+        const auto* t = studio.getProject().findTrack (id);
+        const auto chosen = id == now.sc.keyTrack;
+        if (t == nullptr || t->kind != pr7s::Track::Kind::instrument)
+        {
+            menu.addItem (keyItems + (int) i, choices[i].second, true, chosen);
+            continue;
+        }
+        // (0.342.0) An instrument track: its sound, or one of its notes (a kick's C1 in a whole kit).
+        juce::PopupMenu sub;
+        sub.addItem (keyItems + (int) i, "Its Sound (Every Note It Plays)", true, chosen && now.sc.keyNote < 0);
+        const auto played = getNotesPlayed (id);
+        sub.addSectionHeader ("ONE NOTE: THE NOTES IT PLAYS");
+        for (const auto n : played)
+            sub.addItem (noteItems + (int) i * 128 + n, noteText (id, n), true, chosen && now.sc.keyNote == n);
+        if (played.empty())
+            sub.addItem (-1, "(No notes in its parts yet)", false);
+        juce::PopupMenu every;
+        for (int octave = 0; octave < 11; ++octave)
+        {
+            juce::PopupMenu notes;
+            for (int n = octave * 12; n < juce::jmin (128, octave * 12 + 12); ++n)
+                notes.addItem (noteItems + (int) i * 128 + n, noteText (id, n), true, chosen && now.sc.keyNote == n);
+            every.addSubMenu (pr7s::noteName (octave * 12) + " - " + pr7s::noteName (juce::jmin (127, octave * 12 + 11)), notes);
+        }
+        sub.addSubMenu ("Every Note", every);
+        menu.addSubMenu (choices[i].second, sub, true, nullptr, chosen);
+    }
     if (choices.empty())
         menu.addItem (-1, "(No other track can key it)", false);
     auto* target = keyByName ("sc.key")->button.get();
@@ -286,6 +344,12 @@ void StripEditor::showKeyMenu()
             return;
         if (chosen == 1)
             safe->setKeyTrack (0);
+        else if (chosen >= noteItems)
+        {
+            const auto place = (chosen - noteItems) / 128, note = (chosen - noteItems) % 128;
+            if (juce::isPositiveAndBelow (place, (int) choices.size()))
+                safe->setKeyTrack (choices[(size_t) place].first, note);
+        }
         else if (juce::isPositiveAndBelow (chosen - keyItems, (int) choices.size()))
             safe->setKeyTrack (choices[(size_t) (chosen - keyItems)].first);
     });

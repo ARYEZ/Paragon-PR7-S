@@ -2,6 +2,16 @@
 
 Each version's notes appear on its GitHub Release page.
 
+## 0.342.0
+
+**A note as the side-chain key** (the owner asked: the kick is C1 inside a whole drum track).
+
+- The strip's KEY menu now opens a submenu for each instrument track: **Its Sound** (as in 0.341.0), or **one note** it plays. The notes in its parts are listed first, with their drum names when the track has a drum map ("C1 Kick"), and Every Note is there too.
+- With a note chosen, the gate and compressor react only to that note: the bass ducks on every C1 and ignores the snares, hi-hats and cymbals on the same track. It reads the MIDI, so it's exactly on time and follows the drum part as you edit it, with no copy track.
+- Each hit is as strong as the note's velocity, so harder kicks duck more. How deep and how long the duck lasts is set by the strip's own THRESHOLD, RATIO, ATTACK and RELEASE.
+- The note is the one written in the part (what the MIDI editor shows), even when the track's drum map sends the instrument another.
+- The key reads KEY: DRUMS C1 KICK, for example. Saved with the song; strip presets leave it out.
+
 ## 0.341.0
 
 **Side-chaining: one channel's dynamics listening to another** (the owner asked: the classic bass ducking under the kick).

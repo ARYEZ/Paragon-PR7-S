@@ -574,3 +574,60 @@ TEST_CASE ("KEY 0.341.0: no loops, saved with the song, gone with its track, the
     studio.removeTrack (kick);
     CHECK (studio.getChannelStrip (bass)->sc.keyTrack == 0);
 }
+
+TEST_CASE ("KEY 0.342.0: a note on a drum track keys the strip: the kick's C1 ducks the bass, its snare doesn't", "[engine][strip][key]")
+{
+    Desk desk;
+    desk.addTrack (1, std::make_unique<Sine> (110.0, 0.5f));   // the bass
+    desk.addTrack (2, std::make_unique<Sine> (60.0, 0.0f));    // the kit (silent here: only its notes count)
+    Part part;
+    part.length = 64.0;
+    for (int beat = 0; beat < 16; ++beat)
+    {
+        part.notes.push_back ({ (double) beat, 0.1, 36, 1.0f });         // C1: the kick, on every beat
+        part.notes.push_back ({ (double) beat + 0.5, 0.1, 38, 1.0f });   // D1: the snare, between
+    }
+    desk.track (2).parts.push_back (part);
+    duck (desk.track (1).strip, 2);
+    desk.track (1).strip.sc.keyNote = 36;
+    desk.engine.play();
+    const auto out = desk.render (48000 * 4).first;   // (120 BPM: a beat every 24000 samples)
+    std::vector<float> kick, snare, rest;
+    for (size_t i = 48000; i < out.size(); ++i)
+    {
+        const auto place = (int) (i % 24000);
+        if (place > 300 && place < 2600)
+            kick.push_back (out[i]);
+        else if (place > 12300 && place < 14600)
+            snare.push_back (out[i]);
+        else if ((place > 6000 && place < 11000) || place > 18000)
+            rest.push_back (out[i]);
+    }
+    const auto k = rmsDb (kick, 0), s = rmsDb (snare, 0), r = rmsDb (rest, 0);
+    INFO ("kick " << k << " dB, snare " << s << " dB, between " << r << " dB");
+    CHECK (k < r - 10.0);                  // down on the kick
+    CHECK_THAT (s, WithinAbs (r, 1.0));    // the snare's note leaves it alone
+    // The window: a note on the kit track; its text names it.
+    Studio studio (false);
+    const auto bass = studio.getProject().tracks[0].id;
+    const auto kit = studio.addTrack (Instrument {});
+    StripEditor editor (studio, bass);
+    editor.setKeyTrack (kit, 36);
+    CHECK (studio.getChannelStrip (bass)->sc.keyNote == 36);
+    CHECK (editor.keyText (*studio.getChannelStrip (bass)).contains ("C1"));
+    // Its sound again: no note.
+    editor.setKeyTrack (kit);
+    CHECK (studio.getChannelStrip (bass)->sc.keyNote == -1);
+    // A note on an audio track can't be: its sound.
+    const auto audio = studio.addAudioTrack (false);
+    auto strip = *studio.getChannelStrip (bass);
+    strip.sc.keyTrack = audio;
+    strip.sc.keyNote = 36;
+    studio.setChannelStrip (bass, strip, true);
+    CHECK (studio.getChannelStrip (bass)->sc.keyNote == -1);
+    // Saved with the song.
+    editor.setKeyTrack (kit, 36);
+    const auto back = Project::fromXml (*studio.getProject().toXml());
+    REQUIRE (back.has_value());
+    CHECK (back->findTrack (bass)->strip.sc.keyNote == 36);
+}

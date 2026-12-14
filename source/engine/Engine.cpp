@@ -212,6 +212,7 @@ namespace pr7s
         masterEq.setDesign (designEq (masterEqSettings, sampleRate));
         masterEq.reset();
         masterStrip.prepare (sampleRate, maxBlockSize);   // (0.248.0)
+        masterNoteKey.sound.setSize (2, maxBlockSize);   // (0.342.0)
         masterStripRan = false;
     }
 
@@ -333,6 +334,7 @@ namespace pr7s
         track.preFaderCopy.setSize (2, maxBlockSize);
         track.keyPreSound.setSize (2, maxBlockSize);    // (0.341.0)
         track.keyPostSound.setSize (2, maxBlockSize);
+        track.noteKey.sound.setSize (2, maxBlockSize);   // (0.342.0)
         // (0.247.0) Delay compensation's history: room for the longest hold and a block.
         track.postHistory.setSize (2, mostDelay + maxBlockSize);
         track.preHistory.setSize (2, mostDelay + maxBlockSize);
@@ -530,11 +532,41 @@ namespace pr7s
         }
     }
 
-    const float* const* Engine::keyFor (const ChannelStrip& s) noexcept
+    const float* const* Engine::keyFor (const ChannelStrip& s, NoteKey& noteKey, int numSamples) noexcept
     {
         if (! listensToKey (s))
             return nullptr;
         auto* key = findTrack (s.sc.keyTrack);
+        if (s.sc.keyNote >= 0)
+        {
+            // (0.342.0) A note: its hits this block made into a tone burst (the hit before still dying away).
+            if (noteKey.sound.getNumSamples() < numSamples)
+                return nullptr;
+            auto* left = noteKey.sound.getWritePointer (0);
+            auto* right = noteKey.sound.getWritePointer (1);
+            const auto step = juce::MathConstants<double>::twoPi * hitHz / sampleRate;
+            const auto hitLength = juce::jmax (1, juce::roundToInt (hitSeconds * sampleRate));
+            auto next = 0;
+            const auto numHits = key != nullptr && key->keyReady ? key->numHits : 0;
+            for (int i = 0; i < numSamples; ++i)
+            {
+                for (; next < numHits && key->hits[(size_t) next].sample <= i; ++next)
+                    if (key->hits[(size_t) next].note == noteKey.note)
+                    {
+                        noteKey.left = hitLength;
+                        noteKey.level = key->hits[(size_t) next].velocity;
+                    }
+                auto v = 0.0f;
+                if (noteKey.left > 0)
+                {
+                    v = noteKey.level * (float) std::sin (noteKey.phase);
+                    noteKey.phase = std::fmod (noteKey.phase + step, juce::MathConstants<double>::twoPi);
+                    --noteKey.left;
+                }
+                left[i] = right[i] = v;
+            }
+            return noteKey.sound.getArrayOfReadPointers();
+        }
         if (key == nullptr || ! key->keyReady)
             return nullptr;
         return (s.sc.keyPostFader ? key->keyPostSound : key->keyPreSound).getArrayOfReadPointers();
@@ -548,23 +580,33 @@ namespace pr7s
         for (auto& t : tracks)
         {
             t->stage = t->role == TrackState::Role::source ? 0 : deepestChannel - t->height + 1;
-            t->keyPre = t->keyPost = false;
+            t->keyPre = t->keyPost = t->keyHits = false;
         }
-        const auto noteKey = [this] (const ChannelStrip& s)
+        const auto noteKey = [this] (const ChannelStrip& s, NoteKey& mine)
         {
+            mine.note = -1;
             if (! listensToKey (s) || ! s.inUse())
                 return;
             if (auto* key = findTrack (s.sc.keyTrack))
-                (s.sc.keyPostFader ? key->keyPost : key->keyPre) = true;
+            {
+                if (s.sc.keyNote >= 0)
+                {
+                    // (0.342.0) The note as the instrument gets it: through the key track's drum map.
+                    key->keyHits = true;
+                    mine.note = key->drumOut[(size_t) juce::jlimit (0, 127, s.sc.keyNote)];
+                }
+                else
+                    (s.sc.keyPostFader ? key->keyPost : key->keyPre) = true;
+            }
         };
         auto anyKey = false;
         for (auto& t : tracks)
             if (listensToKey (t->stripSettings) && t->stripSettings.inUse() && ! t->frozen)
             {
-                noteKey (t->stripSettings);
+                noteKey (t->stripSettings, t->noteKey);
                 anyKey = true;
             }
-        noteKey (masterStripSettings);
+        noteKey (masterStripSettings, masterNoteKey);
         lastStage = deepestChannel + 1;
         if (! anyKey)
             return;
@@ -1876,6 +1918,14 @@ namespace pr7s
                 juce::FloatVectorOperations::clear (track->buffer.getWritePointer (channel), numSamples);
             juce::AudioBuffer<float> played (track->buffer.getArrayOfWritePointers(), track->instrumentChannels, numSamples);
             const auto started = juce::Time::getHighResolutionTicks();   // (0.57.4: the instrument's own time)
+            if (track->keyHits)   // (0.342.0) its note ons, before the instrument has the buffer
+            {
+                track->numHits = 0;
+                for (const auto metadata : track->midi)
+                    if (metadata.numBytes == 3 && (metadata.data[0] & 0xf0) == 0x90 && metadata.data[2] > 0
+                        && track->numHits < (int) track->hits.size())
+                        track->hits[(size_t) track->numHits++] = { metadata.samplePosition, metadata.data[1], metadata.data[2] / 127.0f };
+            }
             track->instrument->processBlock (played, track->midi);
             track->instrumentSeconds += juce::Time::highResolutionTicksToSeconds (juce::Time::getHighResolutionTicks() - started);
             if (track->instrument->getTotalNumOutputChannels() == 1)   // a mono instrument: on both sides
@@ -1889,7 +1939,7 @@ namespace pr7s
         runInserts (track->inserts, sound, numSamples, 0, track->preFader, track->effectMidi);
         // (0.248.0) The CHANNEL STRIP round the EQ: its gate and compressor before it, its tone after.
         if (! track->frozen && track->strip != nullptr)
-            stripDynamics (*track->strip, track->stripSettings, track->stripRan, sound, numSamples, keyFor (track->stripSettings));
+            stripDynamics (*track->strip, track->stripSettings, track->stripRan, sound, numSamples, keyFor (track->stripSettings, track->noteKey, numSamples));
         if (! track->frozen)
             track->eq.processEq (sound.getArrayOfWritePointers(), sound.getNumChannels(), numSamples);
         if (! track->frozen && track->strip != nullptr)
@@ -1967,7 +2017,7 @@ namespace pr7s
         if (track->keyPost && track->keyPostSound.getNumSamples() >= numSamples)
             for (int channel = 0; channel < 2; ++channel)
                 juce::FloatVectorOperations::copy (track->keyPostSound.getWritePointer (channel), keyChannel (channel), numSamples);
-        track->keyReady = track->keyPre || track->keyPost;
+        track->keyReady = track->keyPre || track->keyPost || track->keyHits;
         // (0.83.1) The peak by the vector routines (the same value: the larger of each side's extremes).
         float peak = 0.0f;
         if (numSamples > 0)
@@ -2370,7 +2420,7 @@ namespace pr7s
         const auto masterStarted = juce::Time::getHighResolutionTicks();
         masterEq.processPre (master.getArrayOfWritePointers(), master.getNumChannels(), numSamples);
         runInserts (masterInserts, master, numSamples, 0, masterPreFader, effectMidi);
-        stripDynamics (masterStrip, masterStripSettings, masterStripRan, master, numSamples, keyFor (masterStripSettings));
+        stripDynamics (masterStrip, masterStripSettings, masterStripRan, master, numSamples, keyFor (masterStripSettings, masterNoteKey, numSamples));
         masterEq.processEq (master.getArrayOfWritePointers(), master.getNumChannels(), numSamples);
         stripTone (masterStrip, masterStripSettings, masterStripRan, master, numSamples);
         applyBoost (master.getArrayOfWritePointers(), master.getNumChannels(), numSamples, masterBoostNow, masterBoostGain);

@@ -46,9 +46,11 @@ public:
     // (0.341.0) KEY: the tracks the strip can be keyed by (id, name; not itself, nothing that comes after it),
     // choosing one (0: its own sound; the compressor turned on when neither dynamics module is), the key's text.
     std::vector<std::pair<int, juce::String>> getKeyChoices() const;
-    void setKeyTrack (int trackId);
+    void setKeyTrack (int trackId, int note = -1);   // (0.342.0) a note (as written) on it, or -1: its sound
     juce::String keyText (const pr7s::ChannelStrip&) const;
-    static constexpr int keyItems = 100;
+    std::vector<int> getNotesPlayed (int trackId) const;    // (0.342.0) the pitches in its parts, low to high
+    juce::String noteText (int trackId, int note) const;    // "C1 Kick" (its drum map's name when it has one)
+    static constexpr int keyItems = 100, noteItems = 100000;   // + the choice's place (x 128 + the note)
 
 private:
     struct Knob

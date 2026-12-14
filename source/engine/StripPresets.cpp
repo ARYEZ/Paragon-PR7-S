@@ -157,6 +157,7 @@ namespace pr7s
         auto kept = strip.limited();
         kept.sc.keyTrack = 0;   // (0.341.0: a track of this song, meaningless in another)
         kept.sc.keyPostFader = false;
+        kept.sc.keyNote = -1;
         xml.addChildElement (kept.toXml().release());
         if (! xml.writeTo (file))
             return std::nullopt;
@@ -170,6 +171,7 @@ namespace pr7s
         s.colour.digital = now.colour.digital;
         s.sc.keyTrack = now.sc.keyTrack;            // (0.341.0: the key is this song's, never the preset's)
         s.sc.keyPostFader = now.sc.keyPostFader;
+        s.sc.keyNote = now.sc.keyNote;
         return s;
     }
 }

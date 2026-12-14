@@ -48,6 +48,9 @@ namespace pr7s
             // The SC FILTER and EDGE still shape what they hear; a song's own (strip presets leave it out).
             int keyTrack = 0;
             bool keyPostFader = false;
+            // (0.342.0) A note on the key track instead of its sound (-1: its sound): each time that note plays
+            // (as written, before a drum map), the gate and compressor hear a hit as loud as its velocity.
+            int keyNote = -1;
             bool operator== (const Sidechain&) const = default;
         };
         struct Comp

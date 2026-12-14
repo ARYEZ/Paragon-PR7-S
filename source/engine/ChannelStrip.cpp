@@ -88,6 +88,8 @@ namespace pr7s
         {
             i ("scKey", sc.keyTrack);
             b ("scKeyPost", sc.keyPostFader);
+            if (sc.keyNote >= 0)
+                i ("scKeyNote", sc.keyNote);   // (0.342.0)
         }
         b ("compOn", comp.on); f ("compThreshold", comp.thresholdDb); f ("compRatio", comp.ratio); f ("compAttack", comp.attackMs);
         f ("compRelease", comp.releaseMs); b ("compAuto", comp.autoRelease); f ("compMakeUp", comp.makeUpDb);
@@ -110,7 +112,8 @@ namespace pr7s
                    b ("gateExpander", d.gate.expander), f ("gateRatio", d.gate.ratio), i ("gateAttack", d.gate.attack), f ("gateHold", d.gate.holdMs),
                    f ("gateRelease", d.gate.releaseMs), b ("gateLinear", d.gate.linear) };
         s.sc = { b ("scOn", d.sc.on), f ("scHpf", d.sc.hpf), f ("scLpf", d.sc.lpf), b ("scHighQ", d.sc.highQ), b ("scEdge", d.sc.edge), b ("scListen", d.sc.listen),
-                 juce::jmax (0, i ("scKey", 0)), b ("scKeyPost", false) };
+                 juce::jmax (0, i ("scKey", 0)), b ("scKeyPost", false),
+                 juce::jlimit (-1, 127, i ("scKeyNote", -1)) };
         s.comp = { b ("compOn", d.comp.on), f ("compThreshold", d.comp.thresholdDb), f ("compRatio", d.comp.ratio), f ("compAttack", d.comp.attackMs),
                    f ("compRelease", d.comp.releaseMs), b ("compAuto", d.comp.autoRelease), f ("compMakeUp", d.comp.makeUpDb),
                    i ("compCharacter", d.comp.character), i ("compDistortion", d.comp.distortion) };

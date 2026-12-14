@@ -365,6 +365,17 @@ namespace pr7s
             float applied = -1.0f;   // the knob's value as last set
         };
 
+        // (0.342.0) A strip keyed by a note: each time it plays, a hit (a 500 Hz tone burst as loud as its
+        // velocity, `hitSeconds` long: it passes any SC FILTER setting) for the gate and compressor to hear.
+        struct NoteKey
+        {
+            juce::AudioBuffer<float> sound;
+            int note = -1;            // the note as the key track's instrument gets it (after its drum map)
+            int left = 0;             // samples of the hit to go
+            float level = 0.0f;
+            double phase = 0.0;
+        };
+        static constexpr double hitSeconds = 0.06, hitHz = 500.0;
         struct TrackState
         {
             int id = 0;
@@ -432,6 +443,13 @@ namespace pr7s
             // it, kept each block for them (keyReady: written this block).
             bool keyPre = false, keyPost = false, keyReady = false;
             juce::AudioBuffer<float> keyPreSound, keyPostSound;
+            // (0.342.0) Its notes key another strip: the note ons of its block (sample, note as the instrument
+            // gets it, velocity), kept for them; and, keyed by another track's note, the hits made of them.
+            bool keyHits = false;
+            struct Hit { int sample = 0; int note = 0; float velocity = 0.0f; };
+            std::array<Hit, 256> hits {};
+            int numHits = 0;
+            NoteKey noteKey;
             int output = 0;                         // a group channel's id, or 0: the master
             struct SendState
             {
@@ -575,8 +593,9 @@ namespace pr7s
         AudioWorkers workers;
         int deepestChannel = 0;          // (0.60.0) the highest channel `height` (under the lock)
         int lastStage = 1;               // (0.341.0) the highest `stage` (under the lock)
+        NoteKey masterNoteKey;           // (0.342.0)
         void planStages() noexcept;      // (0.341.0) stages and key flags (under the lock; nothing allocated)
-        const float* const* keyFor (const ChannelStrip&) noexcept;   // (0.341.0) the key's channels, or none
+        const float* const* keyFor (const ChannelStrip&, NoteKey&, int numSamples) noexcept;   // (0.341.0) the key's channels, or none
         std::vector<TrackState*> wave;   // (room kept by the message thread: the audio thread never grows it)
 
         std::array<Segment, 16> segments;

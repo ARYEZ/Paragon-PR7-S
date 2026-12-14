@@ -5627,9 +5627,13 @@ namespace pr7s
         auto keyed = limited;   // (0.341.0) a key that can't be (itself, a loop, gone): none
         if (! project.canKeyFrom (busId == Engine::masterBus ? 0 : busId, keyed.sc.keyTrack))
             keyed.sc.keyTrack = 0;
+        if (const auto* key = project.findTrack (keyed.sc.keyTrack); key == nullptr || key->kind != Track::Kind::instrument)
+            keyed.sc.keyNote = -1;   // (0.342.0: a note only on an instrument track)
+        keyed.sc.keyNote = juce::jlimit (-1, 127, keyed.sc.keyNote);
         if (*target == keyed && ! undoable)
             return;
-        const auto keyChanged = target->sc.keyTrack != keyed.sc.keyTrack || target->sc.keyPostFader != keyed.sc.keyPostFader;
+        const auto keyChanged = target->sc.keyTrack != keyed.sc.keyTrack || target->sc.keyPostFader != keyed.sc.keyPostFader
+                                || target->sc.keyNote != keyed.sc.keyNote;
         const auto wasInUse = target->inUse();
         *target = keyed;
         mixOnly (! undoable && wasInUse == keyed.inUse() && ! keyChanged);   // (in or out of use: the delay changes, a full update)
