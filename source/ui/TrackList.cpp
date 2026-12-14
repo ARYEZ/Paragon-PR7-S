@@ -1048,7 +1048,13 @@ public:
                                 if (chosen == 1000)
                                     studio.setOneKey (! studio.isOneKey());
                                 else if (juce::isPositiveAndNotGreaterThan (chosen, (int) pr7s::Key::all().size()))
-                                    studio.setSongKey (pr7s::Key::all()[(size_t) chosen - 1]);
+                                {
+                                    const auto& key = pr7s::Key::all()[(size_t) chosen - 1];
+                                    if (safe->owner.onMoveSongKey)
+                                        safe->owner.onMoveSongKey (key);   // (0.338.0) the confirm page: the audio too
+                                    else
+                                        studio.setSongKey (key);
+                                }
                                 else if (juce::isPositiveAndNotGreaterThan (chosen - keyOnlyItems, (int) pr7s::Key::all().size()))
                                     studio.setSongKey (pr7s::Key::all()[(size_t) (chosen - keyOnlyItems - 1)], false);
                             });

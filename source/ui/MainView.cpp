@@ -17,6 +17,8 @@
 #include "ui/Hub.h"
 #include "ui/TempoEditor.h"
 #include "ui/TrackImportPage.h"
+#include "ui/KeyMovePage.h"
+#include "ui/ChordUi.h"
 
 #include <thread>
 
@@ -462,6 +464,17 @@ MainView::MainView (pr7s::Studio& studioToUse)
     // (0.90.0) The SECTIONS row: a block double-clicked opens the composer on it.
     trackList.onSectionsMenu = [this] { arrange.showSectionMenu (-1); };
     trackList.onBlueprints = [this] { openBlueprints(); };
+    // (0.338.0, the owner) The whole song to another key: what moves confirmed first, the audio too.
+    trackList.onMoveSongKey = [this] (const pr7s::Key& key)
+    {
+        KeyMovePage::show (*this, studio, key, [this] (const pr7s::Studio::KeyMovePlan& plan, juce::String& error)
+        {
+            studio.setProgressStage (0.0, 1.0, "Moving the song to " + ChordUi::spokenKey (plan.to));
+            const auto moved = studio.moveSongToKey (plan, error);
+            studio.endProgress();
+            return moved;
+        });
+    };
     trackList.onFindSections = [this] { findSections(); };
     trackList.onAcceptSections = [this] { acceptSections(); };
     arrange.onFindSections = [this] { findSections(); };

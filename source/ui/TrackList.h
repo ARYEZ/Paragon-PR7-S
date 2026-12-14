@@ -40,6 +40,8 @@ public:
     std::function<void()> onSignatureMenu;   // (0.45.0) the signature row's right-click (the arrangement's signature menu)
     std::function<void()> onInsertSignature;   // (0.45.0) its double-click: the Insert Signature box
     std::function<void()> onMarkerMenu;           // (0.49.0) the marker row's right-click (the arrangement's marker menu)
+    // (0.338.0) The SECTIONS row's KEY menu's "move the music" keys: MainView shows the confirm page (none: at once).
+    std::function<void (const pr7s::Key&)> onMoveSongKey;
     std::function<void()> onBlueprints;          // (0.152.0) the SECTIONS row's BLUEPRINTS key
     std::function<void()> onFindSections;        // (0.306.0) its FIND SECTIONS key
     std::function<void()> onAcceptSections;      // (0.306.0) its ACCEPT key (a draft's)

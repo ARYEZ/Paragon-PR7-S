@@ -162,6 +162,7 @@ add_executable(ParagonPR7STests
     AiPitchTests.cpp
     BreathTests.cpp
     AutoKeyTests.cpp
+    SongKeyMoveTests.cpp
     VoiceEngineTests.cpp
     TuneTests.cpp
     UpdateTests.cpp

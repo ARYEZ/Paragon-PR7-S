@@ -750,6 +750,36 @@ namespace pr7s
         // (0.320.0) moveMusic false: the key only (the chord lane's chords and every note stay as written).
         void setSongKey (const Key&, bool moveMusic = true);
         bool isOneKey() const noexcept { return project.songSections.oneKey; }
+        // (0.338.0, the owner: "convert the song from D#m to C#m ... use the oracle system to tune the audio (vocals) and
+        // also edit the midi") The whole song into another key: MIDI, chords and recipes as setSongKey moves them, and the
+        // audio too. `planSongKeyMove` says what would move: every audio track (not frozen) with clips, as vocals (ORACLE:
+        // every note of its recordings shifted, the voice kept) when its name sounds like a vocal or its recordings already
+        // have ORACLE edits, else through the time-stretcher (RUBBER BAND: a shifted copy of each recording written beside
+        // it, the clips pointed at it; the original kept). `moveSongToKey` does it all as one undo step. Audio moves by one
+        // shift for the whole song (`audioShiftFor`: a change of mode moves it to the new key's relative in its own mode,
+        // since audio can't change mode); with keys of their own on some blocks, a clip moves when it starts where the
+        // music moves. Run by the renderRunner (the stretching).
+        enum class KeyMoveWay { oracle, stretch, leave };
+        struct KeyMoveTrack
+        {
+            int trackId = 0;
+            juce::String name;
+            KeyMoveWay way = KeyMoveWay::stretch;
+            bool oracleEdits = false;    // its recordings have ORACLE edits: only ORACLE (or leave)
+            int clips = 0;               // clips that would move
+        };
+        struct KeyMovePlan
+        {
+            Key from, to;
+            int semitones = 0;           // the audio's shift
+            bool modeChange = false;
+            int midiTracks = 0, chords = 0;
+            std::vector<KeyMoveTrack> audio;
+        };
+        KeyMovePlan planSongKeyMove (const Key& to) const;
+        bool moveSongToKey (const KeyMovePlan&, juce::String& error);   // false: nothing changed (`error` why)
+        static int audioShiftFor (const Key& from, const Key& to) noexcept;
+        static bool looksLikeVocalTrack (const juce::String& name);
         void setOneKey (bool);                             // on again: every block back in the song's key
         Key getSongSectionKey (int index) const;           // the block's key (the song's in one-key songs)
         void setSongSectionKey (int index, const Key&, bool moveMusic = true);    // one-key songs: the song's key

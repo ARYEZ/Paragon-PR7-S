@@ -2,6 +2,16 @@
 
 Each version's notes appear on its GitHub Release page.
 
+## 0.338.0
+
+The whole song into another key, audio and all (the owner asked: "the song is in D#m but I want to convert the song to be in C#m or Bm").
+
+- **The SECTIONS row's KEY > Move the music to...** now asks first, on a page that says what moves: how many MIDI tracks and chords, how far the audio goes (the short way: D#m to C#m is 2 semitones down, D#m to Bm 4), and every audio track with how it moves.
+- **Vocals through ORACLE:** the notes are found if they haven't been, and every note moves by the same amount, keeping the voice, its timing, its vibrato and your hand edits. AUTO KEY follows to the new key. Tracks named like vocals (vocal, vox, voice, choir, harmony, BV...) and tracks already edited in ORACLE go this way.
+- **Other audio** (guitars, bass, loops) through the time-stretcher (RUBBER BAND), which keeps the length: a moved copy of each recording is written beside it ("<name> C# minor.wav") and the clips play it. The original recordings are kept.
+- **Each audio track's box** chooses ORACLE, the time-stretcher or DON'T MOVE IT.
+- **One undo step** puts it all back. Drum tracks, frozen tracks and tracks set to keep their own notes stay as they are, as before. A move to the relative key (D#m to F#) moves no audio: the notes are the same.
+
 ## 0.337.0
 
 The PR7-S mark made to pop, and the studio's 7S tile on every song in the Hub (the owner asked).
