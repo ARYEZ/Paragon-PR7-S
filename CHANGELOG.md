@@ -2,6 +2,10 @@
 
 Each version's notes appear on its GitHub Release page.
 
+## 0.344.0
+
+- **The MIDI editor's velocity bars look like the mixer's faders.** Each velocity is a thin stem lit in the family gradient (orange at the foot, pink at the top) with a small black cap at its value. A selected note's stem is fully lit and its cap's neon light is on; the others are dimmer with their lights off. The caps are at most 10 px wide, and the big glow of 0.340.0 is gone.
+
 ## 0.343.0
 
 - **Escape clears a Range Selection whatever has the keys.** With the MIDI editor open and last clicked, Escape went to the editor and the range (the lighter band with an orange edge, drawn with the Range tool, key 2) stayed on screen. Now the first Escape clears the range; the next one closes the editor as before.

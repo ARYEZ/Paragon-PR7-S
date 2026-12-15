@@ -3530,8 +3530,8 @@ TEST_CASE ("0.340.0: velocity bars solid under their caps, selected ones glow, t
     studio.dispatchPendingMessages();
     auto& editor = view.getKeyEditor();
     REQUIRE (editor.getPart() != nullptr);
-    CHECK (editor.velocityBarWidth (2.0) == 12.0f);
-    CHECK (editor.velocityBarWidth (0.01) == 4.0f);
+    CHECK (editor.velocityBarWidth (2.0) == 10.0f);   // (0.344.0: a fader cap, at most 10 px)
+    CHECK (editor.velocityBarWidth (0.01) == 6.0f);
 
     const auto lane = editor.getVelocityArea().reduced (0.0f, 6.0f);
     const auto y = juce::roundToInt (lane.getBottom() - lane.getHeight() * 0.3f);
@@ -3550,22 +3550,23 @@ TEST_CASE ("0.340.0: velocity bars solid under their caps, selected ones glow, t
         editor.selectNotes ({});
     }
     const auto background = pixel (x0 + 40.0f);
-    // The right part of the bar (8 px in) is filled now, as the left.
-    const auto right = pixel (x0 + 9.0f);
-    CHECK (right != background);
-    CHECK (std::abs (right.getBrightness() - pixel (x0 + 3.0f).getBrightness()) < 0.1f);
+    // (0.344.0, the owner) A thin stem as the mixer's faders: lit at its middle, the cap's edges' columns not.
+    CHECK (pixel (x0 + 5.0f) != background);
+    CHECK (pixel (x0 + 1.0f) == background);
+    CHECK (pixel (x0 + 9.0f) == background);
 
-    // A selected bar glows past its edges; an unselected one doesn't.
+    // A selected stem is brighter and has the fader's soft edge; the glow stays within 3 px of it.
     editor.selectNotes ({ 1 });
-    CHECK (pixel (x0 - 3.0f) == pixel (x0 - 30.0f));
-    CHECK (pixel (x1 - 3.0f) != pixel (x1 - 30.0f));
-    CHECK (pixel (x1 + 14.0f) != pixel (x1 + 30.0f));
+    CHECK (pixel (x1 + 5.0f).getBrightness() > pixel (x0 + 5.0f).getBrightness());
+    CHECK (pixel (x1 + 2.5f) != background);
+    CHECK (pixel (x1 - 3.0f) == pixel (x1 - 30.0f));
+    CHECK (pixel (x1 + 13.0f) == pixel (x1 + 30.0f));
 
     // The box spans the bars' full width.
     editor.selectNotes ({ 0, 1 });
     const auto box = editor.getVelocityBox();
     REQUIRE_FALSE (box.isEmpty());
-    CHECK (box.getRight() >= x1 + 12.0f);
+    CHECK (box.getRight() >= x1 + 10.0f);
 }
 
 TEST_CASE ("0.340.0: a velocity drag redraws only the stretch it changes", "[ui][editor][velocity][bars340]")

@@ -1579,7 +1579,8 @@ bool KeyEditor::keyPressed (const juce::KeyPress& key)
 //==============================================================================
 float KeyEditor::velocityBarWidth (double noteLength) const
 {
-    return juce::jmax (4.0f, juce::jmin (12.0f, (float) (noteLength * pixelsPerBeat) - 2.0f));
+    // (0.344.0) The cap's width: a small fader cap, at most 10 px (the owner: 0.340.0's bars were too wide).
+    return juce::jmax (6.0f, juce::jmin (10.0f, (float) (noteLength * pixelsPerBeat) - 2.0f));
 }
 
 juce::Rectangle<float> KeyEditor::getVelocityBox() const
@@ -3214,60 +3215,48 @@ void KeyEditor::paintVelocities (juce::Graphics& g)
     juce::Graphics::ScopedSaveState state (g);
     g.reduceClipRegion (area.getSmallestIntegerContainer());
     const auto& list = notes();
-    // (0.229.0) Only the notes in the redrawn strip (a bar is at most 12 px wide, a selected one's glow
-    // reaches 7 px further): a playhead strip drew every note in view twice.
+    // (0.229.0) Only the notes in the redrawn strip (a cap is at most 10 px wide, a lit one's glow
+    // reaches a few px further): a playhead strip drew every note in view twice.
     const auto clip = g.getClipBounds().toFloat();
     const auto fromX = juce::jmax (area.getX() - 20.0f, clip.getX() - 20.0f), toX = juce::jmin (area.getRight(), clip.getRight() + 8.0f);
-    // (0.340.0, the owner) Each bar solid under its whole cap; selected bars glow as the automation
-    // lines do (halos, the bar brighter, a pale core), drawn after the others so nothing covers a glow.
-    auto roundGlow = true;
+    // (0.344.0, the owner) Each velocity drawn as the mixer's faders are: a thin stem lit in the family
+    // gradient up the lane (orange at the foot, pink at the top) and a small black cap with its neon light
+    // at the value. A selected one's stem is fully lit with the fader's soft edge and its cap's light on;
+    // the others' stems are dimmer and their caps' light off. Selected ones are drawn last.
+    const auto travel = ParagonLookAndFeel::familyGradient ({ 0.0f, inner.getY() }, { 0.0f, inner.getBottom() });
     const auto drawBar = [&] (int i, bool isSelected)
     {
         const auto& note = list[(size_t) i];
         const auto x = xForBeat (part->start + note.start);
         if (x < fromX || x > toX)
             return;
-        const auto height = inner.getHeight() * note.velocity;
-        const auto bar = juce::Rectangle<float> (x, inner.getBottom() - height, velocityBarWidth (note.length), height);
-        const auto barColour = velocityColour (note.velocity);
-        if (! isSelected)
+        const auto capWidth = velocityBarWidth (note.length);
+        const auto centreX = x + capWidth * 0.5f;
+        const auto valueY = inner.getBottom() - inner.getHeight() * note.velocity;
+        const auto stem = juce::Rectangle<float>::leftTopRightBottom (centreX - 1.5f, valueY, centreX + 1.5f, inner.getBottom());
+        g.setGradientFill (travel);
+        if (isSelected)
         {
-            g.setColour (barColour.withAlpha (0.9f));
-            g.fillRect (bar);
-            g.setColour (barColour.brighter (0.6f));
-            g.fillRect (bar.withHeight (2.0f));
-            return;
+            g.setOpacity (0.3f);
+            g.fillRect (stem.expanded (2.5f, 0.0f));
+            g.setOpacity (1.0f);
         }
-        // (Rounded halos while few are selected; past `roundGlowMost` in the strip, plain rectangles: a rounded
-        // translucent fill costs several times a rectangle's, and Ctrl+A on a busy part drew thousands.)
-        const auto halo = [&] (float by, float alpha)
+        else
         {
-            g.setColour (barColour.withAlpha (alpha));
-            if (roundGlow)
-                g.fillRoundedRectangle (bar.expanded (by), by);
-            else
-                g.fillRect (bar.expanded (by));
-        };
-        halo (7.0f, 0.10f);
-        halo (4.0f, 0.20f);
-        halo (2.0f, 0.42f);
-        g.setColour (barColour.brighter (0.35f));
-        g.fillRect (bar);
-        g.setColour (barColour.interpolatedWith (juce::Colour (0xfff4eeea), 0.6f));
-        g.fillRect (bar.reduced (bar.getWidth() * 0.3f, 0.0f).withTrimmedTop (2.0f));
-        g.setColour (juce::Colours::white);
-        g.fillRect (bar.withHeight (2.0f));
+            g.setOpacity (0.55f);
+        }
+        g.fillRect (stem);
+        g.setOpacity (1.0f);
+        const auto cap = juce::Rectangle<float> (capWidth, 7.0f).withCentre ({ centreX, valueY });
+        g.setColour (juce::Colour (0xff0d0a0e));
+        g.fillRoundedRectangle (cap, 1.5f);
+        g.setColour (isSelected ? ParagonColours::panelEdge.brighter (0.6f) : ParagonColours::panelEdge.brighter (0.2f));
+        g.drawRoundedRectangle (cap, 1.5f, 0.8f);
+        ParagonLookAndFeel::drawNeonBar (g, cap.withSizeKeepingCentre (juce::jmax (2.0f, capWidth - 4.0f), 2.0f), isSelected);
     };
     for (int i = 0; i < (int) list.size(); ++i)
         if (! std::binary_search (selected.begin(), selected.end(), i))
             drawBar (i, false);
-    constexpr int roundGlowMost = 64;
-    int inStrip = 0;
-    for (const auto i : selected)
-        if (juce::isPositiveAndBelow (i, (int) list.size()))
-            if (const auto x = xForBeat (part->start + list[(size_t) i].start); x >= fromX && x <= toX && ++inStrip > roundGlowMost)
-                break;
-    roundGlow = inStrip <= roundGlowMost;
     for (const auto i : selected)
         if (juce::isPositiveAndBelow (i, (int) list.size()))
             drawBar (i, true);
