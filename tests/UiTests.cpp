@@ -3602,3 +3602,72 @@ TEST_CASE ("0.340.0: a velocity drag redraws only the stretch it changes", "[ui]
     CHECK (notes[1].velocity == 0.5f);
     CHECK (notes[3].velocity == 0.5f);
 }
+
+// (0.344.0) Pictures of the velocity lane in its states, for the owner: PARAGON_VELOCITY_SHOTS=<folder>.
+TEST_CASE ("Velocity lane pictures", "[.][snapshot-velocitylane]")
+{
+    const auto folder = juce::File (juce::SystemStats::getEnvironmentVariable ("PARAGON_VELOCITY_SHOTS", "/tmp/velocity"));
+    folder.createDirectory();
+    ParagonLookAndFeel lookAndFeel;
+    juce::LookAndFeel::setDefaultLookAndFeel (&lookAndFeel);
+    struct Reset { ~Reset() { juce::LookAndFeel::setDefaultLookAndFeel (nullptr); } } reset;
+    const std::pair<Finish::Type, bool> finishes[] { { Finish::Type::pearlWhite, false }, { Finish::Type::pearlBlack, false }, { Finish::Type::pearlWhiteNeon, false } };
+    const char* finishNames[] { "white", "black", "neon" };
+    for (int f = 0; f < 3; ++f)
+    {
+        Finish::set (finishes[f].first, finishes[f].second);
+        Studio studio (false);
+        MainView view (studio);
+        view.setSize (1500, 900);
+        view.setKeyEditorSize (100);
+        const auto trackId = studio.getProject().tracks[0].id;
+        Part riff { 0.0, 8.0, "Riff", {} };
+        // A riff: palm-muted sixteenths, held power chords, a pinch, a short ghost, a soft passing note.
+        const float vels[] { 0.32f, 0.36f, 0.30f, 0.38f, 0.75f, 0.34f, 0.40f, 0.36f };
+        for (int i = 0; i < 8; ++i)
+            riff.notes.push_back ({ i * 0.25, 0.22, 40, vels[i] });
+        riff.notes.push_back ({ 2.0, 1.0, 40, 0.86f });
+        riff.notes.push_back ({ 3.0, 0.5, 43, 0.78f });
+        riff.notes.push_back ({ 3.5, 0.5, 45, 0.94f });
+        riff.notes.push_back ({ 4.0, 2.0, 46, 1.0f });
+        riff.notes.push_back ({ 6.0, 0.06, 40, 0.18f });
+        riff.notes.push_back ({ 6.5, 0.25, 43, 0.55f });
+        riff.notes.push_back ({ 7.0, 1.0, 38, 0.66f });
+        studio.addPart (trackId, riff);
+        view.getArrangeView().select (trackId, 0);
+        view.openKeyEditor();
+        studio.dispatchPendingMessages();
+        auto& editor = view.getKeyEditor();
+        REQUIRE (editor.getPart() != nullptr);
+        const auto lane = editor.getVelocityArea();
+        const auto crop = juce::Rectangle<float> (editor.xForBeat (0.0) - 20.0f, lane.getY() - 200.0f,
+                                                  editor.xForBeat (8.0) - editor.xForBeat (0.0) + 40.0f, lane.getHeight() + 206.0f).toNearestInt();
+        const auto shoot = [&] (const juce::String& name)
+        {
+            juce::FileOutputStream stream { folder.getChildFile (juce::String (finishNames[f]) + "-" + name + ".png") };
+            stream.setPosition (0); stream.truncate();
+            juce::PNGImageFormat().writeImageToStream (editor.createComponentSnapshot (crop, true, 2.0f), stream);
+        };
+        editor.selectNotes ({});
+        shoot ("1-none");
+        editor.selectNotes ({ 11 });
+        shoot ("2-one");
+        editor.selectNotes ({ 8, 9, 10, 11 });
+        shoot ("3-several");
+        editor.selectAll();
+        shoot ("4-all");
+        // A drag in progress: the mouse drawing across the palm mutes.
+        editor.selectNotes ({});
+        const auto at = [&] (float px, float py)
+        {
+            return juce::MouseEvent (juce::Desktop::getInstance().getMainMouseSource(), { px, py }, {}, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f,
+                                     &editor, &editor, juce::Time::getCurrentTime(), { px, py }, juce::Time::getCurrentTime(), 1, false);
+        };
+        const auto x = editor.xForBeat (0.25) + 2.0f;
+        editor.mouseDown (at (x, lane.getCentreY()));
+        editor.mouseDrag (at (x, lane.getY() + lane.getHeight() * 0.15f));
+        shoot ("5-dragging");
+        editor.mouseUp (at (x, lane.getY() + lane.getHeight() * 0.15f));
+    }
+    Finish::set (Finish::Type::pearlWhite, false);
+}
