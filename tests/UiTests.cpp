@@ -3569,6 +3569,98 @@ TEST_CASE ("0.340.0: velocity bars solid under their caps, selected ones glow, t
     CHECK (box.getRight() >= x1 + 10.0f);
 }
 
+TEST_CASE ("0.345.0: notes together share one stem, drum stems under their diamonds, caps shrink when crowded", "[ui][editor][velocity][bars340]")
+{
+    Finish::set (Finish::Type::pearlWhite, false);
+    Studio studio (false);
+    MainView view (studio);
+    view.setSize (1500, 900);
+    view.setKeyEditorSize (100);
+    const auto trackId = studio.getProject().tracks[0].id;
+    Part part { 0.0, 8.0, "Chords", {} };
+    // A strummed chord at beat 1 (six notes 0.02 beat apart, the loudest the third), a lone note at beat 3.
+    const float vels[] { 0.5f, 0.6f, 0.9f, 0.4f, 0.3f, 0.2f };
+    for (int s = 0; s < 6; ++s)
+        part.notes.push_back ({ 1.0 + s * 0.02, 1.0, 40 + s * 5, vels[s] });
+    part.notes.push_back ({ 3.0, 1.0, 60, 0.5f });
+    studio.addPart (trackId, part);
+    view.getArrangeView().select (trackId, 0);
+    view.openKeyEditor();
+    studio.dispatchPendingMessages();
+    auto& editor = view.getKeyEditor();
+    REQUIRE (editor.getPart() != nullptr);
+    const auto lane = editor.getVelocityArea().reduced (0.0f, 6.0f);
+    const auto yOf = [&] (float v) { return juce::roundToInt (lane.getBottom() - lane.getHeight() * v); };
+    const auto image = [&] { return editor.createComponentSnapshot (editor.getLocalBounds()); };
+
+    // The strum is one stem: no second stem 2-10 px right of the first (where the old caps stacked).
+    const auto stemX = editor.velocityCentreX (1.0, 1.0);
+    {
+        const auto shot = image();
+        const auto below = yOf (0.1f);
+        const auto background = shot.getPixelAt (juce::roundToInt (stemX + 30.0f), below);
+        CHECK (shot.getPixelAt (juce::roundToInt (stemX), below) != background);
+        for (const auto dx : { 4.0f, 6.0f, 8.0f, 10.0f })
+            CHECK (shot.getPixelAt (juce::roundToInt (stemX + dx), below) == background);
+        // The stem reaches the loudest one's value; the quieter ones are ticks on it.
+        CHECK (shot.getPixelAt (juce::roundToInt (stemX), yOf (0.85f)) != background);
+        CHECK (shot.getPixelAt (juce::roundToInt (stemX + 2.0f), yOf (0.5f)) != shot.getPixelAt (juce::roundToInt (stemX + 2.0f), yOf (0.45f)));
+    }
+
+    // A drag on the stem changes the whole chord (no selection), the lone note left alone.
+    const auto at = [&] (float px, float py)
+    {
+        return juce::MouseEvent (juce::Desktop::getInstance().getMainMouseSource(), { px, py }, {}, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f,
+                                 &editor, &editor, juce::Time::getCurrentTime(), { px, py }, juce::Time::getCurrentTime(), 1, false);
+    };
+    editor.mouseDown (at (stemX, (float) yOf (0.5f)));
+    editor.mouseUp (at (stemX, (float) yOf (0.5f)));
+    for (int s = 0; s < 6; ++s)
+        CHECK (std::abs (editor.getPart()->notes[(size_t) s].velocity - 0.5f) < 0.02f);
+    CHECK (editor.getPart()->notes[6].velocity == 0.5f);
+
+    // The drum view: the stem under the diamond's centre, on its beat.
+    studio.setTrackDrumMap (trackId, "GM Map");
+    studio.setTrackDrumEditor (trackId, true);
+    studio.dispatchPendingMessages();
+    CHECK_THAT (editor.velocityCentreX (3.0, 1.0), WithinAbs (editor.xForBeat (3.0), 0.01));
+    studio.setTrackDrumEditor (trackId, false);
+    studio.dispatchPendingMessages();
+    CHECK_THAT (editor.velocityCentreX (3.0, 1.0), WithinAbs (editor.xForBeat (3.0) + editor.velocityBarWidth (1.0) * 0.5f, 0.01));
+
+    // Zoomed far out the caps don't overlap: sixteenths 4 px apart leave a gap between neighbours.
+    Part chugs { 0.0, 4.0, "Chugs", {} };
+    for (int i = 0; i < 16; ++i)
+        chugs.notes.push_back ({ i * 0.25, 0.2, 40, 0.6f });
+    studio.addPart (trackId, chugs);
+    view.getArrangeView().select (trackId, 1);
+    studio.dispatchPendingMessages();
+    for (int z = 0; z < 12 && editor.getPixelsPerBeat() > 16.0; ++z)
+        editor.zoom (false);
+    REQUIRE (editor.getPixelsPerBeat() <= 24.0);
+    const auto shot = image();
+    if (const auto out = juce::SystemStats::getEnvironmentVariable ("PARAGON_CROWD_PNG", {}); out.isNotEmpty())
+    {
+        juce::FileOutputStream stream { juce::File (out) };
+        stream.setPosition (0); stream.truncate();
+        juce::PNGImageFormat().writeImageToStream (shot, stream);
+    }
+    const auto y = yOf (0.6f);
+    const auto above = juce::Colour (0xff0b090c);   // the lane's own colour
+    // Between every two neighbours a clear pixel at the caps' height and at the stems'.
+    for (int n = 0; n < 15; ++n)
+    {
+        const auto a = editor.velocityCentreX (chugs.start + n * 0.25, 0.2), b = editor.velocityCentreX (chugs.start + (n + 1) * 0.25, 0.2);
+        for (const auto row : { y, yOf (0.3f) })
+        {
+            auto clear = false;
+            for (auto x = (int) std::floor (a) + 1; x < (int) std::floor (b); ++x)
+                clear = clear || shot.getPixelAt (x, row) == above;
+            CHECK (clear);
+        }
+    }
+}
+
 TEST_CASE ("0.340.0: a velocity drag redraws only the stretch it changes", "[ui][editor][velocity][bars340]")
 {
     Studio studio (false);

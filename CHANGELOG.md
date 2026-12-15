@@ -2,6 +2,12 @@
 
 Each version's notes appear on its GitHub Release page.
 
+## 0.345.0
+
+- **Chords, strums and drum hits on the same beat share one velocity stem.** The loudest note's cap sits on it, and each quieter note is a thin tick on the stem at its own velocity (lit when selected). A strummed chord no longer stacks six caps into a staircase. A click or drag on the stem sets the whole chord, unless some of its notes are selected (then only those).
+- **The drum editor's velocity stems stand under their diamonds**, on the beat, not a few pixels to the right.
+- **Zoomed out, the caps and stems narrow** so there's always a clear gap between neighbours; zoomed very far out each note is a 1-pixel stem with a small dot.
+
 ## 0.344.0
 
 - **The MIDI editor's velocity bars look like the mixer's faders.** Each velocity is a thin stem lit in the family gradient (orange at the foot, pink at the top) with a small black cap at its value. A selected note's stem is fully lit and its cap's neon light is on; the others are dimmer with their lights off. The caps are at most 10 px wide, and the big glow of 0.340.0 is gone.

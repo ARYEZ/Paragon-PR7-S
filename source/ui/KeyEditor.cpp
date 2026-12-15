@@ -1404,20 +1404,18 @@ void KeyEditor::setVelocities (float fromX, float toX, float y)
         return;
     const auto area = getVelocityArea().reduced (0.0f, 6.0f);
     const auto value = juce::jlimit (1.0f / 127.0f, 1.0f, (area.getBottom() - y) / area.getHeight());
-    const auto left = juce::jmin (fromX, toX) - 3.0f, right = juce::jmax (fromX, toX) + 3.0f;
+    // (0.345.0) By where each stem stands, 5 px either side: a stem's notes (a chord) all together.
+    const auto left = juce::jmin (fromX, toX) - 5.0f, right = juce::jmax (fromX, toX) + 5.0f;
 
     // The bars swept across; only the selected ones if any of those are among them.
     std::vector<int> under;
     auto anySelected = false;
-    for (int i = 0; i < (int) working.size(); ++i)
-    {
-        const auto x = xForBeat (part->start + working[(size_t) i].start);
-        if (x >= left && x <= right)
+    for (const auto& group : velocityGroups (working, part->start, left, right))
+        for (const auto i : group.members)
         {
             under.push_back (i);
             anySelected = anySelected || std::binary_search (selected.begin(), selected.end(), i);
         }
-    }
     auto lo = juce::jmin (left, lastVelocityX) - 4.0f, hi = juce::jmax (right, lastVelocityX) + 50.0f;   // (the readout beside the mouse)
     for (const auto i : under)
         if (! anySelected || std::binary_search (selected.begin(), selected.end(), i))
@@ -1583,6 +1581,43 @@ float KeyEditor::velocityBarWidth (double noteLength) const
     return juce::jmax (6.0f, juce::jmin (10.0f, (float) (noteLength * pixelsPerBeat) - 2.0f));
 }
 
+std::vector<KeyEditor::VelocityGroup> KeyEditor::velocityGroups (const std::vector<pr7s::Note>& list, double partStart, float fromX, float toX) const
+{
+    // (0.345.0) Notes starting within `velocityGroupBeats` of a group's first note (by start) join it: a
+    // strum, a chord, kick and hats. The group's stem stands where its first note's would.
+    std::vector<int> order;
+    order.reserve (list.size());
+    for (int i = 0; i < (int) list.size(); ++i)
+        order.push_back (i);
+    std::stable_sort (order.begin(), order.end(), [&] (int a, int b) { return list[(size_t) a].start < list[(size_t) b].start; });
+    std::vector<VelocityGroup> groups;
+    auto firstStart = 0.0;
+    for (const auto i : order)
+    {
+        const auto& note = list[(size_t) i];
+        if (! groups.empty() && note.start - firstStart <= velocityGroupBeats)
+        {
+            groups.back().members.push_back (i);
+            continue;
+        }
+        const auto x = velocityCentreX (partStart + note.start, note.length);
+        if (x > toX)
+            break;
+        firstStart = note.start;
+        groups.push_back ({ x, { i }, false });
+    }
+    groups.erase (std::remove_if (groups.begin(), groups.end(), [&] (const VelocityGroup& g) { return g.x < fromX; }), groups.end());
+    return groups;
+}
+
+float KeyEditor::velocityCentreX (double songBeat, double noteLength) const
+{
+    // (0.345.0) Where a note's velocity stem stands: under a drum diamond's centre (on its beat), else half
+    // a cap into the note.
+    const auto x = xForBeat (songBeat);
+    return drumViewOn && ! showDrumLengths ? x : x + velocityBarWidth (noteLength) * 0.5f;
+}
+
 juce::Rectangle<float> KeyEditor::getVelocityBox() const
 {
     const auto* part = getPart();
@@ -1595,9 +1630,10 @@ juce::Rectangle<float> KeyEditor::getVelocityBox() const
     for (const auto i : selected)
         if (juce::isPositiveAndBelow (i, (int) list.size()))
         {
-            const auto x = xForBeat (part->start + list[(size_t) i].start);
-            left = juce::jmin (left, x);
-            right = juce::jmax (right, x + velocityBarWidth (list[(size_t) i].length));
+            const auto x = velocityCentreX (part->start + list[(size_t) i].start, list[(size_t) i].length);
+            const auto half = velocityBarWidth (list[(size_t) i].length) * 0.5f;
+            left = juce::jmin (left, x - half);
+            right = juce::jmax (right, x + half);
             loudest = juce::jmax (loudest, list[(size_t) i].velocity);
         }
     if (right < left)
@@ -3224,21 +3260,38 @@ void KeyEditor::paintVelocities (juce::Graphics& g)
     // at the value. A selected one's stem is fully lit with the fader's soft edge and its cap's light on;
     // the others' stems are dimmer and their caps' light off. Selected ones are drawn last.
     const auto travel = ParagonLookAndFeel::familyGradient ({ 0.0f, inner.getY() }, { 0.0f, inner.getBottom() });
-    const auto drawBar = [&] (int i, bool isSelected)
+    // (0.345.0, the owner) Notes starting together (a chord, a strum, kick and hats) share one stem: the
+    // loudest one's cap on it, a thin tick for each of the others at its value. A group is every note
+    // starting within `velocityGroupBeats` of its first one (strums, flams). Caps shrink when the next stem is closer
+    // than a cap's width (zoomed out), down to the stem's width.
+    auto groups = velocityGroups (list, part->start, fromX - 12.0f, toX + 12.0f);
+    const auto valueYOf = [&] (int i) { return inner.getBottom() - inner.getHeight() * list[(size_t) i].velocity; };
+    const auto drawGroup = [&] (size_t gi)
     {
-        const auto& note = list[(size_t) i];
-        const auto x = xForBeat (part->start + note.start);
-        if (x < fromX || x > toX)
-            return;
-        const auto capWidth = velocityBarWidth (note.length);
-        const auto centreX = x + capWidth * 0.5f;
-        const auto valueY = inner.getBottom() - inner.getHeight() * note.velocity;
-        const auto stem = juce::Rectangle<float>::leftTopRightBottom (centreX - 1.5f, valueY, centreX + 1.5f, inner.getBottom());
+        const auto& group = groups[gi];
+        auto loudest = group.members.front();
+        for (const auto i : group.members)
+            if (list[(size_t) i].velocity > list[(size_t) loudest].velocity)
+                loudest = i;
+        auto capWidth = velocityBarWidth (list[(size_t) loudest].length);
+        const auto gapBefore = gi > 0 ? group.x - groups[gi - 1].x : 1.0e6f;
+        const auto gapAfter = gi + 1 < groups.size() ? groups[gi + 1].x - group.x : 1.0e6f;
+        // Crowded (zoomed out): the cap and the stem narrow so a clear 1.5 px stays between neighbours.
+        const auto gap = juce::jmin (gapBefore, gapAfter);
+        const auto room = gap - 1.5f;
+        // Very tight (zoomed far out): a 1 px stem on a whole pixel and a cap no wider than leaves a clear
+        // pixel each side; anything off the pixel grid blurs into the gap.
+        const auto tight = gap < 6.0f;
+        capWidth = tight ? juce::jmax (1.0f, std::floor (gap) - 2.0f) : juce::jmax (2.0f, juce::jmin (capWidth, room));
+        const auto stemHalf = tight ? 0.5f : juce::jmin (1.5f, room * 0.5f);
+        const auto centreX = tight ? std::floor (group.x) + 0.5f : group.x;
+        const auto stem = juce::Rectangle<float>::leftTopRightBottom (centreX - stemHalf, valueYOf (loudest), centreX + stemHalf, inner.getBottom());
         g.setGradientFill (travel);
-        if (isSelected)
+        if (group.anySelected)
         {
             g.setOpacity (0.3f);
-            g.fillRect (stem.expanded (2.5f, 0.0f));
+            if (! tight)
+                g.fillRect (stem.expanded (juce::jmin (2.5f, juce::jmax (0.0f, room * 0.5f - stemHalf)), 0.0f));
             g.setOpacity (1.0f);
         }
         else
@@ -3247,19 +3300,59 @@ void KeyEditor::paintVelocities (juce::Graphics& g)
         }
         g.fillRect (stem);
         g.setOpacity (1.0f);
-        const auto cap = juce::Rectangle<float> (capWidth, 7.0f).withCentre ({ centreX, valueY });
+        // The others' ticks: across the stem at their values, pearl, or the accent when selected.
+        for (const auto i : group.members)
+            if (i != loudest)
+            {
+                const auto isSelected = std::binary_search (selected.begin(), selected.end(), i);
+                const auto tick = tight ? juce::Rectangle<float> (std::floor (centreX - capWidth * 0.5f + 0.5f), std::floor (valueYOf (i)), capWidth, 1.0f)
+                                        : juce::Rectangle<float> (juce::jmax (5.0f, capWidth - 2.0f), 2.0f).withCentre ({ centreX, valueYOf (i) });
+                if (isSelected)
+                    ParagonColours::setFill (g, ParagonColours::accent, tick);
+                else
+                    g.setColour (ParagonColours::pearlWhite.withAlpha (0.55f));
+                g.fillRect (tick);
+            }
+        const auto loudSelected = std::binary_search (selected.begin(), selected.end(), loudest);
+        const auto cap = tight ? juce::Rectangle<float> (std::floor (centreX - capWidth * 0.5f + 0.5f), std::floor (valueYOf (loudest)) - 2.0f, capWidth, 4.0f)
+                               : juce::Rectangle<float> (capWidth, capWidth < 6.0f ? 5.0f : 7.0f).withCentre ({ centreX, valueYOf (loudest) });
+        if (tight)
+        {
+            // Just the cap's light: lit when selected, else a pearl dot.
+            if (loudSelected)
+                ParagonColours::setFill (g, ParagonColours::accent, cap);
+            else
+                g.setColour (ParagonColours::pearlWhite.withAlpha (0.7f));
+            g.fillRect (cap);
+            return;
+        }
         g.setColour (juce::Colour (0xff0d0a0e));
         g.fillRoundedRectangle (cap, 1.5f);
-        g.setColour (isSelected ? ParagonColours::panelEdge.brighter (0.6f) : ParagonColours::panelEdge.brighter (0.2f));
+        g.setColour (loudSelected ? ParagonColours::panelEdge.brighter (0.6f) : ParagonColours::panelEdge.brighter (0.2f));
         g.drawRoundedRectangle (cap, 1.5f, 0.8f);
-        ParagonLookAndFeel::drawNeonBar (g, cap.withSizeKeepingCentre (juce::jmax (2.0f, capWidth - 4.0f), 2.0f), isSelected);
+        if (capWidth >= 6.0f)
+            ParagonLookAndFeel::drawNeonBar (g, cap.withSizeKeepingCentre (juce::jmax (2.0f, capWidth - 4.0f), 2.0f), loudSelected);
+        else
+        {
+            // A cap too narrow for the neon light: a thin line in its place.
+            const auto light = cap.withSizeKeepingCentre (juce::jmax (1.0f, capWidth - 2.0f), 1.0f);
+            if (loudSelected)
+                ParagonColours::setFill (g, ParagonColours::accent, light);
+            else
+                g.setColour (ParagonColours::pearlWhite.withAlpha (0.45f));
+            g.fillRect (light);
+        }
     };
-    for (int i = 0; i < (int) list.size(); ++i)
-        if (! std::binary_search (selected.begin(), selected.end(), i))
-            drawBar (i, false);
-    for (const auto i : selected)
-        if (juce::isPositiveAndBelow (i, (int) list.size()))
-            drawBar (i, true);
+    // Groups with nothing selected first, then the ones holding a selected note (drawn over them).
+    for (auto& group : groups)
+        group.anySelected = std::any_of (group.members.begin(), group.members.end(),
+                                         [&] (int i) { return std::binary_search (selected.begin(), selected.end(), i); });
+    for (size_t gi = 0; gi < groups.size(); ++gi)
+        if (! groups[gi].anySelected)
+            drawGroup (gi);
+    for (size_t gi = 0; gi < groups.size(); ++gi)
+        if (groups[gi].anySelected)
+            drawGroup (gi);
     // The handles' box round the selected notes' bars (two or more).
     if (const auto box = getVelocityBox(); ! box.isEmpty())
     {

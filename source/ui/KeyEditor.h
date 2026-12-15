@@ -219,6 +219,10 @@ public:
     juce::Rectangle<float> getVelocityBox() const;   // empty: fewer than two notes selected
     // (0.340.0) A velocity bar's width: as long as its note, 4 to 12 px (solid under its cap).
     float velocityBarWidth (double noteLength) const;
+    float velocityCentreX (double songBeat, double noteLength) const;   // (0.345.0) where its stem stands
+    static constexpr double velocityGroupBeats = 0.125;                // notes starting this close share one stem
+    struct VelocityGroup { float x; std::vector<int> members; bool anySelected; };
+    std::vector<VelocityGroup> velocityGroups (const std::vector<pr7s::Note>& list, double partStart, float fromX, float toX) const;
     VelocityHandle velocityHandleAt (juce::Point<float>) const;
 
     // Controller lanes (0.25.0, the manual's Controller Display): under the notes, one or more
