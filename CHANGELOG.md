@@ -2,6 +2,10 @@
 
 Each version's notes appear on its GitHub Release page.
 
+## 0.343.0
+
+- **Escape clears a Range Selection whatever has the keys.** With the MIDI editor open and last clicked, Escape went to the editor and the range (the lighter band with an orange edge, drawn with the Range tool, key 2) stayed on screen. Now the first Escape clears the range; the next one closes the editor as before.
+
 ## 0.342.0
 
 **A note as the side-chain key** (the owner asked: the kick is C1 inside a whole drum track).

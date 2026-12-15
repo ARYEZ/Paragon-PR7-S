@@ -1616,6 +1616,16 @@ TEST_CASE ("RANGE (2): drag a range across tracks; its edges; double-click; drag
         CHECK_FALSE (arrange.hasRange());
     }
 
+    SECTION ("0.343.0: Esc clears it with the MIDI editor open and given the keys")
+    {
+        view.openKeyEditor();
+        REQUIRE (view.isKeyEditorOpen());
+        REQUIRE (arrange.hasRange());
+        CHECK (key (juce::KeyPress::escapeKey));
+        CHECK_FALSE (arrange.hasRange());
+        CHECK (view.isKeyEditorOpen());   // the next Escape closes the editor, as before
+    }
+
     SECTION ("Ctrl+X cuts it to the clipboard; Ctrl+V pastes at the playhead on the selected track down; Ctrl+D duplicates")
     {
         CHECK (press ('X', cmd));

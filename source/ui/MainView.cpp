@@ -1009,6 +1009,13 @@ bool MainView::handleKey (const juce::KeyPress& key)
         toggleInspector();
         return true;
     }
+    // Escape clears the arrangement's Range Selection first, whatever has the keys
+    // (0.343.0, the owner: with the MIDI editor open it took Escape and the range stayed).
+    if (code == juce::KeyPress::escapeKey && ! mods.isAnyModifierKeyDown() && arrange.hasRange())
+    {
+        arrange.setRange (std::nullopt);
+        return true;
+    }
     if (isKeyEditorOpen() && keysToEditor && keyEditor.keyPressed (key))
         return true;
     // Alt+R: Render in Place as last time (0.31.0, the owner's key; Read All moved to the header's R and KEYS).
