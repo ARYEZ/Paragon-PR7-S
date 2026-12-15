@@ -3671,3 +3671,118 @@ TEST_CASE ("Velocity lane pictures", "[.][snapshot-velocitylane]")
     }
     Finish::set (Finish::Type::pearlWhite, false);
 }
+
+// Dense parts in the velocity lane: PARAGON_VELOCITY_SHOTS=<folder>.
+TEST_CASE ("Velocity lane pictures, dense parts", "[.][snapshot-velocitylane]")
+{
+    const auto folder = juce::File (juce::SystemStats::getEnvironmentVariable ("PARAGON_VELOCITY_SHOTS", "/tmp/velocity"));
+    folder.createDirectory();
+    ParagonLookAndFeel lookAndFeel;
+    juce::LookAndFeel::setDefaultLookAndFeel (&lookAndFeel);
+    struct Reset { ~Reset() { juce::LookAndFeel::setDefaultLookAndFeel (nullptr); } } reset;
+    Finish::set (Finish::Type::pearlBlack, false);
+    Studio studio (false);
+    MainView view (studio);
+    view.setSize (1500, 900);
+    view.setKeyEditorSize (100);
+    const auto trackId = studio.getProject().tracks[0].id;
+    Part riff { 0.0, 16.0, "Dense", {} };
+    // Bar 1: sixteenth chugs, accents on the beats.
+    for (int i = 0; i < 16; ++i)
+        riff.notes.push_back ({ i * 0.25, 0.2, 40, i % 4 == 0 ? 0.9f : 0.35f + 0.05f * (float) (i % 3) });
+    // Bar 2: a sixteenth arpeggio up and down a chord.
+    const int arp[] { 52, 55, 59, 64, 67, 64, 59, 55 };
+    for (int i = 0; i < 16; ++i)
+        riff.notes.push_back ({ 4.0 + i * 0.25, 0.25, arp[i % 8], 0.55f + 0.3f * (float) ((i % 8) == 3) });
+    // Bar 3: strummed chords on the eighths (six notes 10 ms apart).
+    const int shape[] { 40, 47, 52, 56, 59, 64 };
+    for (int e = 0; e < 8; ++e)
+        for (int s = 0; s < 6; ++s)
+            riff.notes.push_back ({ 8.0 + e * 0.5 + s * 0.02, 0.45, shape[s], (e % 2 == 0 ? 0.85f : 0.6f) - 0.03f * (float) s });
+    // Bar 4: sixteenth triplets.
+    for (int i = 0; i < 24; ++i)
+        riff.notes.push_back ({ 12.0 + i / 6.0, 1.0 / 6.0, 52 + (i % 3) * 3, 0.45f + 0.15f * (float) (i % 3) });
+    studio.addPart (trackId, riff);
+    view.getArrangeView().select (trackId, 0);
+    view.openKeyEditor();
+    studio.dispatchPendingMessages();
+    auto& editor = view.getKeyEditor();
+    REQUIRE (editor.getPart() != nullptr);
+    const auto shoot = [&] (const juce::String& name)
+    {
+        const auto lane = editor.getVelocityArea();
+        const auto from = juce::jmax (editor.getNotesArea().getX(), editor.xForBeat (0.0) - 20.0f);
+        const auto crop = juce::Rectangle<float> (from, lane.getY() - 6.0f, juce::jmin (editor.xForBeat (16.0) + 20.0f, lane.getRight()) - from,
+                                                  lane.getHeight() + 6.0f).toNearestInt();
+        juce::FileOutputStream stream { folder.getChildFile ("dense-" + name + ".png") };
+        stream.setPosition (0); stream.truncate();
+        juce::PNGImageFormat().writeImageToStream (editor.createComponentSnapshot (crop, true, 2.0f), stream);
+    };
+    editor.fitToPart();
+    std::vector<int> bar2;
+    for (int i = 16; i < 32; ++i)
+        bar2.push_back (i);
+    for (int z = 0; z < 3; ++z)
+    {
+        editor.selectNotes ({});
+        shoot ("zoom" + juce::String (z) + "-none");
+        editor.selectNotes (bar2);
+        shoot ("zoom" + juce::String (z) + "-selected");
+        editor.zoom (false);
+        editor.zoom (false);
+        studio.dispatchPendingMessages();
+    }
+    Finish::set (Finish::Type::pearlWhite, false);
+}
+
+// The drum editor's velocity lane: PARAGON_VELOCITY_SHOTS=<folder>.
+TEST_CASE ("Velocity lane pictures: drums", "[.][snapshot-velocitylane]")
+{
+    const auto folder = juce::File (juce::SystemStats::getEnvironmentVariable ("PARAGON_VELOCITY_SHOTS", "/tmp/velocity"));
+    folder.createDirectory();
+    ParagonLookAndFeel lookAndFeel;
+    juce::LookAndFeel::setDefaultLookAndFeel (&lookAndFeel);
+    struct Reset { ~Reset() { juce::LookAndFeel::setDefaultLookAndFeel (nullptr); } } reset;
+    Finish::set (Finish::Type::pearlBlack, false);
+    Studio studio (false);
+    MainView view (studio);
+    view.setSize (1500, 900);
+    view.setKeyEditorSize (100);
+    const auto trackId = studio.getProject().tracks[0].id;
+    Part beat { 0.0, 8.0, "Beat", {} };
+    for (int i = 0; i < 32; ++i)
+    {
+        const auto b = i * 0.25;
+        beat.notes.push_back ({ b, 0.1, 42, i % 2 == 0 ? 0.8f : 0.45f });                     // hats in sixteenths
+        if (i % 8 == 0 || i % 8 == 3 || i % 8 == 6)
+            beat.notes.push_back ({ b, 0.1, 36, 0.95f });                                     // kick
+        if (i % 8 == 4)
+            beat.notes.push_back ({ b, 0.1, 38, 1.0f });                                      // snare
+        if (i % 8 == 7)
+            beat.notes.push_back ({ b, 0.1, 38, 0.25f });                                     // ghost
+    }
+    studio.addPart (trackId, beat);
+    studio.setTrackDrumMap (trackId, "GM Map");
+    studio.setTrackDrumEditor (trackId, true);
+    view.getArrangeView().select (trackId, 0);
+    view.openKeyEditor();
+    studio.dispatchPendingMessages();
+    auto& editor = view.getKeyEditor();
+    REQUIRE (editor.getPart() != nullptr);
+    editor.fitToPart();
+    const auto lane = editor.getVelocityArea();
+    const auto from = juce::jmax (editor.getNotesArea().getX(), editor.xForBeat (0.0) - 20.0f);
+    const auto crop = juce::Rectangle<float> (from, lane.getY() - 260.0f, juce::jmin (editor.xForBeat (8.0) + 20.0f, lane.getRight()) - from,
+                                              lane.getHeight() + 260.0f).toNearestInt();
+    const auto shoot = [&] (const juce::String& name)
+    {
+        juce::FileOutputStream stream { folder.getChildFile ("drums-" + name + ".png") };
+        stream.setPosition (0); stream.truncate();
+        juce::PNGImageFormat().writeImageToStream (editor.createComponentSnapshot (crop, true, 2.0f), stream);
+    };
+    editor.selectNotes ({});
+    shoot ("none");
+    editor.selectNotesOfSound (38);
+    shoot ("snares");
+    Finish::set (Finish::Type::pearlWhite, false);
+}
