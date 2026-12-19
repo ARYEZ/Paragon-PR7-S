@@ -18,6 +18,7 @@
 #include "ui/TempoEditor.h"
 #include "ui/TrackImportPage.h"
 #include "ui/KeyMovePage.h"
+#include "ui/AudioImportPage.h"
 #include "ui/ChordUi.h"
 
 #include <thread>
@@ -1892,11 +1893,25 @@ void MainView::importMidiFilesNow (const juce::Array<juce::File>& files, bool ne
 
 void MainView::importAudio (const juce::Array<juce::File>& files, int trackId, double atBeat, bool oneTrack, bool fromMediaBay)
 {
-    juce::String error;
-    // (0.333.0) From the MediaBay or the rack with LINK TEMPO on: loops placed in time with the song.
-    studio.importAudio (files, trackId, atBeat, error, oneTrack, fromMediaBay && studio.getMediaPreviewOptions().linkTempo);
-    if (error.isNotEmpty())
-        juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, "Couldn't import every file", error);
+    const auto now = [safe = juce::Component::SafePointer<MainView> (this), files, trackId, atBeat, oneTrack, fromMediaBay]
+                     (const pr7s::AudioImportOptions& options)
+    {
+        if (safe == nullptr)
+            return;
+        juce::String error;
+        // (0.333.0) From the MediaBay or the rack with LINK TEMPO on: loops placed in time with the song.
+        safe->studio.importAudio (files, trackId, atBeat, error, oneTrack,
+                                  fromMediaBay && safe->studio.getMediaPreviewOptions().linkTempo, &options);
+        if (error.isNotEmpty())
+            juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, "Couldn't import every file", error);
+    };
+    // (0.346.0) From outside the MediaBay with "ask" on: the Import Options box first (a running app only).
+    if (! fromMediaBay && studio.getAskOnAudioImport() && juce::JUCEApplicationBase::getInstance() != nullptr)
+    {
+        AudioImportPage::show (*this, studio, files, now);
+        return;
+    }
+    now (studio.getAudioImportOptions());
 }
 
 void MainView::filesDropped (const juce::StringArray& files, int x, int y)

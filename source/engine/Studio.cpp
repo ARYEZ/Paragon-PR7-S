@@ -3884,17 +3884,64 @@ namespace pr7s
         return file.hasFileExtension ("wav;wave;aif;aiff;flac;ogg;mp3");
     }
 
+    bool Studio::getAskOnAudioImport() const
+    {
+        return settings != nullptr ? settings->getBoolValue ("audioImportAsk", true) : askOnAudioImportHere;
+    }
+
+    void Studio::setAskOnAudioImport (bool ask)
+    {
+        askOnAudioImportHere = ask;
+        if (settings != nullptr)
+            settings->setValue ("audioImportAsk", ask);
+    }
+
+    AudioImportOptions Studio::getAudioImportOptions() const
+    {
+        if (settings != nullptr)
+            return AudioImportOptions::fromString (settings->getValue ("audioImportOptions"));
+        if (audioImportOptionsHere)
+            return *audioImportOptionsHere;
+        // Without a settings file (the tests): the old ways.
+        AudioImportOptions old;
+        old.convertRate = old.convertBits = old.followTempo = false;
+        return old;
+    }
+
+    void Studio::setAudioImportOptions (const AudioImportOptions& options)
+    {
+        audioImportOptionsHere = options;
+        if (settings != nullptr)
+            settings->setValue ("audioImportOptions", options.toString());
+    }
+
+    double Studio::getImportSampleRate() const
+    {
+        const auto rate = engine.getSampleRate();
+        return rate > 0.0 ? rate : 44100.0;
+    }
+
     int Studio::importAudio (const juce::Array<juce::File>& files, int trackId, double atBeat, juce::String& error, bool oneTrack,
-                             bool linkTempo)
+                             bool linkTempo, const AudioImportOptions* chosen)
     {
         SessionLog::note ("Importing " + juce::String (files.size()) + " audio file(s), the first " + files.getFirst().getFullPathName());
+        const auto options = chosen != nullptr ? *chosen : getAudioImportOptions();
+        const auto songRate = getImportSampleRate();
         auto folder = getAudioFolder();
         folder.createDirectory();
         juce::StringArray problems;
-        std::vector<Part> clips;
-        std::vector<bool> stereoClips;
-        auto stereo = false;
+        // Each clip with where it goes: side -1 a whole file, 0 / 1 a split file's left / right.
+        struct Placed { Part clip; bool stereo = false; int side = -1; int file = 0; };
+        std::vector<Placed> placed;
         auto at = juce::jmax (0.0, atBeat);
+        const auto uniqueIn = [&folder] (const juce::String& base, const juce::String& extension)
+        {
+            auto copy = folder.getChildFile (base + extension);
+            for (int n = 2; copy.exists(); ++n)
+                copy = folder.getChildFile (base + " " + juce::String (n) + extension);
+            return copy;
+        };
+        int fileIndex = 0;
         for (const auto& file : files)
         {
             std::unique_ptr<juce::AudioFormatReader> reader (formats.createReaderFor (file));
@@ -3903,78 +3950,173 @@ namespace pr7s
                 problems.add (file.getFileName() + ": not an audio file PR7-S can read (WAV, AIFF, FLAC, Ogg or MP3)");
                 continue;
             }
-            // A name of its own in the folder ("Riff.wav", "Riff 2.wav"...).
-            const auto plain = file.hasFileExtension ("wav;wave;aif;aiff");
-            const auto base = juce::File::createLegalFileName (file.getFileNameWithoutExtension());
-            const auto extension = plain ? file.getFileExtension() : juce::String (".wav");
-            auto copy = folder.getChildFile (base + extension);
-            for (int n = 2; copy.exists(); ++n)
-                copy = folder.getChildFile (base + " " + juce::String (n) + extension);
-            auto ok = false;
-            if (plain)
-                ok = file.copyFileTo (copy);
-            else if (auto stream = std::unique_ptr<juce::OutputStream> (copy.createOutputStream()))
-            {
-                juce::WavAudioFormat wav;
-                const auto channels = (int) juce::jlimit (1u, 2u, reader->numChannels);
-                if (auto writer = wav.createWriterFor (stream, juce::AudioFormatWriterOptions{}.withSampleRate (reader->sampleRate)
-                                                                                               .withNumChannels (channels)
-                                                                                               .withBitsPerSample (24)))
-                    ok = writer->writeFromAudioReader (*reader, 0, reader->lengthInSamples);
-            }
-            if (! ok)
-            {
-                copy.deleteFile();
-                problems.add (file.getFileName() + ": couldn't copy it into " + folder.getFullPathName());
-                continue;
-            }
-            if (clips.empty())
-                stereo = reader->numChannels > 1;
-            stereoClips.push_back (reader->numChannels > 1);
-            Part clip;
-            clip.name = file.getFileNameWithoutExtension();
-            clip.audioFile = copy.getFileName();
-            clip.start = at;
             const auto seconds = (double) reader->lengthInSamples / reader->sampleRate;
-            clip.length = project.tempoMap().beatAfter (at, seconds) - at;
+            const auto loop = loopInfoOf (*reader);
+            const auto keepsFormat = file.hasFileExtension ("wav;wave;aif;aiff;flac");   // (the manual: compressed ones but FLAC become WAVs)
+            const auto bits = bitsOf (*reader);
+            const auto needsRate = options.convertRate && ! juce::approximatelyEqual (reader->sampleRate, songRate);
+            const auto needsBits = options.convertBits && bits != 24;
+            const auto split = options.splitChannels && reader->numChannels >= 2;
+            const auto base = juce::File::createLegalFileName (file.getFileNameWithoutExtension());
+            const auto stereo = reader->numChannels > 1;
+
+            // Where its sound will be: names in the song's audio folder, or the file itself (external).
+            juce::StringArray names;
+            if (needsRate || needsBits || split || ! keepsFormat)
+            {
+                // Written out: read whole (two channels at most), the rate converted, as WAV.
+                const auto channels = (int) juce::jlimit (1u, 2u, reader->numChannels);
+                const auto length = (int) juce::jmin ((juce::int64) std::numeric_limits<int>::max() / 2, reader->lengthInSamples);
+                juce::AudioBuffer<float> sound (channels, length);
+                reader->read (&sound, 0, length, 0, true, channels > 1);
+                auto rate = reader->sampleRate;
+                if (needsRate)
+                {
+                    sound = convertRate (sound, rate, songRate);
+                    rate = songRate;
+                }
+                const auto outBits = needsBits || ! keepsFormat ? 24 : (bits == 32 ? 32 : bits <= 16 ? 16 : 24);
+                const auto write = [&] (const juce::File& target, const float* const* data, int numChannels)
+                {
+                    std::unique_ptr<juce::OutputStream> stream (target.createOutputStream());
+                    if (stream == nullptr)
+                        return false;
+                    auto writerOptions = juce::AudioFormatWriterOptions{}.withSampleRate (rate).withNumChannels (numChannels)
+                                                                         .withBitsPerSample (outBits);
+                    if (outBits == 32)
+                        writerOptions = writerOptions.withSampleFormat (juce::AudioFormatWriterOptions::SampleFormat::floatingPoint);
+                    auto writer = juce::WavAudioFormat().createWriterFor (stream, writerOptions);
+                    return writer != nullptr && writer->writeFromFloatArrays (data, numChannels, sound.getNumSamples());
+                };
+                auto ok = true;
+                if (split)
+                    for (int side = 0; side < 2 && ok; ++side)
+                    {
+                        const auto target = uniqueIn (splitName (base, options.nameFormat, side == 1), ".wav");
+                        const float* one[] = { sound.getReadPointer (juce::jmin (side, channels - 1)) };
+                        ok = write (target, one, 1);
+                        if (ok)
+                            names.add (target.getFileName());
+                        else
+                            target.deleteFile();
+                    }
+                else
+                {
+                    const auto target = uniqueIn (base, ".wav");
+                    ok = write (target, sound.getArrayOfReadPointers(), channels);
+                    if (ok)
+                        names.add (target.getFileName());
+                    else
+                        target.deleteFile();
+                }
+                if (! ok)
+                {
+                    for (const auto& name : names)
+                        folder.getChildFile (name).deleteFile();
+                    problems.add (file.getFileName() + ": couldn't write it into " + folder.getFullPathName());
+                    continue;
+                }
+            }
+            else if (options.copyToFolder)
+            {
+                const auto copy = uniqueIn (base, file.getFileExtension());
+                if (! file.copyFileTo (copy))
+                {
+                    copy.deleteFile();
+                    problems.add (file.getFileName() + ": couldn't copy it into " + folder.getFullPathName());
+                    continue;
+                }
+                names.add (copy.getFileName());
+            }
+            else
+                names.add (file.getFullPathName());   // (external: the clip plays the file where it is)
+
+            // Its length in the song: as recorded, or (a loop that follows the song) its beats, warped.
+            double beats = 0.0;
             if (linkTempo)
-                if (const auto beats = importedLoopBeats (file, seconds); beats > 0.0)
+                beats = importedLoopBeats (file, seconds);
+            else if (options.followTempo)
+            {
+                beats = loop.beats;
+                if (beats <= 0.0 && options.guessTempo)
+                    beats = importedLoopBeats (file, seconds);
+            }
+            for (int i = 0; i < names.size(); ++i)
+            {
+                Placed p;
+                p.clip.name = split ? splitName (file.getFileNameWithoutExtension(), options.nameFormat, i == 1)
+                                    : file.getFileNameWithoutExtension();
+                p.clip.audioFile = names[i];
+                p.clip.start = at;
+                p.clip.length = project.tempoMap().beatAfter (at, seconds) - at;
+                if (beats > 0.0)
                 {
                     // Warped to the song: the loop's beats over its whole length, whatever the song's tempo.
-                    clip.length = beats;
-                    clip.warp = { { 0.0, 0.0 }, { beats, seconds } };
-                    clip.stretchMode = getDefaultStretchMode();
+                    p.clip.length = beats;
+                    p.clip.warp = { { 0.0, 0.0 }, { beats, seconds } };
+                    p.clip.stretchMode = getDefaultStretchMode();
                 }
-            if (oneTrack)
-                at += clip.length;   // (else they all start at atBeat, each on its own track)
-            clips.push_back (clip);
+                p.stereo = ! split && stereo;
+                p.side = split ? i : -1;
+                p.file = fileIndex;
+                placed.push_back (p);
+            }
+            if (oneTrack && ! placed.empty())
+                at += placed.back().clip.length;   // (else they all start at atBeat, each on its own track)
+            ++fileIndex;
         }
         error = problems.joinIntoString ("\n");
-        if (clips.empty())
+        if (placed.empty())
             return 0;
-        const auto* target = project.findTrack (trackId);
-        if (target == nullptr || ! target->isAudio() || target->frozen)   // (a frozen track takes no new clips: a new track does)
-            trackId = addAudioTrack (stereo);
-        if (oneTrack)
+
+        int first = 0;
+        const auto put = [this] (int id, const Part& clip)
         {
-            if (auto* track = project.findTrack (trackId))
-                for (auto& clip : clips)
-                    track->parts.push_back (clip);
-        }
-        else
+            if (auto* track = project.findTrack (id))
+                track->parts.push_back (clip);
+        };
+        // Whole files: onto `trackId` when it's a live audio track, else a new one.
+        auto wholeTrack = 0;
+        auto wholeUsed = 0;
+        std::map<int, int> splitTracks;   // oneTrack: side -> track; else file x 2 + side -> track
+        for (const auto& p : placed)
         {
-            // A track each, named after its file.
-            for (size_t i = 0; i < clips.size(); ++i)
+            int id = 0;
+            if (p.side < 0)
             {
-                const auto id = i == 0 ? trackId : addAudioTrack (stereoClips[i]);
-                if (i > 0)
-                    renameTrack (id, clips[i].name);
-                if (auto* track = project.findTrack (id))
-                    track->parts.push_back (clips[i]);
+                if (wholeUsed == 0)
+                {
+                    const auto* target = project.findTrack (trackId);
+                    wholeTrack = target != nullptr && target->isAudio() && ! target->frozen ? trackId : addAudioTrack (p.stereo);
+                    id = wholeTrack;
+                }
+                else if (oneTrack)
+                    id = wholeTrack;
+                else
+                {
+                    id = addAudioTrack (p.stereo);   // (a track each, named after its file)
+                    renameTrack (id, p.clip.name);
+                }
+                ++wholeUsed;
             }
+            else
+            {
+                const auto key = oneTrack ? p.side : p.file * 2 + p.side;
+                if (auto found = splitTracks.find (key); found != splitTracks.end())
+                    id = found->second;
+                else
+                {
+                    id = addAudioTrack (false);
+                    renameTrack (id, p.clip.name);
+                    splitTracks[key] = id;
+                }
+            }
+            put (id, p.clip);
+            if (first == 0)
+                first = id;
         }
         changed();
-        return trackId;
+        return first;
     }
 
     double Studio::AudioData::seconds() const noexcept

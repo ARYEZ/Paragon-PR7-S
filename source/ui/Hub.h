@@ -138,6 +138,7 @@ private:
     juce::Label autoSaveTitle, autoSaveNote;
     juce::ComboBox autoSaveBox, keepBox;
     juce::TextButton showBackups { "SHOW BACKUPS" };
+    juce::TextButton audioImportKey { "AUDIO IMPORT SETTINGS..." };   // (0.346.0) the Import Options box's settings
     // (0.94.0, the owner's) Section types: ask before a built section is built again for a new type (off).
     juce::ToggleButton askTypeChange { "Ask before changing a built section's type" };
     static constexpr int autoSaveChoices[] = { 0, 1, 2, 5, 10, 15, 30 };

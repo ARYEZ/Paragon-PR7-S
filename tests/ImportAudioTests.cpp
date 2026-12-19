@@ -87,8 +87,8 @@ TEST_CASE ("Audio file import: WAV, AIFF, FLAC, Ogg and MP3 copied into the song
         CHECK (parts[0].start == 2.0);
         CHECK_THAT (parts[1].start, WithinAbs (2.0 + 1.0 / spb, 1.0e-6));
         CHECK_THAT (parts[2].start, WithinAbs (2.0 + 2.5 / spb, 1.0e-6));
-        // The compressed ones were written as WAVs in the folder.
-        CHECK (parts[1].audioFile.endsWithIgnoreCase (".wav"));
+        // The compressed ones were written as WAVs in the folder (0.346.0: but FLAC, kept as it is, as the manual says).
+        CHECK (parts[1].audioFile.endsWithIgnoreCase (".flac"));
         CHECK (parts[2].audioFile.endsWithIgnoreCase (".wav"));
         CHECK (parts[0].audioFile.endsWithIgnoreCase (".aif"));
         for (const auto& part : parts)

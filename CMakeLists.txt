@@ -5,7 +5,7 @@ cmake_minimum_required(VERSION 3.24)
 set(CMAKE_OSX_DEPLOYMENT_TARGET "11.0" CACHE STRING "Minimum macOS version")
 set(CMAKE_OSX_ARCHITECTURES "arm64;x86_64" CACHE STRING "macOS architectures")
 
-project(ParagonPR7S VERSION 0.345.0 LANGUAGES C CXX)
+project(ParagonPR7S VERSION 0.346.0 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -96,6 +96,7 @@ add_library(PR7SCore STATIC
     source/engine/Takes.cpp
     source/engine/Instruments.cpp
     source/engine/MediaBay.cpp
+    source/engine/AudioImport.cpp
     source/engine/ParagonSynth.cpp
     source/engine/TuneEffect.cpp
     source/engine/snaptune/AutoTuneEngine.cpp
@@ -163,6 +164,7 @@ add_library(PR7SCore STATIC
     source/ui/ChordEventEditor.cpp
     source/ui/LinkGroupPage.cpp
     source/ui/AutoFadesPage.cpp
+    source/ui/AudioImportPage.cpp
     source/ui/TrackImportPage.cpp
     source/ui/KeyMovePage.cpp
     source/ui/PluginsPage.cpp

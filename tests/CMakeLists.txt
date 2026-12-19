@@ -24,6 +24,7 @@ add_executable(ParagonPR7STests
     HubTests.cpp
     EditTests.cpp
     ImportAudioTests.cpp
+    AudioImportOptionsTests.cpp
     DeviceTests.cpp
     ReviewTests.cpp
     ChordPadTests.cpp

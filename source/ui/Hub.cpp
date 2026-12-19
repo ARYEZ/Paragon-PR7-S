@@ -1,4 +1,5 @@
 #include "Hub.h"
+#include "ui/AudioImportPage.h"
 #include "ui/InstrumentsPage.h"
 #include "ui/TrackTypeColours.h"
 #include "ui/ComposerTracksPage.h"
@@ -232,6 +233,10 @@ Hub::Hub (pr7s::Studio& s) : studio (s)
         folder.startAsProcess();
     };
     addAndMakeVisible (showBackups);
+    audioImportKey.setTooltip ("How audio files from outside the MediaBay go in: copied, converted to the song's sample rate "
+                               "and bit depth, split, loops fitted to the song's tempo; and whether to ask on every import");
+    audioImportKey.onClick = [this] { AudioImportPage::showSettings (*this, studio); };
+    addAndMakeVisible (audioImportKey);
     autoSaveNote.setText ("Backups are copies: your song's own file changes only when you SAVE. They go into a Backups folder beside "
                           "the song (Documents/Paragon PR7-S/Backups for a song not saved yet), only while there are unsaved changes, "
                           "never while recording. To go back to one: OPEN it, then SAVE AS.", juce::dontSendNotification);
@@ -855,7 +860,7 @@ void Hub::resized()
                                                                          &addLocation, &removeLocation, &locationsBox, &dropLabel, &dropStrength,
                                                                          &humanizeTitle, &humanizeKeyLabel, &humanizeSetKey, &humanizeClearKey,
                                                                          &humanizeAmountLabel, &humanizeAmount, &humanizeLayers, &humanizeNote,
-                                                                         &autoSaveTitle, &autoSaveBox, &keepBox, &showBackups, &autoSaveNote, &askTypeChange,
+                                                                         &autoSaveTitle, &autoSaveBox, &keepBox, &showBackups, &audioImportKey, &autoSaveNote, &askTypeChange,
                                                                          &drumMapLabel, &drumMapBox, &templateLabel, &templateBox, &saveTemplate,
                                                                          &useDefault, &locationLabel, &chooseLocation, &folderName })
             c->setVisible (false);
@@ -870,7 +875,7 @@ void Hub::resized()
     for (auto* c : std::initializer_list<juce::Component*> { &showPaths, &showLocation, &atStart, &autoUpdates, &addLocation, &removeLocation, &locationsBox, &dropLabel, &dropStrength,
                                                                      &humanizeTitle, &humanizeKeyLabel, &humanizeSetKey, &humanizeClearKey,
                                                                      &humanizeAmountLabel, &humanizeAmount, &humanizeLayers, &humanizeNote,
-                                                                     &autoSaveTitle, &autoSaveBox, &keepBox, &showBackups, &autoSaveNote, &askTypeChange,
+                                                                     &autoSaveTitle, &autoSaveBox, &keepBox, &showBackups, &audioImportKey, &autoSaveNote, &askTypeChange,
                                                                      &drumMapLabel, &drumMapBox, &templateLabel, &templateBox, &saveTemplate })
         c->setVisible (settingsPage);
     for (auto* c : std::initializer_list<juce::Component*> { &useDefault, &locationLabel, &chooseLocation, &folderName })
@@ -954,6 +959,8 @@ void Hub::resized()
             autoSaveNote.setBounds (column.removeFromTop (70));
             column.removeFromTop (4);
             askTypeChange.setBounds (column.removeFromTop (28));
+            column.removeFromTop (8);
+            audioImportKey.setBounds (column.removeFromTop (28).withWidth (juce::jmin (260, column.getWidth())));
         }
         for (auto* t : { &showPaths, &showLocation, &atStart, &autoUpdates })
         {

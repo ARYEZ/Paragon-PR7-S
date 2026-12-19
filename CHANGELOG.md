@@ -2,6 +2,18 @@
 
 Each version's notes appear on its GitHub Release page.
 
+## 0.346.0
+
+- **Import Options for audio files from outside the MediaBay** (the IMPORT button, or files dragged in from your computer). A box opens on each import, as in the other DAW's manual (Import Options dialog, On Import Audio Files):
+  - **COPY THE FILE INTO THE SONG'S AUDIO FOLDER** (on), or the clip plays the file where it is.
+  - **CONVERT TO THE SONG'S SAMPLE RATE** and **CONVERT TO THE SONG'S BIT DEPTH (24-BIT)** (both on): a 48 kHz vocal in a 44.1 kHz song is written as a 44.1 kHz, 24-bit copy, same pitch and length (a 32-tap-a-side Kaiser-windowed sinc). A file already at the song's settings is copied as it is.
+  - **SPLIT CHANNELS**: a stereo file becomes a mono file and a mono track per side, named by NAMES (-L/-R, _L/_R, ...).
+  - **A LOOP WITH ITS TEMPO INSIDE FOLLOWS THE SONG'S TEMPO** (on): a WAV with ACID tempo or an Apple-loop AIFF is fitted to the song, warped, as the other DAW's Musical Mode is turned on for ACID loops. A vocal or sample with no tempo inside keeps its own speed, as there. **ALSO LOOPS WITH A TEMPO IN THEIR NAME, OR FOUND BY LISTENING** (ours, off) widens it.
+  - **DON'T ASK AGAIN**: the choices are used from then on without the box.
+- **HUB SETTINGS > AUDIO IMPORT SETTINGS...**: the same choices, and OPEN THIS BOX ON EVERY IMPORT (the off switch for asking).
+- FLAC files are copied as FLAC (only MP3 and Ogg are written out as WAVs), as the manual says.
+- The MediaBay's imports use the same settings (without the box) and LINK TEMPO as before.
+
 ## 0.345.0
 
 - **Chords, strums and drum hits on the same beat share one velocity stem.** The loudest note's cap sits on it, and each quieter note is a thin tick on the stem at its own velocity (lit when selected). A strummed chord no longer stacks six caps into a staircase. A click or drag on the stem sets the whole chord, unless some of its notes are selected (then only those).

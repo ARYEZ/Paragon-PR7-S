@@ -39,6 +39,7 @@
 #include "Blueprints.h"
 #include "OptionFeel.h"
 #include "Mp3Writer.h"
+#include "AudioImport.h"
 #include "StripPresets.h"
 #include "StemSeparator.h"
 
@@ -1885,8 +1886,18 @@ namespace pr7s
         // `oneTrack` (the manual's Import Files on One Track): one after another on
         // the track; else each file on a track of its own, all at `atBeat` (the
         // first on `trackId` if that's an audio track). Returns the (first) track.
+        // (0.346.0) `options`: how each file goes in (AudioImport.h: copied or referenced, converted to the
+        // song's sample rate and 24-bit, split into mono sides, a loop with its tempo inside following the
+        // song); none: the saved choices (getAudioImportOptions).
         int importAudio (const juce::Array<juce::File>&, int trackId, double atBeat, juce::String& error, bool oneTrack = true,
-                         bool linkTempo = false);
+                         bool linkTempo = false, const AudioImportOptions* options = nullptr);
+        // (0.346.0) The other DAW's On Import Audio Files: the box on every import (ask), else the settings.
+        // Without a settings file: the old ways (copied as it is, not converted, nothing fitted), never asked.
+        bool getAskOnAudioImport() const;
+        void setAskOnAudioImport (bool);
+        AudioImportOptions getAudioImportOptions() const;
+        void setAudioImportOptions (const AudioImportOptions&);
+        double getImportSampleRate() const;   // the song's sample rate (the engine's, else 44.1 kHz)
         // (0.333.0, the owner: LINK TEMPO changed only the preview, the loop put in the song played at its own tempo)
         // With linkTempo, a loop whose tempo is known (the MediaBay's, its name's, or heard: as LINK TEMPO's preview)
         // is placed warped to the song: as many beats as it holds, its two ends pinned (warp markers).
@@ -2342,6 +2353,8 @@ namespace pr7s
         void placeTakes (Track&, std::vector<Part> takes, double from, double to, bool replace, int lane = -1);
         void buildRecordingControllers (std::vector<Controller>&, double partStart) const;   // (0.25.0: each kind's last pass in a cycle)
         bool newControllersRamp = true;   // (without a settings file)
+        bool askOnAudioImportHere = false;   // (0.346.0; without a settings file)
+        std::optional<AudioImportOptions> audioImportOptionsHere;
         int defaultStretchModeHere = 0;   // (0.187.0; without a settings file)
         juce::File drumMapFolderOverride;
         juce::String defaultDrumMapHere;   // (0.77.3: without a settings file)
