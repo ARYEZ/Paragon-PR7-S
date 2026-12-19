@@ -3908,8 +3908,10 @@ namespace pr7s
         return old;
     }
 
-    void Studio::setAudioImportOptions (const AudioImportOptions& options)
+    void Studio::setAudioImportOptions (const AudioImportOptions& chosen)
     {
+        auto options = chosen;
+        options.fileBpm = 0.0;   // (one import's: not kept)
         audioImportOptionsHere = options;
         if (settings != nullptr)
             settings->setValue ("audioImportOptions", options.toString());
@@ -4033,7 +4035,9 @@ namespace pr7s
 
             // Its length in the song: as recorded, or (a loop that follows the song) its beats, warped.
             double beats = 0.0;
-            if (linkTempo)
+            if (options.fileBpm >= 20.0 && options.fileBpm <= 400.0)
+                beats = seconds * options.fileBpm / 60.0;   // (0.347.0) the tempo typed for it: exactly
+            else if (linkTempo)
                 beats = importedLoopBeats (file, seconds);
             else if (options.followTempo)
             {

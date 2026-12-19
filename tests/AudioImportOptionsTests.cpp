@@ -269,13 +269,70 @@ TEST_CASE ("0.346.0 picture: the Import Options box", "[.][snapshot-audioimport]
     acid.set (juce::WavAudioFormat::acidBeats, "8");
     const auto loop = writeTone (from.getChildFile ("Drum Loop 120.wav"), 48000.0, 2, 4.0, 220.0, 24, acid);
     const auto vocal = writeTone (from.getChildFile ("Lead Vocal.wav"), 48000.0, 1, 1.0, 440.0, 16);
-    AudioImportPage page (studio, { vocal, loop }, juce::SystemStats::getEnvironmentVariable ("PARAGON_SNAPSHOT_AUDIOIMPORT", {}) == "settings");
+    const auto which = juce::SystemStats::getEnvironmentVariable ("PARAGON_SNAPSHOT_AUDIOIMPORT", {});
+    const auto files = which == "tempo" ? juce::Array<juce::File> { vocal } : juce::Array<juce::File> { vocal, loop };
+    AudioImportPage page (studio, files, which == "settings");
     page.setOptions ({});   // (as the studio starts: copied, converted, loops fitted)
+    if (which == "tempo")
+        page.setFileTempo (130.0);
     const auto image = page.createComponentSnapshot (page.getLocalBounds(), true, 2.0f);
     const auto out = juce::File (juce::SystemStats::getEnvironmentVariable ("PARAGON_SNAPSHOT", "audioimport.png"));
     out.deleteFile();
     juce::FileOutputStream stream (out);
     juce::PNGImageFormat().writeImageToStream (image, stream);
     juce::LookAndFeel::setDefaultLookAndFeel (nullptr);
+    from.deleteRecursively();
+}
+
+TEST_CASE ("0.347.0: THIS FILE'S TEMPO fits a vocal recorded at 130 to a song at 120, pitch kept", "[audioimport][import][audio]")
+{
+    Studio studio (false);
+    const auto songRate = studio.getImportSampleRate();
+    const auto from = juce::File::createTempFile ("pr7s-import347");
+    from.createDirectory();
+    // Eight bars of 4/4 at 130 BPM: 32 beats in 14.77 s, no tempo inside the file.
+    const auto seconds = 32.0 * 60.0 / 130.0;
+    const auto vocal = writeTone (from.getChildFile ("Lead Vocal.wav"), songRate, 1, seconds, 440.0, 24);
+    studio.setTempo (120.0);
+
+    AudioImportOptions o;
+    juce::String error;
+    SECTION ("Typed: 32 beats long in the song, warped from its whole recording")
+    {
+        o.fileBpm = 130.0;
+        const auto track = studio.importAudio ({ vocal }, 0, 0.0, error, true, false, &o);
+        REQUIRE (track != 0);
+        const auto& clip = studio.getProject().findTrack (track)->parts.at (0);
+        CHECK (clip.isWarped());
+        CHECK_THAT (clip.length, WithinAbs (32.0, 1.0e-4));
+        REQUIRE (clip.warp.size() == 2);
+        CHECK_THAT (clip.warp.back().seconds, WithinAbs (seconds, 1.0e-3));
+        // At 120 it now lasts 16 s: the same eight bars as the song.
+        CHECK_THAT (studio.getProject().tempoMap().secondsAt (clip.end()), WithinAbs (16.0, 1.0e-4));
+        // What it plays is the same note (the stretcher keeps the pitch).
+        if (const auto sound = studio.getWarpedSound (clip, studio.getProject().tempoMap()))
+            CHECK_THAT (frequencyOf (*sound, studio.getAudio (clip.audioFile)->sampleRate), WithinAbs (440.0, 3.0));
+    }
+    SECTION ("Empty: as recorded, at its own speed")
+    {
+        const auto track = studio.importAudio ({ vocal }, 0, 0.0, error, true, false, &o);
+        const auto& clip = studio.getProject().findTrack (track)->parts.at (0);
+        CHECK (! clip.isWarped());
+        CHECK_THAT (studio.getProject().tempoMap().secondsAt (clip.end()), WithinAbs (seconds, 1.0e-3));
+    }
+    SECTION ("The box reads it, and the tempo is never kept for the next import")
+    {
+        AudioImportPage page (studio, { vocal });
+        CHECK (page.tempoBox.isVisible());
+        CHECK (page.getOptions().fileBpm == 0.0);
+        page.setFileTempo (130.0);
+        CHECK (page.getOptions().fileBpm == 130.0);
+        page.accept();
+        CHECK (studio.getAudioImportOptions().fileBpm == 0.0);
+        page.setFileTempo (5.0);   // (not a tempo: as recorded)
+        CHECK (page.getOptions().fileBpm == 0.0);
+        AudioImportPage settings (studio, {}, true);
+        CHECK (! settings.tempoBox.isVisible());
+    }
     from.deleteRecursively();
 }

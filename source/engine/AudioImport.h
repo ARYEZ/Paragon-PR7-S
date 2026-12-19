@@ -32,6 +32,9 @@ namespace pr7s
         int nameFormat = 0;              // splitChannels' names: see splitNameFormats()
         bool followTempo = true;         // a loop with its tempo inside (ACID, Apple loop) follows the song
         bool guessTempo = false;         // (ours) also a tempo from the name, or by listening
+        // (0.347.0) The tempo these files were recorded at, typed for this import only (never saved):
+        // 20-400 fits each file to the song from it, whatever it says inside; 0 none.
+        double fileBpm = 0.0;
         bool operator== (const AudioImportOptions&) const = default;
 
         juce::String toString() const;

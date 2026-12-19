@@ -35,6 +35,9 @@ public:
                        guessKey { "ALSO LOOPS WITH A TEMPO IN THEIR NAME, OR FOUND BY LISTENING" },
                        askKey { "DON'T ASK AGAIN" };
     juce::ComboBox nameBox;
+    // (0.347.0) THIS FILE'S TEMPO: typed BPM fits the file(s) to the song from it (empty: as recorded).
+    juce::TextEditor tempoBox;
+    void setFileTempo (double bpm);   // (tests)
     juce::TextButton okKey { "IMPORT" }, cancelKey { "CANCEL" };
 
 private:
@@ -42,4 +45,5 @@ private:
     pr7s::Studio& studio;
     const bool settingsMode;
     juce::String info;   // what the files are, against the song
+    int fileCount = 0;
 };

@@ -29,6 +29,14 @@ AudioImportPage::AudioImportPage (pr7s::Studio& s, const juce::Array<juce::File>
     for (int i = 0; i < pr7s::splitNameFormats().size(); ++i)
         nameBox.addItem (pr7s::splitNameFormats()[i], i + 1);
     addAndMakeVisible (nameBox);
+    fileCount = files.size();
+    tempoBox.setInputRestrictions (6, "0123456789.");
+    tempoBox.setTextToShowWhenEmpty ("AS RECORDED", ParagonColours::textDim);
+    tempoBox.setJustification (juce::Justification::centredLeft);
+    tempoBox.setTooltip ("The tempo the file was recorded at. Typed, it's stretched to the song's tempo "
+                         "(pitch kept); empty, it keeps its own speed");
+    tempoBox.setVisible (! settingsMode);
+    addChildComponent (tempoBox);
     for (auto* box : { &splitKey, &followKey })
         box->onClick = [this] { refreshEnabled(); };
 
@@ -85,7 +93,7 @@ AudioImportPage::AudioImportPage (pr7s::Studio& s, const juce::Array<juce::File>
             onClose();
     };
     cancelKey.onClick = [this] { if (onClose) onClose(); };
-    setSize (620, 400 + 18 * juce::jmin (5, juce::jmax (1, files.size())));
+    setSize (620, 400 + (settingsMode ? 0 : 40) + 18 * juce::jmin (5, juce::jmax (1, files.size())));
 }
 
 void AudioImportPage::refreshEnabled()
@@ -104,7 +112,15 @@ pr7s::AudioImportOptions AudioImportPage::getOptions() const
     o.nameFormat = juce::jmax (0, nameBox.getSelectedId() - 1);
     o.followTempo = followKey.getToggleState();
     o.guessTempo = guessKey.getToggleState();
+    const auto bpm = tempoBox.getText().getDoubleValue();
+    o.fileBpm = tempoBox.isVisible() && bpm >= 20.0 && bpm <= 400.0 ? bpm : 0.0;
     return o;
+}
+
+void AudioImportPage::setFileTempo (double bpm)
+{
+    tempoBox.setText (bpm > 0.0 ? juce::String (bpm, 2).trimCharactersAtEnd ("0").trimCharactersAtEnd (".") : juce::String(),
+                      juce::dontSendNotification);
 }
 
 void AudioImportPage::setOptions (const pr7s::AudioImportOptions& o)
@@ -148,7 +164,9 @@ void AudioImportPage::paint (juce::Graphics& g)
         g.drawText (text, x, y, w, 16, juce::Justification::centredLeft, false);
     };
     heading ("THE FILE", copyKey.getY() - 20, 18, getWidth() - 36);
-    heading ("TEMPO: A VOCAL OR SAMPLE KEEPS ITS OWN SPEED; ONLY LOOPS FOLLOW THE SONG", followKey.getY() - 20, 18, getWidth() - 36);
+    heading ("TEMPO: A VOCAL OR SAMPLE KEEPS ITS OWN SPEED UNLESS YOU TYPE ITS TEMPO BELOW", followKey.getY() - 20, 18, getWidth() - 36);
+    if (tempoBox.isVisible())
+        heading (fileCount > 1 ? "THESE FILES' TEMPO (BPM)" : "THIS FILE'S TEMPO (BPM)", tempoBox.getY() + 6, 50, 230);
     if (nameBox.isVisible())
         heading ("NAMES", nameBox.getY(), nameBox.getX() - 70, 64);
 }
@@ -166,6 +184,12 @@ void AudioImportPage::resized()
     area.removeFromTop (28);
     followKey.setBounds (area.removeFromTop (28));
     guessKey.setBounds (area.removeFromTop (28));
+    if (! settingsMode)
+    {
+        area.removeFromTop (8);
+        tempoBox.setBounds (area.removeFromTop (28).withTrimmedLeft (270).withWidth (120));
+        area.removeFromTop (4);
+    }
     area.removeFromTop (10);
     askKey.setBounds (area.removeFromTop (28));
     auto keys = area.removeFromBottom (52).withSizeKeepingCentre (area.getWidth(), 32);

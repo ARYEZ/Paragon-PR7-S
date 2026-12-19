@@ -2,6 +2,14 @@
 
 Each version's notes appear on its GitHub Release page.
 
+## 0.347.0
+
+THIS FILE'S TEMPO in the Import Options (you asked: a vocal recorded at 130 BPM brought into a song at 120).
+
+- **Type the tempo a vocal or sample was recorded at** in the new THIS FILE'S TEMPO box (THESE FILES' TEMPO for several). The file is fitted to the song's tempo as it comes in: a vocal sung to a 130 BPM click lasts exactly as many bars in your 120 BPM song as it did at 130, its pitch and voice kept. It's done with warp markers, so the recording itself isn't changed and the clip's Time Stretch Algorithm (VOICE or RUBBER BAND for vocals) can be chosen afterwards.
+- **Left empty, nothing changes:** a vocal or sample keeps its own speed, as before (and as the other DAW does). Loops with a tempo saved inside still follow the song by themselves.
+- The tempo is for that import only: it's never kept for the next one, and AUDIO IMPORT SETTINGS doesn't show it.
+
 ## 0.346.0
 
 - **Import Options for audio files from outside the MediaBay** (the IMPORT button, or files dragged in from your computer). A box opens on each import, as in the other DAW's manual (Import Options dialog, On Import Audio Files):
