@@ -10,6 +10,7 @@
 #include "ui/MediaRack.h"
 #include "ui/KeyCommands.h"
 #include "ui/ProgressBox.h"
+#include "engine/Updates.h"
 #include <juce_audio_utils/juce_audio_utils.h>
 #include <array>
 
@@ -178,6 +179,12 @@ public:
     void openSong (const juce::File&);
     // (0.71.0) The box listing what a song opened without, with REMOVE THEM / KEEP THEM.
     void reportMissing (const juce::String& problems);
+    // (0.348.0, the owner asked) FIND THEM: a folder chosen, the missing recordings looked for in it and every
+    // folder inside it (on a thread of its own; a box with CANCEL meanwhile), then what was found and what wasn't.
+    void findMissingRecordings();
+    void searchForMissing (const juce::File& folder);
+    void showFoundRecordings (const pr7s::Studio::FoundRecordings&);
+    bool isSearchingForMissing() const noexcept { return missingSearch != nullptr; }
     // (0.71.0, the owner's) The docked zone's height when not dragged: the master and this many tracks above it.
     static constexpr int defaultTracksShown = 5;
     int arrangeHeightForTracks (int count) const;
@@ -456,6 +463,8 @@ private:
     std::unique_ptr<Windows::Settings> settingsWindow;
     std::unique_ptr<Windows::Plugins> pluginsWindow;
     std::unique_ptr<juce::FileChooser> chooser;
+    std::unique_ptr<paragon::updates::Job<pr7s::Studio::FoundFiles>> missingSearch;   // (0.348.0)
+    juce::Component::SafePointer<juce::AlertWindow> missingSearchBox;
     juce::Component::SafePointer<Windows::ExportPage> exportPage;
     juce::Component::SafePointer<Windows::RenderPage> renderPage;
     void render (const std::vector<pr7s::Studio::RenderSource>&, const pr7s::Studio::RenderOptions&);

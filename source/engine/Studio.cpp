@@ -11264,6 +11264,156 @@ namespace pr7s
         return made;
     }
 
+
+    namespace
+    {
+        juce::String fileNameOfRecording (const juce::String& name)
+        {
+            return name.fromLastOccurrenceOf ("/", false, false).fromLastOccurrenceOf ("\\", false, false);
+        }
+        juce::String folderNameOfRecording (const juce::String& name)
+        {
+            const auto unix = name.replaceCharacter ('\\', '/');
+            return unix.upToLastOccurrenceOf ("/", false, false).fromLastOccurrenceOf ("/", false, false);
+        }
+        bool isAbsoluteRecording (const juce::String& name)
+        {
+            return juce::File::isAbsolutePath (name) || name.startsWithChar ('/') || name.startsWithChar ('\\')
+                || (name.length() > 2 && name[1] == ':');
+        }
+    }
+
+    juce::StringArray Studio::getMissingRecordingNames() const
+    {
+        juce::StringArray names;
+        for (const auto& item : missingItems)
+            if (item.kind == MissingItem::Kind::recording)
+                names.addIfNotAlreadyThere (item.file);
+        return names;
+    }
+
+    Studio::FoundFiles Studio::lookForRecordings (const juce::File& folder, const juce::StringArray& names, const std::atomic<bool>* stop)
+    {
+        FoundFiles found;
+        std::set<juce::String> wanted;
+        for (const auto& name : names)
+            wanted.insert (fileNameOfRecording (name).toLowerCase());
+        if (wanted.empty() || ! folder.isDirectory())
+            return found;
+        for (const auto& entry : juce::RangedDirectoryIterator (folder, true, "*", juce::File::findFiles | juce::File::ignoreHiddenFiles))
+        {
+            if (stop != nullptr && stop->load())
+                break;
+            const auto file = entry.getFile();
+            const auto key = file.getFileName().toLowerCase();
+            if (wanted.count (key) > 0)
+                found[key].add (file);
+        }
+        return found;
+    }
+
+    Studio::FoundRecordings Studio::useFoundRecordings (const FoundFiles& found)
+    {
+        FoundRecordings result;
+        const auto folder = getAudioFolder();
+        std::map<juce::String, juce::String> renamed;   // old name -> where it was found
+        for (const auto& name : getMissingRecordingNames())
+        {
+            const auto key = fileNameOfRecording (name).toLowerCase();
+            const auto match = found.find (key);
+            if (match == found.end() || match->second.isEmpty())
+            {
+                result.stillMissing.add (fileNameOfRecording (name));
+                continue;
+            }
+            // The one in a folder named as the old one's, else the shortest path.
+            const auto oldFolder = folderNameOfRecording (name).toLowerCase();
+            auto best = match->second.getFirst();
+            auto bestScore = std::numeric_limits<int>::min();
+            for (const auto& file : match->second)
+            {
+                const auto score = (oldFolder.isNotEmpty() && file.getParentDirectory().getFileName().toLowerCase() == oldFolder ? 100000 : 0)
+                                 - file.getFullPathName().length();
+                if (score > bestScore)
+                {
+                    bestScore = score;
+                    best = file;
+                }
+            }
+            auto placed = false;
+            if (! isAbsoluteRecording (name))
+            {
+                // Kept in the song's audio folder: copied back there, so the song is whole again.
+                const auto target = folder.getChildFile (name);
+                if (target.getParentDirectory().createDirectory().wasOk() && best.copyFileTo (target))
+                {
+                    result.notes.add (fileNameOfRecording (name) + ": copied into the song's audio folder from " + best.getParentDirectory().getFullPathName());
+                    placed = true;
+                }
+            }
+            if (! placed)
+            {
+                renamed[name] = best.getFullPathName();
+                result.notes.add (fileNameOfRecording (name) + ": played from " + best.getParentDirectory().getFullPathName());
+            }
+            forgetAudio (name);
+            ++result.found;
+        }
+        if (! renamed.empty())
+        {
+            const auto rename = [&] (PartList& parts)
+            {
+                auto any = false;
+                for (const auto& part : std::as_const (parts))
+                    if (part.isAudio() && renamed.count (part.audioFile) > 0)
+                        any = true;
+                if (any)
+                    for (auto& part : parts)
+                        if (part.isAudio())
+                            if (const auto to = renamed.find (part.audioFile); to != renamed.end())
+                                part.audioFile = to->second;
+            };
+            for (auto& track : project.tracks)
+                rename (track.parts);
+            for (auto& [id, parts] : frozenParts)
+                rename (parts);
+            for (const auto& [from, to] : renamed)
+            {
+                if (auto v = project.variAudio.find (from); v != project.variAudio.end() && project.variAudio.count (to) == 0)
+                {
+                    auto moved = v->second;
+                    project.variAudio.erase (v);
+                    project.variAudio[to] = std::move (moved);
+                }
+                if (auto h = project.hitpointEdits.find (from); h != project.hitpointEdits.end() && project.hitpointEdits.count (to) == 0)
+                {
+                    auto moved = h->second;
+                    project.hitpointEdits.erase (h);
+                    project.hitpointEdits[to] = std::move (moved);
+                }
+                if (auto r = pitchRanges.find (from); r != pitchRanges.end() && pitchRanges.count (to) == 0)
+                {
+                    auto moved = r->second;
+                    pitchRanges.erase (r);
+                    pitchRanges[to] = moved;
+                }
+            }
+        }
+        if (result.found > 0)
+        {
+            const juce::StringArray still (result.stillMissing);
+            missingItems.erase (std::remove_if (missingItems.begin(), missingItems.end(), [&] (const MissingItem& item)
+                                {
+                                    return item.kind == MissingItem::Kind::recording && ! still.contains (fileNameOfRecording (item.file));
+                                }),
+                                missingItems.end());
+            for (const auto& note : result.notes)
+                SessionLog::note ("Found a missing recording: " + note);
+            changed();
+        }
+        return result;
+    }
+
     int Studio::removeMissing()
     {
         auto removed = 0;

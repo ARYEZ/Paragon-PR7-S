@@ -1813,6 +1813,24 @@ namespace pr7s
         };
         const std::vector<MissingItem>& getMissing() const noexcept { return missingItems; }
         int removeMissing();
+        // (0.348.0, the owner: "the option to find them ... choose a folder and the studio will search the folder for
+        // the matching files") The missing recordings looked for by file name (any case) in a folder and every folder
+        // inside it. `lookForRecordings` only reads the disk (any thread; `stop` ends it early): each name's matches.
+        // `useFoundRecordings` (message thread): a recording the song kept in its audio folder is copied back there
+        // under its own name (the song whole again); one the song played from elsewhere is pointed at where it was
+        // found (its ORACLE edits and hitpoints with it). Of several matches: the one in a folder named as the
+        // recording's old folder, else the shortest path. One `changed()`; the found ones leave `getMissing()`.
+        struct FoundRecordings
+        {
+            int found = 0;
+            juce::StringArray stillMissing;   // (the file names)
+            juce::StringArray notes;          // (what was done, a line each)
+        };
+        using FoundFiles = std::map<juce::String, juce::Array<juce::File>>;   // (by lower-case file name)
+        juce::StringArray getMissingRecordingNames() const;
+        static FoundFiles lookForRecordings (const juce::File& folder, const juce::StringArray& names, const std::atomic<bool>* stop = nullptr);
+        FoundRecordings useFoundRecordings (const FoundFiles& found);
+        FoundRecordings findMissingRecordings (const juce::File& folder) { return useFoundRecordings (lookForRecordings (folder, getMissingRecordingNames())); }
         // A DAWproject (0.9.13: songs from Cubase, File > Export > DAWproject;
         // see DawProject.h) as a new song, not saved yet. `report`: what didn't
         // come across, or the error if it couldn't be read.

@@ -2,6 +2,18 @@
 
 Each version's notes appear on its GitHub Release page.
 
+## 0.348.0
+
+FIND THEM for missing recordings (you asked: when a song opens and its audio has moved, a way to find it).
+
+- **The missing-files box now has FIND THEM...** beside REMOVE THEM and KEEP THEM, whenever recordings are missing. Choose a folder and the studio looks in it, and in every folder inside it, for the missing recordings by their file names (capitals don't matter). The search runs in the background, with CANCEL while it looks.
+- **A recording the song kept in its own audio folder is copied back there** under its own name, so the song is whole again and saves as it always did.
+- **A recording the song played from somewhere else** (imported without copying) is pointed at where it was found. Its ORACLE edits and hitpoints follow it.
+- **When the same name turns up more than once**, the copy in a folder named like its old folder wins, else the one nearest the folder you chose.
+- **Afterwards a box says what was found and where, and what's still missing**, with LOOK IN ANOTHER FOLDER..., REMOVE THE REST and KEEP THEM.
+- **Find Missing Recordings...** is also in KEYS (File), with no key yet, for later in the session.
+- Missing instruments and effects aren't searched for: they need installing (and PLUGINS' scan). Your original files are never moved or changed.
+
 ## 0.347.0
 
 THIS FILE'S TEMPO in the Import Options (you asked: a vocal recorded at 130 BPM brought into a song at 120).

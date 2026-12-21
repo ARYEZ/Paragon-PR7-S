@@ -2389,24 +2389,119 @@ void MainView::openSong (const juce::File& file)
 void MainView::reportMissing (const juce::String& problems)
 {
     // (0.71.0, the owner asked) What's missing listed, with the choice to take it out of the song.
+    // (0.348.0) FIND THEM... when recordings are missing: a folder chosen and searched for them.
     const auto canRemove = ! studio.getMissing().empty();
+    const auto canFind = ! studio.getMissingRecordingNames().isEmpty();
     const auto message = "These aren't on this computer. Tracks without their instrument and clips without their "
                          "recording are silent, and the sound goes past missing effects, until they're found:\n\n" + problems
+                         + (canFind ? "\n\nFIND THEM... asks for a folder and looks for the recordings in it and every folder inside it, by their file names." : "")
                          + (canRemove ? "\n\nREMOVE THEM takes them out of the song: the missing effects' slots emptied, the clips "
                                         "without their recording deleted, and a track without its instrument given the studio's synth "
                                         "(its parts kept). KEEP THEM leaves the song as it is (for when they're installed)." : "");
+    const auto title = "Some instruments, effects or recordings are missing";
     if (! canRemove)
     {
-        juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, "Some instruments, effects or recordings are missing", message);
+        juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, title, message);
         return;
     }
-    juce::AlertWindow::showOkCancelBox (juce::MessageBoxIconType::WarningIcon, "Some instruments, effects or recordings are missing", message,
-                                        "Remove them", "Keep them", nullptr,
-                                        juce::ModalCallbackFunction::create ([safe = juce::Component::SafePointer<MainView> (this)] (int result)
-                                        {
-                                            if (safe != nullptr && result == 1)
-                                                safe->studio.removeMissing();
-                                        }));
+    auto* box = new FamilyAlertWindow (title, message, juce::MessageBoxIconType::WarningIcon);
+    if (canFind)
+        box->addButton ("Find them...", 2, juce::KeyPress (juce::KeyPress::returnKey));
+    box->addButton ("Remove them", 1);
+    box->addButton ("Keep them", 0, juce::KeyPress (juce::KeyPress::escapeKey));
+    box->enterModalState (true, juce::ModalCallbackFunction::create ([safe = juce::Component::SafePointer<MainView> (this)] (int result)
+    {
+        if (safe == nullptr)
+            return;
+        if (result == 1)
+            safe->studio.removeMissing();
+        else if (result == 2)   // (never a chooser from inside the box's own answer: 0.9.7)
+            juce::MessageManager::callAsync ([safe] { if (safe != nullptr) safe->findMissingRecordings(); });
+    }), true);
+}
+
+void MainView::findMissingRecordings()
+{
+    if (studio.getMissingRecordingNames().isEmpty())
+    {
+        juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::InfoIcon, "No missing recordings",
+                                                "Every recording this song plays is where it should be.");
+        return;
+    }
+    const auto song = studio.getFile();
+    const auto start = song != juce::File() ? song.getParentDirectory()
+                                            : juce::File::getSpecialLocation (juce::File::userDocumentsDirectory);
+    chooser = std::make_unique<juce::FileChooser> ("The folder to look in for the missing recordings", start);
+    chooser->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectDirectories,
+                          [safe = juce::Component::SafePointer<MainView> (this)] (const juce::FileChooser& fc)
+                          {
+                              const auto folder = fc.getResult();
+                              if (folder != juce::File())
+                                  juce::MessageManager::callAsync ([safe, folder]
+                                  {
+                                      if (safe != nullptr)
+                                          safe->searchForMissing (folder);
+                                  });
+                          });
+}
+
+void MainView::searchForMissing (const juce::File& folder)
+{
+    // The folders walked on a thread of their own (a whole drive can take a while); a box with CANCEL meanwhile.
+    const auto names = studio.getMissingRecordingNames();
+    if (names.isEmpty() || ! folder.isDirectory())
+        return;
+    missingSearch.reset();
+    auto* box = new FamilyAlertWindow ("Looking for the recordings",
+                                       "Looking in " + folder.getFullPathName() + " and every folder inside it for "
+                                       + juce::String (names.size()) + (names.size() == 1 ? " recording..." : " recordings..."),
+                                       juce::MessageBoxIconType::NoIcon);
+    box->addButton ("Cancel", 0, juce::KeyPress (juce::KeyPress::escapeKey));
+    missingSearchBox = box;
+    box->enterModalState (true, juce::ModalCallbackFunction::create ([safe = juce::Component::SafePointer<MainView> (this)] (int)
+    {
+        if (safe != nullptr)
+            safe->missingSearch.reset();   // (cancelled, or done: the job's answer already taken)
+    }), true);
+    missingSearch = std::make_unique<paragon::updates::Job<pr7s::Studio::FoundFiles>> (
+        [folder, names] (const std::atomic<bool>& cancelled) { return pr7s::Studio::lookForRecordings (folder, names, &cancelled); },
+        [safe = juce::Component::SafePointer<MainView> (this)] (pr7s::Studio::FoundFiles found)
+        {
+            if (safe == nullptr)
+                return;
+            if (auto* box = safe->missingSearchBox.getComponent())
+                box->exitModalState (1);
+            const auto result = safe->studio.useFoundRecordings (found);
+            juce::MessageManager::callAsync ([safe, result] { if (safe != nullptr) safe->showFoundRecordings (result); });
+        });
+}
+
+void MainView::showFoundRecordings (const pr7s::Studio::FoundRecordings& result)
+{
+    juce::String message;
+    if (result.found > 0)
+        message << "Found " << result.found << (result.found == 1 ? " recording" : " recordings") << ":\n" << result.notes.joinIntoString ("\n");
+    if (! result.stillMissing.isEmpty())
+        message << (message.isNotEmpty() ? "\n\n" : "") << "Still missing:\n" << result.stillMissing.joinIntoString ("\n");
+    if (result.stillMissing.isEmpty())
+    {
+        juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::InfoIcon, "Every recording found", message);
+        return;
+    }
+    auto* box = new FamilyAlertWindow (result.found > 0 ? "Some recordings found" : "The recordings weren't in that folder", message,
+                                       juce::MessageBoxIconType::WarningIcon);
+    box->addButton ("Look in another folder...", 2, juce::KeyPress (juce::KeyPress::returnKey));
+    box->addButton ("Remove the rest", 1);
+    box->addButton ("Keep them", 0, juce::KeyPress (juce::KeyPress::escapeKey));
+    box->enterModalState (true, juce::ModalCallbackFunction::create ([safe = juce::Component::SafePointer<MainView> (this)] (int answer)
+    {
+        if (safe == nullptr)
+            return;
+        if (answer == 1)
+            safe->studio.removeMissing();
+        else if (answer == 2)
+            juce::MessageManager::callAsync ([safe] { if (safe != nullptr) safe->findMissingRecordings(); });
+    }), true);
 }
 
 void MainView::toggleMediaBay()

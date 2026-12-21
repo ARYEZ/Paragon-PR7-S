@@ -83,6 +83,7 @@ void MainView::registerCommands()
     add ("File.ImportAudioOne", "File", "Import Audio Files (One Track)...", {}, [this] { importAudioFiles (true); });
     add ("File.ImportDawProject", "File", "Import DAWproject...", {}, [this] { importDawProjectFile(); });
     add ("File.ImportTracks", "File", "Import Tracks from Project...", {}, [this] { importTracksFromProject(); });
+    add ("File.FindMissing", "File", "Find Missing Recordings...", {}, [this] { findMissingRecordings(); });   // (0.348.0)
 
     // Edit.
     // (0.70.0, the owner asked: the manual's Navigate category; no default keys, Home is Go to Start here)
